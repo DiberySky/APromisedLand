@@ -27,3 +27,6 @@ __pycache__/
 
 # Aspire 运行日志
 aspire-run.log
+
+# DEBUG 构建期生成的 Razor 源文件映射（含本机绝对路径，勿入库）
+TreeGraph.Blazor.Wasm/wwwroot/dev/razor-sources.json

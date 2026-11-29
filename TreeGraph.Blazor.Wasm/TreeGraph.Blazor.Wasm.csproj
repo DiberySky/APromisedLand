@@ -15,4 +15,77 @@
     <ProjectReference Include="..\TreeGraph.Blazor.Shared\TreeGraph.Blazor.Shared.csproj" />
     <ProjectReference Include="..\TreeGraph.Shared\TreeGraph.Shared.csproj" />
   </ItemGroup>
+
+  <!--
+    DEBUG 专用：生成「.razor 文件名 → 本机绝对路径」映射（wwwroot/dev/razor-sources.json）。
+    浏览器沙箱没有文件系统，DevSourceFileLocator 无法像桌面端那样搜索解决方案；
+    改为构建期把映射写成静态资源，供弹窗标题栏的「定位源文件」按需 fetch。
+    Release 不生成，并删除可能残留的旧文件，避免把本机路径打进发布产物。
+  -->
+  <UsingTask TaskName="GenerateRazorSourceMap"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <SolutionRoot ParameterType="System.String" Required="true" />
+      <OutputFile ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Using Namespace="System.Text" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        string Esc(string s) => s.Replace("\\", "/").Replace("\"", "\\\"");
+        var root = SolutionRoot.TrimEnd('\\', '/');
+        var entries = Files
+            .Select(f => f.GetMetadata("FullPath"))
+            .Where(File.Exists)
+            .Select(p =>
+            {
+                var rel = p.Substring(root.Length).TrimStart('\\', '/').Replace('\\', '/');
+                var slash = rel.IndexOf('/');
+                return new
+                {
+                    Assembly = slash > 0 ? rel.Substring(0, slash) : string.Empty,
+                    File = Path.GetFileName(p),
+                    Path = p
+                };
+            })
+            .OrderBy(e => e.Path, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var sb = new StringBuilder();
+        sb.AppendLine("{");
+        sb.AppendLine("  \"entries\": [");
+        foreach (var e in entries)
+            sb.AppendLine($"    {{ \"assembly\": \"{Esc(e.Assembly)}\", \"file\": \"{Esc(e.File)}\", \"path\": \"{Esc(e.Path)}\" }},");
+        sb.AppendLine("  ]");
+        sb.AppendLine("}");
+
+        Directory.CreateDirectory(Path.GetDirectoryName(OutputFile));
+        File.WriteAllText(OutputFile, sb.ToString());
+        Log.LogMessage(MessageImportance.Normal, $"Razor source map: {entries.Count} entries -> {OutputFile}");
+        return true;
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="GenerateDevRazorSourceMap" BeforeTargets="BeforeBuild" Condition="'$(Configuration)' == 'Debug'">
+    <PropertyGroup>
+      <_SolutionRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</_SolutionRoot>
+      <_DevSourceMapFile>$(MSBuildThisFileDirectory)wwwroot\dev\razor-sources.json</_DevSourceMapFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <_DevRazorFiles Include="$(_SolutionRoot)\**\*.razor"
+                      Exclude="$(_SolutionRoot)\**\bin\**;$(_SolutionRoot)\**\obj\**;$(_SolutionRoot)\**\node_modules\**" />
+    </ItemGroup>
+    <GenerateRazorSourceMap Files="@(_DevRazorFiles)"
+                            SolutionRoot="$(_SolutionRoot)"
+                            OutputFile="$(_DevSourceMapFile)" />
+  </Target>
+
+  <Target Name="RemoveDevRazorSourceMap" BeforeTargets="BeforeBuild" Condition="'$(Configuration)' != 'Debug'">
+    <Delete Files="$(MSBuildThisFileDirectory)wwwroot\dev\razor-sources.json" />
+  </Target>
 </Project>

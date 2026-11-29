@@ -7,6 +7,7 @@
 @using Microsoft.JSInterop
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 
 @if (Enabled)
 {
@@ -57,7 +58,8 @@ else
             return;
         }
 
-        var path = Dev.DevSourceFileLocator.Locate(type);
+        // 浏览器端无文件系统，LocateAsync 会改用构建期映射 dev/razor-sources.json；桌面端仍走磁盘搜索。
+        var path = await Dev.DevSourceFileLocator.LocateAsync(type, new Uri(Navigation.BaseUri));
         _lastFileName = Dev.DevSourceFileLocator.DisplayFileName(type);
 
         if (path is null)
