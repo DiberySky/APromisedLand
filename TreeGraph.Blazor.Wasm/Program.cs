@@ -8,6 +8,8 @@ using TreeGraph.Blazor.Components;
 using TreeGraph.Blazor.Configuration;
 using TreeGraph.Blazor.Infrastructure.Admin;
 using TreeGraph.Blazor.Infrastructure.Identity;
+using TreeGraph.Blazor.Shared.AdminSky.Services;
+using TreeGraph.Blazor.Shared.Common.Dev;
 using TreeGraph.Blazor.Shared.FileStorageSky;
 using TreeGraph.Blazor.Shared.FileStorageSky.Services;
 using TreeGraph.Blazor.Shared.LineSky.Services;
@@ -37,8 +39,13 @@ builder.Services.AddSingleton<WasmOidcSession>();
 builder.Services.AddScoped<AuthenticationStateProvider, WasmAuthenticationStateProvider>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAuthorizationCore(options =>
+{
     options.AddPolicy(IdentityConstants.AdminOnlyPolicy, policy =>
-        policy.RequireRole(IdentityRoles.Superuser, IdentityRoles.Admin, "app_admin")));
+        policy.RequireRole(IdentityRoles.Superuser, IdentityRoles.Admin, "app_admin"));
+    // 超级用户专用：系统初始化等一次性高危操作
+    options.AddPolicy(IdentityConstants.SuperuserOnlyPolicy, policy =>
+        policy.RequireRole(IdentityRoles.Superuser));
+});
 builder.Services.AddTransient<BearerAuthenticationHandler>();
 
 builder.Services.AddMudServices();
@@ -52,6 +59,11 @@ builder.Services.AddScoped<ITreeClientService<CategoryTree>, CategoryTreeClientS
 builder.Services.AddScoped<ITreeClientService<KnowledgeTree>, KnowledgeTreeClientService>();
 builder.Services.AddScoped<ITreeClientService<SpaceTree>, SpaceTreeClientService>();
 builder.Services.AddScoped<ITreeClientService<EavTree>, EavTreeClientService>();
+builder.Services.AddScoped<ITreeClientService<DeptTree>, DeptTreeClientService>();
+// 系统初始化（企业/项目名称）：超级用户维护页专用客户端
+builder.Services.AddHttpClient<OrganizationApiClient>(client =>
+        client.BaseAddress = WasmRuntimeConfig.ApiBaseAddress(runtimeConfig.Apis.TreeGraphApi))
+    .AddHttpMessageHandler<BearerAuthenticationHandler>();
 builder.Services.AddSingleton<IEavFieldValidator, EavFieldValidator>();
 builder.Services.AddScoped<EntityTypeDisplayService>();
 
@@ -115,5 +127,11 @@ builder.Services.AddScoped<ISessionsAdminService>(sp => sp.GetRequiredService<Id
 builder.Services.AddScoped<IClientLogoutAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
 builder.Services.AddScoped<IExportAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
 builder.Services.AddScoped<IAdminAuditQueryService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
+
+#if DEBUG
+// 弹窗源文件定位（DEBUG 专用）：放在最后注册，确保装饰到最终的 IDialogService
+// （DialogSky 标题栏点击可反查 .razor 源文件）。
+builder.Services.AddDialogSourceTracker();
+#endif
 
 await builder.Build().RunAsync();

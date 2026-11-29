@@ -32,9 +32,16 @@
         <MudNavLink Href="/knowledge-tree" Icon="@Icons.Material.Outlined.MenuBook" Match="NavLinkMatch.All">知识树</MudNavLink>
         <MudNavLink Href="/space-tree" Icon="@Icons.Material.Outlined.MeetingRoom" Match="NavLinkMatch.All">空间树</MudNavLink>
         <MudNavLink Href="/eav-tree" Icon="@Icons.Material.Outlined.AccountTree" Match="NavLinkMatch.All">EAV 树</MudNavLink>
+        <MudNavLink Href="/dept-tree" Icon="@Icons.Material.Outlined.Groups" Match="NavLinkMatch.All">部门树</MudNavLink>
     </MudNavGroup>
 
     <MudNavLink Href="/spaces" Icon="@Icons.Material.Outlined.Workspaces" Match="NavLinkMatch.All">空间</MudNavLink>
+
+    <AuthorizeView Policy="@IdentityConstants.SuperuserOnlyPolicy">
+        <Authorized Context="superCtx">
+            <MudNavLink Href="/admin/system-init" Icon="@Icons.Material.Outlined.Settings" Match="NavLinkMatch.All">系统初始化</MudNavLink>
+        </Authorized>
+    </AuthorizeView>
     <MudNavGroup Title="元数据管理" Icon="@Icons.Material.Outlined.Settings">
         <MudNavLink Href="/metadata/entity-types" Icon="@Icons.Material.Outlined.Category" Match="NavLinkMatch.Prefix">实体类型</MudNavLink>
         <MudNavLink Icon="@Icons.Material.Outlined.EditAttributes" OnClick="OpenAttributesManage">属性定义</MudNavLink>

@@ -174,6 +174,9 @@ builder.Services.AddScoped<TreeGraph.Api.LineSky.Services.LineStructureService>(
 builder.Services.AddScoped<TreeGraph.Api.EdgeSky.Services.EdgeTypeService>();
 builder.Services.AddScoped<TreeGraph.Api.EdgeSky.Services.EdgeService>();
 
+// 系统初始化服务（企业/项目名称 → 部门树根 + 主空间名）
+builder.Services.AddScoped<TreeGraph.Api.AdminSky.Services.OrganizationService>();
+
 // SpaceNodeSky 服务（空间节点：归属空间的通用节点，PG-only，图侧经总线收敛）
 builder.Services.AddScoped<TreeGraph.Api.SpaceNodeSky.Services.SpaceNodeService>();
 // 组合属性 → 图 Tag 投影账本（PG-only；Version++/墓碑 + 事件发布，图侧消费者异步收敛）
@@ -212,6 +215,9 @@ builder.Services.AddScoped<TreeGraph.Api.TreeEavSky.Services.ITreeService<
 builder.Services.AddScoped<TreeGraph.Api.TreeEavSky.Services.ITreeService<
     TreeGraph.Shared.TreeEavSky.Entities.EavTree>,
     TreeGraph.Api.TreeEavSky.Services.EavTreeService>();
+builder.Services.AddScoped<TreeGraph.Api.TreeEavSky.Services.ITreeService<
+    TreeGraph.Shared.TreeEavSky.Entities.DeptTree>,
+    TreeGraph.Api.TreeEavSky.Services.DeptTreeService>();
 
 var app = builder.Build();
 

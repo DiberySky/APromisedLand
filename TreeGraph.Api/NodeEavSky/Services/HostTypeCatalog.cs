@@ -10,7 +10,7 @@ public sealed record HostType(
 /// <summary>
 /// 宿主类型清单。
 ///
-/// 四棵树（SpaceTree/UnitTree/CategoryTree/KnowledgeTree）、EAV 树（EavTree）与通用节点（Node）的类型名
+/// 四棵树（SpaceTree/UnitTree/CategoryTree/KnowledgeTree）、EAV 树（EavTree）、部门树（DeptTree）与通用节点（Node）的类型名
 /// 由各宿主服务硬编码写入 nodes.host_type。创建属性时这些类型无需在 entity_type_catalog 登记即可使用；
 /// 列表端点会把它们并入候选，保证属性管理页能选到宿主类型。其余用途仅为显示名映射。
 /// </summary>
@@ -23,7 +23,8 @@ public static class HostTypeCatalog
         new("CategoryTree", "分类树", "内置 Inode 宿主：分类树节点（属性挂载用）", 2),
         new("KnowledgeTree", "知识树", "内置 Inode 宿主：知识树节点（属性挂载用）", 3),
         new("EavTree", "EAV 树", "内置 Inode 宿主：EAV 树节点（属性挂载用）", 4),
-        new("Node", "通用节点", "内置 Inode 宿主：无归属通用节点（属性挂载用）", 5)
+        new("DeptTree", "部门树", "内置 Inode 宿主：部门树节点（属性挂载用）", 5),
+        new("Node", "通用节点", "内置 Inode 宿主：无归属通用节点（属性挂载用）", 6)
     ];
 
     private static readonly Dictionary<string, HostType> ByName =

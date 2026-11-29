@@ -35,6 +35,9 @@ public static class IdentityConstants
     /// <summary>管理台策略名：需要 app-admin。</summary>
     public const string AdminOnlyPolicy = "AdminOnly";
 
+    /// <summary>仅超级用户策略名：系统初始化等一次性高危操作。</summary>
+    public const string SuperuserOnlyPolicy = "SuperuserOnly";
+
     /// <summary>管理令牌使用的 client 标识。</summary>
     public const string AdminClientId = "treegraph-admin";
 

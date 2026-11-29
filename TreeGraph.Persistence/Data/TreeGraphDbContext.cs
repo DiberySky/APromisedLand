@@ -27,12 +27,14 @@ public class TreeGraphDbContext : DbContext
     public DbSet<InodeEntityType> InodeEntityTypes => Set<InodeEntityType>();
     public DbSet<InodeEntity> InodeEntities => Set<InodeEntity>();
 
-    // TreeEavSky：计量单位树 / 分类树 / 知识树 / 空间树 / EAV 树
+    // TreeEavSky：计量单位树 / 分类树 / 知识树 / 空间树 / EAV 树 / 部门树
     public DbSet<UnitTree> UnitTrees => Set<UnitTree>();
     public DbSet<CategoryTree> CategoryTrees => Set<CategoryTree>();
     public DbSet<KnowledgeTree> KnowledgeTrees => Set<KnowledgeTree>();
     public DbSet<SpaceTree> SpaceTrees => Set<SpaceTree>();
     public DbSet<EavTree> EavTrees => Set<EavTree>();
+    /// <summary>部门树（独立固定树，与空间无关，不入图/不入语义搜索）。</summary>
+    public DbSet<DeptTree> DeptTrees => Set<DeptTree>();
 
     // NodeEavSky：property_tree 映射表（(EAV 实体, 属性) → 专属 eav_trees rootNode）
     public DbSet<EavTreeRoot> EavTreeRoots => Set<EavTreeRoot>();
