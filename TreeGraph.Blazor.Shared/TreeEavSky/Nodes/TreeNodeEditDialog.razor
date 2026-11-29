@@ -17,14 +17,18 @@
         @* 显示父节点名（与只读宿主「节点操作」一致）；懒加载 Parent 可能未装载，用 ParentNode 兜底 *@
         <MudText Typo="Typo.body2" Class="mud-text-secondary">@(_node.Parent?.Name ?? ParentNode?.Name)</MudText>
         <MudSpacer/>
-        @* 节点管理动作（自只读宿主「节点操作」迁入）：点击关闭并返回动作，由编排器分发 *@
-        <MudButton Variant="Variant.Text"
-                   StartIcon="@Icons.Material.Outlined.MoveUp"
-                   Color="Color.Warning"
-                   Size="Size.Small"
-                   OnClick="@OnMove">
-            移动
-        </MudButton>
+        @* 节点管理动作（自只读宿主「节点操作」迁入）：点击关闭并返回动作，由编排器分发。
+           根节点无父节点，不提供移动。 *@
+        @if (!_isRoot)
+        {
+            <MudButton Variant="Variant.Text"
+                       StartIcon="@Icons.Material.Outlined.MoveUp"
+                       Color="Color.Warning"
+                       Size="Size.Small"
+                       OnClick="@OnMove">
+                移动
+            </MudButton>
+        }
     </ToolBarContent>
     <DialogContent>
         <MudContainer Class="pt-0 pb-4">
@@ -115,8 +119,8 @@
                 子项排序
             </MudButton>
         }
-        @* 仍有子节点时禁止删除（后端亦拒绝）；本对话框仅非根节点可达，无需 IsBoot 判定 *@
-        @if (!NodeTemplate.Node.HasChildren)
+        @* 仍有子节点时禁止删除（后端亦拒绝）；根节点（超级用户可编辑）禁止删除，避免整棵树被移除 *@
+        @if (!_isRoot && !NodeTemplate.Node.HasChildren)
         {
             <MudButton Variant="Variant.Text"
                        Color="Color.Error"
@@ -159,10 +163,12 @@
 
     private TItem _node = null!;
     private string _title = null!;
+    private bool _isRoot;
 
     protected override void OnInitialized()
     {
         _node = NodeTemplate.Node.Value!;
+        _isRoot = string.IsNullOrEmpty(_node.ParentId);
         _title = "设置修改";
 
         base.OnInitialized();

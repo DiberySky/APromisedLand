@@ -2,6 +2,8 @@
 @namespace TreeGraph.Blazor.Shared.TreeEavSky.Nodes
 @using TreeGraph.Blazor.Shared.EdgeSky.Components
 @using TreeGraph.Blazor.Shared.NodeEavSky.Pages
+@using Microsoft.AspNetCore.Components.Authorization
+@using TreeGraph.Shared.Identity
 @typeparam TItem where TItem : class, ITreeNodeBase<TItem>, new()
 
 @implements IDisposable
@@ -114,35 +116,53 @@
         </MudContainer>
     </DialogContent>
     <DialogLeftActions>
-        @* 底部动作统一靠左：根节点放创建子项/子项排序；非根节点放「设置修改」（与取消按钮同一行水平对齐） *@
+        @* 底部动作统一靠左：根节点放创建子项/子项排序；非根节点放「设置修改」（与取消按钮同一行水平对齐）。
+           权限：创建子项/子项排序与普通节点「设置修改」均为管理员（含超级用户）可见；
+           根节点的「设置修改」历史上被限制，现仅对超级用户放开。 *@
         @if (IsBoot)
         {
-            <MudButton OnClick="OnAddChild"
-                       Variant="Variant.Text"
-                       Color="Color.Success"
-                       StartIcon="@Icons.Material.Outlined.Add">
-                创建子项
-            </MudButton>
-            @* 无子项时隐藏排序；懒加载树 Children 可能为 null，以后端 HasChildren 标志兜底 *@
-            @if (NodeTemplate.Node.Value!.HasChildren || NodeTemplate.Node.Children?.Count > 1)
+            @if (_isAdmin)
             {
-                <MudButton OnClick="OnSort"
+                <MudButton OnClick="OnAddChild"
                            Variant="Variant.Text"
-                           Color="Color.Default"
-                           StartIcon="@Icons.Material.Outlined.ImportExport">
-                    子项排序
+                           Color="Color.Success"
+                           StartIcon="@Icons.Material.Outlined.Add">
+                    创建子项
+                </MudButton>
+                @* 无子项时隐藏排序；懒加载树 Children 可能为 null，以后端 HasChildren 标志兜底 *@
+                @if (NodeTemplate.Node.Value!.HasChildren || NodeTemplate.Node.Children?.Count > 1)
+                {
+                    <MudButton OnClick="OnSort"
+                               Variant="Variant.Text"
+                               Color="Color.Default"
+                               StartIcon="@Icons.Material.Outlined.ImportExport">
+                        子项排序
+                    </MudButton>
+                }
+            }
+            @if (_isSuperuser)
+            {
+                <MudButton OnClick="OnEdit"
+                           Variant="Variant.Text"
+                           Color="Color.Success"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.EditNote">
+                    设置修改
                 </MudButton>
             }
         }
         else
         {
-            <MudButton OnClick="OnEdit"
-                       Variant="Variant.Text"
-                       Color="Color.Success"
-                       Size="Size.Small"
-                       StartIcon="@Icons.Material.Outlined.EditNote">
-                设置修改
-            </MudButton>
+            @if (_isAdmin)
+            {
+                <MudButton OnClick="OnEdit"
+                           Variant="Variant.Text"
+                           Color="Color.Success"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.EditNote">
+                    设置修改
+                </MudButton>
+            }
         }
     </DialogLeftActions>
 </DialogSky>
@@ -159,6 +179,30 @@
     [Parameter] public required NodeTemplate<TItem> NodeTemplate { get; set; }
     [Parameter] public TItem? ParentNode { get; set; }
     [Parameter] public bool IsBoot { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    /// <summary>是否管理员（含超级用户）：控制普通节点「设置修改」。</summary>
+    private bool _isAdmin;
+
+    /// <summary>是否超级用户：控制根节点维护动作（创建子项/子项排序）。</summary>
+    private bool _isSuperuser;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthState is null)
+        {
+            // 宿主未启用认证（如未接入身份的 Maui 端）：维持既有行为，不隐藏任何动作。
+            _isAdmin = true;
+            _isSuperuser = true;
+            return;
+        }
+
+        var user = (await AuthState).User;
+        var roles = user.FindAll(IdentityClaimTypes.Roles).Select(c => c.Value).ToArray();
+        _isSuperuser = IdentityRoles.HasSuperuserRole(roles);
+        _isAdmin = _isSuperuser || IdentityRoles.HasAdminRole(roles);
+    }
 
     private Task OnOpenSubTree() => ShowSubTreeDialogAsync(NodeTemplate.Node);
 
