@@ -38,7 +38,7 @@ public enum EavHost
 public record EavDataTypeInfo(string Value, EavTypeLayer Layer, EavRefKind Ref, EavHost Hosts);
 
 /// <summary>
-/// EAV 数据类型目录：14 个类型的唯一权威定义，前后端规则全部由此派生。
+/// EAV 数据类型目录：15 个类型的唯一权威定义，前后端规则全部由此派生。
 /// 核心规则：
 ///   - 容器不进容器：composite / table / property_tree 仅顶层属性可用，禁止嵌套（无递归、无环）
 ///   - 容器分两种引用对象：composite / table 引用类型定义，property_tree 引用运行时实例（专属 eav_trees rootNode）
@@ -73,11 +73,17 @@ public static class EavDataTypes
     /// </summary>
     public const string PropertyTree = "property_tree";
 
+    /// <summary>
+    /// 组织架构：引用部门树（dept_trees）中的某个节点。
+    /// 值（ValueString）存该节点 Id；前端以部门树选择器录入并展示节点名称，仅顶层属性可用。
+    /// </summary>
+    public const string OrgArchitecture = "org_architecture";
+
     private const EavHost Everywhere = EavHost.TopLevel | EavHost.CompositeField | EavHost.TableColumn;
     private const EavHost TopOnly = EavHost.TopLevel;
     private const EavHost NoTableColumn = EavHost.TopLevel | EavHost.CompositeField;
 
-    /// <summary>14 个类型的元数据目录；插入顺序即前端下拉展示顺序。</summary>
+    /// <summary>15 个类型的元数据目录；插入顺序即前端下拉展示顺序。</summary>
     public static readonly IReadOnlyDictionary<string, EavDataTypeInfo> Catalog =
         new Dictionary<string, EavDataTypeInfo>(StringComparer.Ordinal)
         {
@@ -95,6 +101,7 @@ public static class EavDataTypes
             [Composite]    = new(Composite,    EavTypeLayer.Container,   EavRefKind.CompositeType,   TopOnly),
             [Table]        = new(Table,        EavTypeLayer.Container,   EavRefKind.TableDefinition, TopOnly),
             [Json]         = new(Json,         EavTypeLayer.Scalar,      EavRefKind.None,            Everywhere),
+            [OrgArchitecture] = new(OrgArchitecture, EavTypeLayer.Scalar, EavRefKind.None,          TopOnly),
         };
 
     /// <summary>全部类型（由目录派生）。</summary>

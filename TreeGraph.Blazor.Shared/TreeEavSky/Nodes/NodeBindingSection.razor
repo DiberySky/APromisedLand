@@ -9,6 +9,7 @@
 @using TreeGraph.Blazor.Shared.NodeEavSky.Services
 @using TreeGraph.Shared.NodeEavSky.Dtos
 @using System.Text.Json
+@using System.Threading
 
 @inject EavApiClient EavApi
 @inject MessageService Message
@@ -67,17 +68,9 @@
                              CompactLayout="true"
                              ReadOnly="@ReadOnly"
                              HideSubmitButton="true"
-                             OnSubmit="HandleSubmitAsync" />
+                             OnSubmit="HandleSubmitAsync"
+                             OnValueChanged="OnFormValueChanged" />
             </div>
-            @if (!ReadOnly)
-            {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                           Size="Size.Small" Class="w-100"
-                           StartIcon="@Icons.Material.Outlined.Save"
-                           OnClick="@SubmitAsync">
-                    保存
-                </MudButton>
-            }
         }
     </ChildContent>
 </MudExpansionPanel>
@@ -114,6 +107,9 @@
 
     // 已取到属性数据、等待表单渲染完成后灌入（@ref 要到渲染后才可用）
     private bool _pendingLoad;
+
+    /// <summary>自动保存防抖令牌：值变化后延迟提交，连续变化只取最后一次。</summary>
+    private CancellationTokenSource? _autoSaveCts;
 
     protected override Task OnInitializedAsync()
     {
@@ -198,6 +194,24 @@
         return _lastSubmitOk;
     }
 
+    /// <summary>表单值变化：防抖 600ms 后自动提交（本区块不再渲染独立保存按钮）。</summary>
+    private async Task OnFormValueChanged()
+    {
+        if (ReadOnly) return;
+
+        _autoSaveCts?.Cancel();
+        _autoSaveCts = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(600, _autoSaveCts.Token);
+            await SubmitAsync();
+        }
+        catch (TaskCanceledException)
+        {
+            // 连续变化被后续变更取消，属正常
+        }
+    }
+
     private async Task HandleSubmitAsync(Dictionary<string, object?> values)
     {
         if (_entity is null)
@@ -223,7 +237,8 @@
             }
             else
             {
-                _updatedAt = current;
+                // 仅在服务端返回了最新并发戳（409 冲突）时更新，避免失败后把版本戳清空
+                if (current is not null) _updatedAt = current;
                 Message.Details("属性保存失败", error ?? "未知错误");
             }
         }

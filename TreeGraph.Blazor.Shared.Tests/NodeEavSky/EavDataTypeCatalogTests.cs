@@ -5,7 +5,7 @@ using Xunit;
 namespace TreeGraph.Blazor.Shared.Tests.NodeEavSky;
 
 /// <summary>
-/// EavDataTypes 目录不变量：14 个类型的层级/引用/宿主规则是唯一权威，
+/// EavDataTypes 目录不变量：15 个类型的层级/引用/宿主规则是唯一权威，
 /// 这些测试锁住「容器不进容器」「single_choice 不进表列」等核心规则，
 /// 防止后续改动把规则改散。
 /// </summary>
@@ -18,7 +18,7 @@ public class EavDataTypeCatalogTests
     };
 
     [Fact]
-    public void Catalog_CoversAllFourteenConstants()
+    public void Catalog_CoversAllConstants()
     {
         var constants = typeof(EavDataTypes)
             .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
@@ -26,9 +26,9 @@ public class EavDataTypeCatalogTests
             .Select(f => (string)f.GetValue(null)!)
             .ToArray();
 
-        Assert.Equal(14, constants.Length);
-        Assert.Equal(14, EavDataTypes.Catalog.Count);
-        Assert.Equal(14, EavDataTypes.All.Count);
+        Assert.Equal(15, constants.Length);
+        Assert.Equal(15, EavDataTypes.Catalog.Count);
+        Assert.Equal(15, EavDataTypes.All.Count);
         foreach (var c in constants)
             Assert.True(EavDataTypes.Catalog.ContainsKey(c), $"目录缺少常量: {c}");
     }
@@ -91,6 +91,17 @@ public class EavDataTypeCatalogTests
     }
 
     [Fact]
+    public void OrgArchitecture_IsTopLevelScalar()
+    {
+        var info = EavDataTypes.InfoOf(EavDataTypes.OrgArchitecture);
+        Assert.Equal(EavTypeLayer.Scalar, info.Layer);
+        Assert.Equal(EavRefKind.None, info.Ref);
+        Assert.Equal(EavHost.TopLevel, info.Hosts);
+        Assert.DoesNotContain(EavDataTypes.OrgArchitecture, EavDataTypes.CompositeFieldAllowed);
+        Assert.DoesNotContain(EavDataTypes.OrgArchitecture, EavDataTypes.TableColumnAllowed);
+    }
+
+    [Fact]
     public void SingleChoice_IsRefLeaf_NotAllowedInTableColumns()
     {
         var info = EavDataTypes.InfoOf(EavDataTypes.SingleChoice);
@@ -121,7 +132,7 @@ public class EavDataTypeCatalogTests
     [Fact]
     public void OptionsFor_MatchesCatalogHosts_AndHasLabels()
     {
-        Assert.Equal(14, EavDataTypeLabels.OptionsFor(EavHost.TopLevel).Count);
+        Assert.Equal(15, EavDataTypeLabels.OptionsFor(EavHost.TopLevel).Count);
         Assert.Equal(9, EavDataTypeLabels.OptionsFor(EavHost.CompositeField).Count);
         Assert.Equal(8, EavDataTypeLabels.OptionsFor(EavHost.TableColumn).Count);
 

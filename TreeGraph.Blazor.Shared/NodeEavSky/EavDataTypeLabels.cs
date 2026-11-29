@@ -21,6 +21,7 @@ public static class EavDataTypeLabels
         EavDataTypes.SingleChoice => "单选",
         EavDataTypes.Location => "位置",
         EavDataTypes.PropertyTree => "属性树",
+        EavDataTypes.OrgArchitecture => "组织架构",
         _ => dataType ?? ""
     };
 

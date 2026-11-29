@@ -96,6 +96,11 @@
             }
         </MudContainer>
     </DialogContent>
+    <DialogLeftActions>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            @(_selectLeaf ? "仅可选择末级节点，点击即选中并关闭" : "可选择任意层级节点，点击即选中并关闭")
+        </MudText>
+    </DialogLeftActions>
 </DialogSky>
 
 @code {
@@ -214,7 +219,11 @@
         if (node?.Value is null) return;
 
         // 叶子守卫：SelectLeaf 时只有叶子节点可选；否则任意节点可选
-        if (_selectLeaf && node.Value.CanHaveChildren) return;
+        if (_selectLeaf && node.Value.CanHaveChildren)
+        {
+            Snackbar.Add("该节点包含子节点，请选择末级节点", Severity.Warning);
+            return;
+        }
 
         MudDialog?.Close(DialogResult.Ok(node.Value));
     }

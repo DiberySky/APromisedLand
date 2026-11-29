@@ -70,6 +70,13 @@
                                        ValueChanged="v => SetValue(attr.AttributeName, v)" />
                         break;
 
+                    case EavDataTypes.OrgArchitecture:
+                        <OrgArchitectureField Attr="attr"
+                                              ReadOnly="@ReadOnly"
+                                              Value="@GetString(attr.AttributeName)"
+                                              ValueChanged="v => SetValue(attr.AttributeName, v)" />
+                        break;
+
                     case EavDataTypes.PropertyTree:
                         <PropertyTreeField Attr="attr"
                                            ReadOnly="@ReadOnly"
@@ -156,6 +163,9 @@
     /// <summary>隐藏内部保存按钮（外部自行摆放）。</summary>
     [Parameter] public bool HideSubmitButton { get; set; }
 
+    /// <summary>任一字段值变化时触发（供外部实现自动保存等）。</summary>
+    [Parameter] public EventCallback OnValueChanged { get; set; }
+
     private MudForm _form = null!;
     private bool _submitting;
     private readonly Dictionary<string, object?> _values = new();
@@ -186,7 +196,12 @@
         LoadFrom(InitialValues);
     }
 
-    private void SetValue(string key, object? value) => _values[key] = value;
+    private async Task SetValue(string key, object? value)
+    {
+        _values[key] = value;
+        if (OnValueChanged.HasDelegate)
+            await OnValueChanged.InvokeAsync();
+    }
 
     private string? GetString(string key)
         => _values.TryGetValue(key, out var v) ? v as string : null;
@@ -249,6 +264,9 @@
                 ? elem.GetString() : elem.GetRawText(),
             // property_tree：{ rootId, name } 对象
             EavDataTypes.PropertyTree => ConvertPropertyTree(elem),
+            // 组织架构：部门树节点 Id（字符串）
+            EavDataTypes.OrgArchitecture => elem.ValueKind == JsonValueKind.String
+                ? elem.GetString() : elem.GetRawText(),
             EavDataTypes.Int or EavDataTypes.Decimal => ConvertNumeric(elem),
             EavDataTypes.Bool => elem.ValueKind == JsonValueKind.True,
             EavDataTypes.Datetime => elem.TryGetDateTime(out var dt)
