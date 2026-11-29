@@ -76,7 +76,8 @@ builder.Services.AddCors(options => options.AddPolicy("TreeGraphWasm", policy =>
 {
     policy.WithOrigins(wasmOrigins)
         .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-        .WithHeaders("Authorization", "Content-Type", "Range", "X-Chunk-Sha256")
+        .WithHeaders("Authorization", "Content-Type", "Range", "X-Chunk-Sha256",
+            "X-Expected-Updated-At")
         .WithExposedHeaders("Content-Length", "Content-Range", "Content-Disposition", "ETag")
         .SetPreflightMaxAge(TimeSpan.FromMinutes(10));
 }));
