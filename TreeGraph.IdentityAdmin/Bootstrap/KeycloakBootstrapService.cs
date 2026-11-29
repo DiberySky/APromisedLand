@@ -151,8 +151,8 @@ public sealed class KeycloakBootstrapService : IHostedService
         node["resetPasswordAllowed"] = false;
         node["verifyEmail"] = false;
         node["bruteForceProtected"] = true;
-        node["passwordPolicy"] =
-            "length(8) and upperCase(1) and lowerCase(1) and digits(1) and specialChars(1)";
+        node["rememberMe"] = true;
+        node["passwordPolicy"] = string.Empty;
         node["accessTokenLifespan"] = 600;
         node["ssoSessionIdleTimeout"] = 1800;
         node["ssoSessionMaxLifespan"] = 28800;

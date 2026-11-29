@@ -21,3 +21,67 @@ body { background: #32333D; }
 /* MudBlazor 9 的顶部内边距依赖 --mud-appbar-height，运行时未注入导致失效，这里显式兜底 */
 .mud-main-content { padding-top: 80px !important; }
 .page-padded { padding-right: 1rem; padding-bottom: 1rem; padding-left: 1rem; }
+
+/* 修改密码页输入框：对齐 Keycloak 登录窗口（login.css 的 .pf-c-form-control）外观。
+   用 .cp-page 命名空间限定，仅作用于修改密码页，不污染全局。
+   基准值取自浏览器实测登录窗口：bg #26262E、border 1px rgba(255,255,255,0.12)、
+   focus 1px #776BE7、圆角 0、文字 rgba(255,255,255,0.9)。 */
+/* 卡片容器：复刻登录窗口 .card-pf 外观（背景 #373740、顶部主色边条、阴影、圆角 0），
+   使修改密码窗口与登录窗口视觉同源。cp-card 为自定义元素无组件默认样式冲突，故不用 !important。 */
+.cp-page .cp-card {
+    background-color: #373740;
+    border-top: 4px solid #776BE7;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    border-radius: 0;
+    padding: 20px 40px 30px;
+}
+/* 卡片顶部用户名：复刻登录页 #kc-header-wrapper（大号、居中、大写字间距），位置类似登录页 "A PROMISED LAND" */
+.cp-page .cp-header {
+    text-align: center;
+    font-size: 29px;
+    letter-spacing: 3px;
+    color: #ededed;
+    text-transform: uppercase;
+    padding: 12px 0 20px;
+    font-weight: 500;
+}
+.cp-page .cp-card .mud-typography {
+    color: rgba(255, 255, 255, 0.9) !important;
+    text-align: center !important;
+}
+/* 保存按钮：对齐登录窗口主按钮——撑满卡片内容宽度、圆角 1px（登录窗口 .pf-m-primary 实测值） */
+.cp-page .cp-card .mud-button {
+    width: 100% !important;
+    border-radius: 1px !important;
+}
+.cp-page .mud-input.mud-input-outlined {
+    background-color: #26262E !important;
+    border-radius: 0 !important;
+}
+.cp-page .mud-input.mud-input-outlined .mud-input-outlined-border {
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    border-width: 1px !important;
+    border-radius: 0 !important;
+}
+.cp-page .mud-input.mud-input-outlined:hover .mud-input-outlined-border {
+    border-color: rgba(255, 255, 255, 0.12) !important;
+}
+.cp-page .mud-input.mud-input-outlined:focus-within .mud-input-outlined-border {
+    border-color: #776BE7 !important;
+    border-width: 1px !important;
+}
+.cp-page .mud-input.mud-input-outlined input.mud-input-slot,
+.cp-page .mud-input.mud-input-outlined input.mud-input-root {
+    background-color: #26262E !important;
+    color: rgba(255, 255, 255, 0.9) !important;
+}
+.cp-page .mud-input.mud-input-outlined input:-webkit-autofill,
+.cp-page .mud-input.mud-input-outlined input:-webkit-autofill:hover,
+.cp-page .mud-input.mud-input-outlined input:-webkit-autofill:focus,
+.cp-page .mud-input.mud-input-outlined input:-webkit-autofill:active {
+    -webkit-text-fill-color: rgba(255, 255, 255, 0.9) !important;
+    -webkit-box-shadow: 0 0 0 1000px #26262E inset !important;
+    caret-color: rgba(255, 255, 255, 0.9) !important;
+    background-color: #26262E !important;
+    transition: background-color 5000s ease-in-out 0s;
+}

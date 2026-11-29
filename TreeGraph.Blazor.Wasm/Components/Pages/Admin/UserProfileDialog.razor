@@ -5,8 +5,6 @@
 @using TreeGraph.Shared.Identity.Admin
 @inject IUsersAdminService UsersService
 @inject IAdminActorAccessor ActorAccessor
-@inject StepUpGuard StepUp
-@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <DialogSky Title="@($"用户资料 — {_user?.Username ?? Username}")"
@@ -37,16 +35,6 @@
                           Variant="Variant.Outlined"
                           Required="true"
                           Class="mb-3" />
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                手机号与登录名保持一致；本版本不收集邮箱，也不标记手机号已验证。
-            </MudText>
-
-            <MudStack Row="true" Class="mt-4">
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Warning"
-                           StartIcon="@Icons.Material.Outlined.Password"
-                           OnClick="OpenResetPasswordAsync">重置密码</MudButton>
-            </MudStack>
         }
     </DialogContent>
 </DialogSky>
@@ -116,17 +104,5 @@
         {
             _saving = false;
         }
-    }
-
-    private async Task OpenResetPasswordAsync()
-    {
-        if (!await StepUp.EnsureFreshAsync("user.reset-password", $"/admin/users/{UserId}")) return;
-        if (_user is null) return;
-        var parameters = new DialogParameters
-        {
-            { nameof(ResetPasswordDialog.UserId), UserId },
-            { nameof(ResetPasswordDialog.Username), _user.Username }
-        };
-        await DialogService.ShowAsync<ResetPasswordDialog>(string.Empty, parameters);
     }
 }

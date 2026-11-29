@@ -1,5 +1,7 @@
-/* Keycloak 登录页暗色主题 —— 对齐应用端 MudBlazor dark 配色（运行时实测值） */
+/* Keycloak 登录页暗色主题 —— 还原 Keycloak 默认布局，配色对齐 MudBlazor dark（运行时实测值）。
+   login.ftl 已还原为 base 默认结构（label 在上的标准表单），本文件只做暗色适配，不再自定义字段结构。 */
 :root {
+    color-scheme: dark;
     --kc-dark-bg: #32333D;                 /* mud-palette-background */
     --kc-dark-surface: #373740;            /* mud-palette-surface */
     --kc-dark-appbar: #27272F;             /* mud-palette-appbar-background */
@@ -9,6 +11,19 @@
     --kc-dark-text-strong: rgba(255, 255, 255, 0.9);
     --kc-dark-input-bg: #26262E;
     --kc-dark-border: rgba(255, 255, 255, 0.12);
+    /* 以下均为运行时从应用端实测的 MudBlazor 9.14.0 默认暗色调色板值 */
+    --kc-dark-error: #F64E60;                       /* mud-palette-error */
+    --kc-dark-error-text: #F42F46;                  /* mud-palette-error-darken */
+    --kc-dark-error-bg: rgba(246, 78, 98, 0.0588);  /* mud-palette-error-hover */
+    --kc-dark-success: #0BBA83;                     /* mud-palette-success */
+    --kc-dark-success-text: #099A6C;                /* mud-palette-success-darken */
+    --kc-dark-success-bg: rgba(11, 186, 131, 0.0588);
+    --kc-dark-warning: #FFA800;                     /* mud-palette-warning */
+    --kc-dark-warning-text: #D68F00;                /* mud-palette-warning-darken */
+    --kc-dark-warning-bg: rgba(255, 168, 0, 0.0588);
+    --kc-dark-info: #3299FF;                        /* mud-palette-info */
+    --kc-dark-info-text: #0A85FF;                   /* mud-palette-info-darken */
+    --kc-dark-info-bg: rgba(50, 153, 255, 0.0588);
 }
 
 /* 页面背景：覆盖 base 的 keycloak-bg.png 与白底 */
@@ -52,103 +67,13 @@ html, body { background-color: var(--kc-dark-bg) !important; }
 /* 卡片标题 */
 #kc-page-title, .login-pf-header h1 { color: var(--kc-dark-text-strong) !important; }
 
-/* 表单 label */
-.pf-c-form__label, .form-group label { color: var(--kc-dark-text) !important; }
+/* 表单 label（默认布局：label 在输入框上方） */
+.pf-c-form__label,
+.form-group label,
+#kc-form-options label,
+.login-pf-settings label { color: var(--kc-dark-text) !important; }
 
-/* ===== 输入框：MudBlazor Outlined 风格（参考 APromisedLand.Razor SignInSky.razor）=====
-   MudBlazor Outlined 用 <fieldset><legend> 实现浮动 label + 边框断开；login.ftl 已按此结构输出，
-   此处用 CSS 复刻其外观。实测值：边框 rgba(255,255,255,.3)、圆角 4px、label 70%白/16px、
-   input padding 18.5px 14px、focus 时边框与 label 变主色紫（#776BE7）。 */
-
-/* 包裹容器：相对定位，给浮动 label 和 fieldset 提供定位上下文 */
-.kc-mudfield { position: relative; margin-bottom: 1.5rem; }
-.kc-mud-input { position: relative; }
-
-/* input 本体：去掉边框与背景，改由 fieldset 画描边；对齐 MudBlazor 尺寸 */
-.kc-mudfield .pf-c-form-control {
-    background: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    color: rgba(255, 255, 255, 0.7) !important;
-    font-size: 16px !important;
-    padding: 18.5px 14px !important;
-    height: 56px !important;
-    width: 100%;
-}
-.kc-mudfield .pf-c-form-control::placeholder { color: transparent !important; } /* 占位符为空格，不可见 */
-
-/* 密码组：去掉 pf-c-input-group 自带边框/背景；眼睛按钮定位到框内右侧 */
-.kc-mudfield .pf-c-input-group {
-    border: none !important;
-    background: transparent !important;
-    box-shadow: none !important;
-}
-.kc-mudfield .pf-c-input-group .pf-c-form-control { padding-right: 48px !important; }
-.kc-mudfield .pf-c-button.pf-m-control {
-    background: transparent !important;
-    border: none !important;
-    color: rgba(255, 255, 255, 0.5) !important;
-    position: absolute;
-    right: 8px;
-    top: 50%;
-    transform: translateY(-50%);
-    z-index: 2;
-}
-.kc-mudfield .pf-c-button.pf-m-control:hover { color: rgba(255, 255, 255, 0.9) !important; }
-/* PatternFly v4 的 .pf-c-button 用 ::after 伪元素画边框（非元素自身 border），
-   此处清零眼睛按钮 ::after 的边框，消除图标外的方框 */
-.kc-mudfield .pf-c-button.pf-m-control::after {
-    border: 0 !important;
-    box-shadow: none !important;
-}
-
-/* 描边：fieldset 画圆角边框，legend 仅用于断开边框（文本不可见，宽度自适应 label） */
-.kc-mud-border {
-    position: absolute;
-    inset: 0;
-    margin: 0 !important;
-    padding: 0 !important;
-    min-width: 0;
-    border: 1px solid rgba(255, 255, 255, 0.3) !important;
-    border-radius: 4px !important;
-    pointer-events: none;
-    transition: border-color 0.2s ease;
-}
-.kc-mud-border legend {
-    padding: 0;
-    margin: 0;
-    width: auto;
-    line-height: 0;
-    font-size: 0;
-    color: transparent;
-}
-
-/* 浮动 label：默认居中在框内（占位态）；focus 或有值时上浮缩小到边框左上（shrink） */
-.kc-mud-label {
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-    margin: 0;
-    padding: 0 6px;
-    color: rgba(255, 255, 255, 0.7) !important;
-    font-size: 16px;
-    line-height: 1;
-    pointer-events: none;
-    background: var(--kc-dark-surface); /* 与卡片同色，盖住下方边框形成断开效果 */
-    transition: top 0.2s ease, transform 0.2s ease, color 0.2s ease, left 0.2s ease;
-}
-.kc-mud-input:focus-within > .kc-mud-label,
-.kc-mud-input:has(input:not(:placeholder-shown)) > .kc-mud-label {
-    top: 0;
-    left: 8px;
-    transform: translateY(-50%) scale(0.75);
-    transform-origin: left center;
-}
-.kc-mud-input:focus-within > .kc-mud-label { color: var(--kc-dark-primary) !important; }
-.kc-mud-input:focus-within > .kc-mud-border { border-color: var(--kc-dark-primary) !important; }
-
-/* 保留：非 MudBlazor 风格的输入框（若有）仍走暗色样式 */
+/* 输入框：暗色底 + 细边框，focus 变主色 */
 .pf-c-form-control {
     background-color: var(--kc-dark-input-bg) !important;
     color: var(--kc-dark-text-strong) !important;
@@ -158,14 +83,32 @@ html, body { background-color: var(--kc-dark-bg) !important; }
     border-color: var(--kc-dark-primary) !important;
     outline: none !important;
 }
-/* 浏览器自动填充：覆盖 Chrome 默认黄底/红字；用卡片色 inset 阴影盖住黄底，视觉上等同透明 */
+/* 浏览器自动填充：Chrome 会忽略 background-color，必须用 inset box-shadow 盖底色。
+   填充色必须与普通输入框(--kc-dark-input-bg #26262E)一致，否则自动填充的字段会被漆成卡片色而“消失”。 */
 .pf-c-form-control:-webkit-autofill,
 .pf-c-form-control:-webkit-autofill:hover,
-.pf-c-form-control:-webkit-autofill:focus {
-    -webkit-text-fill-color: rgba(255, 255, 255, 0.7) !important;
-    -webkit-box-shadow: 0 0 0 1000px var(--kc-dark-surface) inset !important;
-    caret-color: rgba(255, 255, 255, 0.7) !important;
+.pf-c-form-control:-webkit-autofill:focus,
+.pf-c-form-control:-webkit-autofill:active {
+    -webkit-text-fill-color: var(--kc-dark-text-strong) !important;
+    -webkit-box-shadow: 0 0 0 1000px var(--kc-dark-input-bg) inset !important;
+    caret-color: var(--kc-dark-text-strong) !important;
+    background-color: var(--kc-dark-input-bg) !important;
     transition: background-color 5000s ease-in-out 0s;
+}
+
+/* 密码可见性按钮（默认布局 .pf-c-input-group）：与输入框同底色，避免白底 */
+.pf-c-input-group { background: transparent !important; border: none !important; box-shadow: none !important; }
+.pf-c-input-group .pf-c-button.pf-m-control {
+    background-color: var(--kc-dark-input-bg) !important;
+    color: var(--kc-dark-text) !important;
+}
+.pf-c-input-group .pf-c-button.pf-m-control::after {
+    border-color: var(--kc-dark-border) !important;
+}
+.pf-c-input-group .pf-c-button.pf-m-control:hover,
+.pf-c-input-group .pf-c-button.pf-m-control:focus {
+    background-color: var(--kc-dark-surface) !important;
+    color: var(--kc-dark-text-strong) !important;
 }
 
 /* 主登录按钮 */
@@ -186,6 +129,69 @@ html, body { background-color: var(--kc-dark-bg) !important; }
 
 /* 反馈/错误文字 */
 .kc-feedback-text, .pf-c-alert, .alert { color: var(--kc-dark-text) !important; }
+
+/* 提示条：复刻 MudBlazor dark 的 Alert（默认 Variant.Text）
+   Keycloak 结构（base/login/template.ftl）：<div class="alert-{type} pf-c-alert pf-m-inline pf-m-{danger|...}">
+   视觉对齐 MudBlazor：背景 = {severity}-hover，文字 = {severity}-darken，图标 = 本色；去掉 PatternFly 的浅色底与彩色顶边。 */
+.alert-error, .pf-c-alert.pf-m-danger,
+.alert-success, .pf-c-alert.pf-m-success,
+.alert-warning, .pf-c-alert.pf-m-warning,
+.alert-info, .pf-c-alert.pf-m-info {
+    border: none !important;
+    border-radius: 4px !important;
+}
+
+/* error */
+.alert-error, .pf-c-alert.pf-m-danger { background-color: var(--kc-dark-error-bg) !important; }
+.alert-error, .pf-c-alert.pf-m-danger,
+.alert-error .kc-feedback-text,
+.alert-error .pf-c-alert__title,
+.pf-c-alert.pf-m-danger .pf-c-alert__title,
+.pf-c-alert.pf-m-danger .pf-c-alert__description { color: var(--kc-dark-error-text) !important; }
+.alert-error .pficon,
+.alert-error .pf-c-alert__icon,
+.pf-c-alert.pf-m-danger .pf-c-alert__icon { color: var(--kc-dark-error) !important; }
+
+/* success */
+.alert-success, .pf-c-alert.pf-m-success { background-color: var(--kc-dark-success-bg) !important; }
+.alert-success, .pf-c-alert.pf-m-success,
+.alert-success .kc-feedback-text,
+.alert-success .pf-c-alert__title,
+.pf-c-alert.pf-m-success .pf-c-alert__title,
+.pf-c-alert.pf-m-success .pf-c-alert__description { color: var(--kc-dark-success-text) !important; }
+.alert-success .pficon,
+.alert-success .pf-c-alert__icon,
+.pf-c-alert.pf-m-success .pf-c-alert__icon { color: var(--kc-dark-success) !important; }
+
+/* warning */
+.alert-warning, .pf-c-alert.pf-m-warning { background-color: var(--kc-dark-warning-bg) !important; }
+.alert-warning, .pf-c-alert.pf-m-warning,
+.alert-warning .kc-feedback-text,
+.alert-warning .pf-c-alert__title,
+.pf-c-alert.pf-m-warning .pf-c-alert__title,
+.pf-c-alert.pf-m-warning .pf-c-alert__description { color: var(--kc-dark-warning-text) !important; }
+.alert-warning .pficon,
+.alert-warning .pf-c-alert__icon,
+.pf-c-alert.pf-m-warning .pf-c-alert__icon { color: var(--kc-dark-warning) !important; }
+
+/* info */
+.alert-info, .pf-c-alert.pf-m-info { background-color: var(--kc-dark-info-bg) !important; }
+.alert-info, .pf-c-alert.pf-m-info,
+.alert-info .kc-feedback-text,
+.alert-info .pf-c-alert__title,
+.pf-c-alert.pf-m-info .pf-c-alert__title,
+.pf-c-alert.pf-m-info .pf-c-alert__description { color: var(--kc-dark-info-text) !important; }
+.alert-info .pficon,
+.alert-info .pf-c-alert__icon,
+.pf-c-alert.pf-m-info .pf-c-alert__icon { color: var(--kc-dark-info) !important; }
+
+/* 字段内联错误（#input-error / helper-text）与无效输入框边框：使用 error 语义色 */
+#input-error,
+.pf-c-form__helper-text.pf-m-error { color: var(--kc-dark-error-text) !important; }
+.pf-c-form-control[aria-invalid="true"] { border-color: var(--kc-dark-error) !important; }
+
+/* 原生复选框（记住我）：跟随 MudBlazor 主色；color-scheme: dark 同步未勾选态配色 */
+.login-pf-page input[type="checkbox"] { accent-color: var(--kc-dark-primary); }
 
 /* 移动端：小屏下卡片占满宽度（两侧留 16px 边距） */
 @media (max-width: 480px) {
