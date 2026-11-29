@@ -40,6 +40,33 @@ public partial class TreeEavSky<TItem>
     public async Task ExecuteNodeActionAsync(NodeAction action, TreeNodeItem<TItem> node)
         => await NodeOps.ExecuteAsync(action, node, BuildActionUi(), _cts.Token);
 
+    // ========== 空树引导 ==========
+
+    /// <summary>创建根节点：弹窗输入名称 → 调用后端创建 → 刷新根列表。</summary>
+    private async Task PromptCreateRootAsync()
+    {
+        try
+        {
+            if (!await NodeOps.CreateRootAsync(EditTemplate, _cts.Token))
+                return;
+
+            await RefreshAsync(_cts.Token);
+            RootId ??= _items?.FirstOrDefault()?.Value?.Id;
+            StateHasChanged();
+        }
+        catch (OperationCanceledException)
+        {
+            // 组件卸载 / 导航取消，静默忽略
+        }
+    }
+
+    /// <summary>加载失败后的重试。</summary>
+    private async Task ReloadAfterFailureAsync()
+    {
+        _items = await LoadInitialDataAsync(_cts.Token);
+        StateHasChanged();
+    }
+
     #region 数据加载
 
     private async Task RefreshTreeAsync(CancellationToken ct = default)

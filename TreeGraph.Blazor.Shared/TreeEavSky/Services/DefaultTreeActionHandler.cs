@@ -28,6 +28,14 @@ public class DefaultTreeActionHandler<TItem>(
         return result.Value;
     }
 
+    public virtual async Task<TItem?> CreateRootAsync(
+        TItem newRoot, CancellationToken ct = default)
+    {
+        var dto = BuildDto(newRoot, parentId: null);
+        var result = await client.CreateNodeAsync(dto, ct);
+        return result.Value;
+    }
+
     public virtual async Task<TItem?> UpdateNodeAsync(
         TItem node, CancellationToken ct = default)
     {

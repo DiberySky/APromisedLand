@@ -151,6 +151,43 @@ public sealed class TreeNodeActionOrchestrator<TItem>(
 
     #region CRUD 操作
 
+    /// <summary>
+    /// 空树引导：弹出节点创建对话框（ParentId = null），创建根节点。返回是否创建成功。
+    /// </summary>
+    public async Task<bool> CreateRootAsync(RenderFragment<TItem>? editTemplate, CancellationToken ct = default)
+    {
+        var node = new TreeNodeItem<TItem>
+        {
+            Value = new TItem { CanHaveChildren = true }
+        };
+
+        var nodeTemplate = new NodeTemplate<TItem>
+        {
+            Node = node,
+            EditTemplate = editTemplate,
+        };
+
+        var formModel = await nodeDialogSvc.ShowCreateDialogAsync(nodeTemplate);
+        if (formModel == null) return false;
+        if (ct.IsCancellationRequested) return false;
+
+        try
+        {
+            var created = await actionHandler.CreateRootAsync(formModel, ct);
+            if (created is null) return false;
+
+            message.Success("根节点创建成功");
+            return true;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e)
+        {
+            message.Details("创建根节点失败", e.Message);
+        }
+
+        return false;
+    }
+
     private async Task<TreeNodeActionExecResult> HandleAddChildAsync(
         TreeNodeItem<TItem> parent, TreeNodeActionUi<TItem> ui, CancellationToken ct)
     {

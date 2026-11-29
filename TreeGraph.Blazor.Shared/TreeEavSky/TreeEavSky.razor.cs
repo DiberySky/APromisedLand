@@ -14,6 +14,9 @@ public partial class TreeEavSky<TItem> : IDisposable
 
     private bool _loading = true;
 
+    /// <summary>最近一次加载是否失败（用于区分「空树」与「加载失败」，避免失败时误弹创建根节点）。</summary>
+    private bool _loadFailed;
+
     /// <summary>
     /// 组件级取消令牌：组件卸载 / 页面导航时取消所有进行中的异步操作。
     /// </summary>
@@ -38,6 +41,10 @@ public partial class TreeEavSky<TItem> : IDisposable
             var relative = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
             CurrentPage = relative.Split('/').FirstOrDefault();
             _ = CurrentPageChanged.InvokeAsync(CurrentPage);
+
+            // 空树引导：加载成功且无根节点时自动弹窗创建根（选择/查看模式除外）
+            if (_items is { Count: 0 } && !_loadFailed && PromptCreateRootWhenEmpty && !IsSelectDialog)
+                await PromptCreateRootAsync();
         }
         catch (OperationCanceledException)
         {

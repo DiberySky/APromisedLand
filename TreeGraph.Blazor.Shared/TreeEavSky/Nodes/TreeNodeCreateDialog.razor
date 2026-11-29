@@ -10,10 +10,10 @@
                SubmitButtonVisible="true"
                OnSubmitClick="@SubmitAsync"
                OnCanceledClick="@Close">
-    @* ToolBarContent：显示父节点名（上下文锚点），靠左显示 *@
+    @* ToolBarContent：显示父节点名（上下文锚点），靠左显示；创建根节点时无父节点 *@
     <ToolBarContent>
         <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            父节点：@_node.Parent!.Name
+            @(_node.Parent is null ? "创建根节点（无父节点）" : $"父节点：{_node.Parent.Name}")
         </MudText>
     </ToolBarContent>
     <DialogContent>
@@ -46,7 +46,7 @@
     protected override void OnInitialized()
     {
         _node = NodeTemplate.Node.Value!;
-        _title = "创建子节点";
+        _title = _node.Parent is null ? "创建根节点" : "创建子节点";
 
         base.OnInitialized();
     }

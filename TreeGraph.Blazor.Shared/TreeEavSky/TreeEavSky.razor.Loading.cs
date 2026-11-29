@@ -13,6 +13,7 @@ public partial class TreeEavSky<TItem>
         try
         {
             _loading = true;
+            _loadFailed = false;
 
             var items = await ClientService.LoadInitialDataAsync(RootId, ct);
             ct.ThrowIfCancellationRequested();
@@ -28,6 +29,7 @@ public partial class TreeEavSky<TItem>
         }
         catch (Exception e)
         {
+            _loadFailed = true;
             Message.Details("加载初始数据失败。", e.Message);
             return [];
         }

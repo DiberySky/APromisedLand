@@ -5,9 +5,34 @@
 @inject ITreeClientService<TItem> ClientService
 @inject MessageService Message
 
-@if (_items == null || _items.Count == 0 || _loading)
+@if (_items == null || _loading)
 {
     <ProgressCircularSky/>
+}
+else if (_items.Count == 0)
+{
+    <div class="d-flex flex-column align-center py-8">
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+            @(_loadFailed ? "树数据加载失败。" : "该树暂无根节点。")
+        </MudText>
+
+        @if (_loadFailed)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Default"
+                       StartIcon="@Icons.Material.Outlined.Refresh"
+                       OnClick="ReloadAfterFailureAsync">
+                重新加载
+            </MudButton>
+        }
+        else if (PromptCreateRootWhenEmpty)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Outlined.Add"
+                       OnClick="PromptCreateRootAsync">
+                创建根节点
+            </MudButton>
+        }
+    </div>
 }
 else
 {
@@ -73,4 +98,7 @@ else
 
     [Parameter] public RenderFragment<TItem>? ActionTemplate { get; set; }
     [Parameter] public RenderFragment<TItem>? EditTemplate { get; set; }
+
+    /// <summary>空树时是否自动弹出「创建根节点」对话框；选择/查看类用法应置 false。</summary>
+    [Parameter] public bool PromptCreateRootWhenEmpty { get; set; } = true;
 }

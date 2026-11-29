@@ -35,6 +35,8 @@ public class TreeEavSkyServiceCollectionExtensionsTests
     {
         public Task<T?> CreateChildAsync(T parent, T newChild, CancellationToken ct = default)
             => throw new NotSupportedException();
+        public Task<T?> CreateRootAsync(T newRoot, CancellationToken ct = default)
+            => throw new NotSupportedException();
         public Task<T?> UpdateNodeAsync(T node, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<bool> DeleteNodeAsync(T node, CancellationToken ct = default)

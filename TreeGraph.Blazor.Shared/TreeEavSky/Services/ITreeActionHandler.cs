@@ -25,6 +25,10 @@ public interface ITreeActionHandler<TItem>
     Task<TItem?> CreateChildAsync(
         TItem parent, TItem newChild, CancellationToken ct = default);
 
+    /// <summary>创建根节点（ParentId = null）。返回创建后的节点；失败返回 null。</summary>
+    Task<TItem?> CreateRootAsync(
+        TItem newRoot, CancellationToken ct = default);
+
     /// <summary>更新节点信息（不含 ParentId，移动请走 <see cref="MoveNodeAsync"/>）。</summary>
     Task<TItem?> UpdateNodeAsync(
         TItem node, CancellationToken ct = default);
