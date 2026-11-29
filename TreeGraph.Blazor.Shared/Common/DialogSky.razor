@@ -3,7 +3,8 @@
 
 <MudDialog TitleClass="@EffectiveTitleClass"
            ContentClass="@ContentClass"
-           ActionsClass="@ActionsClass">
+           ActionsClass="@ActionsClass"
+           Options="@DefaultOptions">
     <TitleContent>
         @if (!string.IsNullOrEmpty(Title))
         {
@@ -93,16 +94,8 @@
     [Parameter] public required string Title { get; set; }
     [Parameter] public bool TitleDense { get; set; } = true;
 
-    /// <summary>对话框整体最大宽度（默认 Small，覆盖 MudBlazor 的 Medium 默认值）。
-    /// 子组件需要更宽时在 &lt;DialogSky&gt; 标签上覆盖此参数即可。</summary>
-    [Parameter] public MaxWidth MaxWidth { get; set; } = MaxWidth.Small;
-
-    /// <summary>是否占满可用宽度（受 MaxWidth 上限约束）。默认 false → 宽度自适应内容。
-    /// 设为 true 时对话框撑到 MaxWidth 上限，输入框等内容铺满。</summary>
-    [Parameter] public bool FullWidth { get; set; }
-
     /// <summary>操作区容器的最大宽度（默认 False 铺满全宽，按钮靠右对齐）。</summary>
-    [Parameter] public MaxWidth ActionsMaxWidth { get; set; } = MaxWidth.False;
+    [Parameter] public MaxWidth ActionsMaxWidth { get; set; } = MudBlazor.MaxWidth.False;
 
     [Parameter] public bool CancelButtonVisible { get; set; } = true;
     [Parameter] public bool SubmitButtonVisible { get; set; }
@@ -145,39 +138,17 @@
     private bool _closing;
 
     /// <summary>
-    /// 统一交互约定：DialogSky 对话框点击背景遮罩不关闭（避免误触丢失未保存内容），
-    /// 且默认整体宽度为 Small（覆盖 MudBlazor 的 Medium 默认值）。
-    /// MudBlazor 9 的 BackdropClick 为 init-only，故克隆打开方传入的
-    /// DialogOptions（含 DialogOptionsEx 扩展属性）后重新注入。
+    /// 对话框默认选项。MudBlazor 9 会把 ShowAsync 传入的显式值逐属性覆盖到这里，
+    /// 因此未显式指定的属性回落到本默认值：
+    /// MaxWidth = Small、FullWidth = true → 默认「完整的 Small」宽度（撑满至 600px）；
+    /// BackdropClick = false → 点击遮罩不关闭，避免误触丢失未保存内容。
     /// </summary>
-    protected override async Task OnInitializedAsync()
+    private static readonly DialogOptions DefaultOptions = new()
     {
-        if (MudDialog is null)
-            return;
-
-        var clone = CloneOptions(MudDialog.Options);
-        // MudBlazor 9 中 BackdropClick / MaxWidth / FullWidth 均为 init-only，需反射赋值。
-        typeof(DialogOptions).GetProperty(nameof(DialogOptions.BackdropClick))!
-            .SetValue(clone, false);
-        typeof(DialogOptions).GetProperty(nameof(DialogOptions.MaxWidth))!
-            .SetValue(clone, MaxWidth);
-        typeof(DialogOptions).GetProperty(nameof(DialogOptions.FullWidth))!
-            .SetValue(clone, FullWidth);
-        await MudDialog.SetOptionsAsync(clone);
-    }
-
-    /// <summary>反射复制 source 全部可读写属性，排除 BackdropClick（由调用方另行注入）。</summary>
-    private static DialogOptions CloneOptions(DialogOptions source)
-    {
-        var clone = (DialogOptions)Activator.CreateInstance(source.GetType())!;
-        foreach (var prop in source.GetType()
-                     .GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
-        {
-            if (prop.Name != nameof(DialogOptions.BackdropClick) && prop.CanRead && prop.CanWrite)
-                prop.SetValue(clone, prop.GetValue(source));
-        }
-        return clone;
-    }
+        MaxWidth = MudBlazor.MaxWidth.Small,
+        FullWidth = true,
+        BackdropClick = false
+    };
 
     private async Task CancelAsync()
     {
