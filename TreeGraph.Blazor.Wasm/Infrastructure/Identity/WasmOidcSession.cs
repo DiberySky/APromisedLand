@@ -22,6 +22,9 @@ public sealed class WasmOidcSession : IAsyncDisposable
     private bool _initialized;
     private bool _isSigningOut;
 
+    /// <summary>会话过期跳转中：避免多个并发请求各自触发一次跳转。</summary>
+    private bool _redirectingToLogin;
+
     public WasmOidcSession(IJSRuntime js, IHttpClientFactory httpClientFactory, WasmRuntimeConfig config, NavigationManager navigation)
     {
         _js = js;
@@ -54,6 +57,7 @@ public sealed class WasmOidcSession : IAsyncDisposable
         try
         {
             if (_isSigningOut) return;
+            _redirectingToLogin = false;
             var module = await GetModuleAsync();
             // 不再因 hasPendingLogin 直接 return：pending 仅在回调成功或登出时清除，
             // 若跳转中断（Keycloak 重启、用户取消等）会残留在 sessionStorage，
@@ -117,7 +121,9 @@ public sealed class WasmOidcSession : IAsyncDisposable
                 && current.AccessToken != failedToken
                 && current.AccessTokenExpiresAt > DateTimeOffset.UtcNow.AddMinutes(1))
                 return current.AccessToken;
-            return await RefreshCoreAsync(cancellationToken);
+            var refreshed = await RefreshCoreAsync(cancellationToken);
+            if (refreshed is null) RedirectToLogin();
+            return refreshed;
         }
         finally
         {
@@ -164,13 +170,32 @@ public sealed class WasmOidcSession : IAsyncDisposable
         {
             if (_tokens is { } current && current.AccessTokenExpiresAt > DateTimeOffset.UtcNow.AddMinutes(1))
                 return current.AccessToken;
-            return await RefreshCoreAsync(cancellationToken)
-                ?? throw new InvalidOperationException("登录会话已过期，请重新登录。");
+            var token = await RefreshCoreAsync(cancellationToken);
+            if (token is null)
+            {
+                RedirectToLogin();
+                throw new InvalidOperationException("登录会话已过期，请重新登录。");
+            }
+            return token;
         }
         finally
         {
             _refreshLock.Release();
         }
+    }
+
+    /// <summary>会话无法续期：清理本地会话并直接跳转到登录页（带上当前页面作为返回地址）。</summary>
+    private void RedirectToLogin()
+    {
+        if (_isSigningOut || _redirectingToLogin) return;
+
+        ClearLocalSession();
+
+        var relative = "/" + _navigation.ToBaseRelativePath(_navigation.Uri);
+        if (relative.StartsWith("/login", StringComparison.OrdinalIgnoreCase)) return;
+
+        _redirectingToLogin = true;
+        _navigation.NavigateTo($"/login?returnUrl={Uri.EscapeDataString(relative)}");
     }
 
     private async Task<string?> RefreshCoreAsync(CancellationToken cancellationToken)
@@ -227,6 +252,7 @@ public sealed class WasmOidcSession : IAsyncDisposable
                 DateTimeOffset.UtcNow.AddSeconds(Math.Max(1, response.ExpiresIn)),
                 principal);
         }
+        _redirectingToLogin = false;
         AuthenticationChanged?.Invoke();
     }
 

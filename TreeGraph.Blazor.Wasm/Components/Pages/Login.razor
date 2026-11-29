@@ -1,6 +1,7 @@
 @page "/login"
 @inject WasmOidcSession Session
 @inject NavigationManager Navigation
+@inject ISnackbar Snackbar
 <PageTitle>登录</PageTitle>
 <MudContainer MaxWidth="MaxWidth.Small" Class="mt-12">
     <MudCard>
@@ -23,13 +24,23 @@
         _returnUrl = ParseReturnUrl(Navigation.Uri);
     }
 
-    protected override void OnAfterRender(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!firstRender) return;
+
+        // 会话过期被强制跳转到登录页时，上一页的「加载失败」提示不应残留
+        Snackbar.Clear();
+
         // 已登录访问 /login：跳回原目标页（在首次渲染后导航，避免渲染期导航）
-        if (firstRender && Session.IsAuthenticated)
+        if (Session.IsAuthenticated)
         {
             Navigation.NavigateTo(string.IsNullOrEmpty(_returnUrl) ? "/" : _returnUrl, replace: true);
+            return;
         }
+
+        // 原页面的错误提示可能晚一帧才入队，稍后再清一次
+        await Task.Delay(500);
+        Snackbar.Clear();
     }
 
     private Task LoginAsync() => Session.BeginLoginAsync(_returnUrl);
