@@ -1,0 +1,22 @@
+@* EavRowDetail.razor — 行明细（二级列表）：以「标签 : 值」两列展示该行的全部列。 *@
+@namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
+
+<MudSimpleTable Dense="true" Hover="false" Bordered="false" Striped="false"
+                Elevation="0" Class="eav-row-detail">
+    <tbody>
+        @foreach (var row in Rows)
+        {
+            <tr>
+                <td class="mud-text-secondary"
+                    style="width:40%;white-space:nowrap;padding-left:32px">@row.Label</td>
+                <td>@row.Value</td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+
+@code {
+    /// <summary>全部列的「标签, 值」对（顺序由调用方决定）。</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<(string Label, string Value)> Rows { get; set; }
+        = Array.Empty<(string, string)>();
+}

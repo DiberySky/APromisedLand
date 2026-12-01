@@ -47,4 +47,6 @@ public sealed record AttributeSchemaDto(
     OptionSetSchemaDto? OptionSet = null,
     string? RefTableDefinitionId = null,
     /// <summary>时序记录模式（table 属性）：行列表屏蔽序号列。</summary>
-    bool IsRecordMode = false);
+    bool IsRecordMode = false,
+    /// <summary>是否在列表表格默认展示该列（管理级配置）。</summary>
+    bool IsListVisible = true);

@@ -43,7 +43,7 @@ public record EavDataTypeInfo(string Value, EavTypeLayer Layer, EavRefKind Ref, 
 ///   - 容器不进容器：composite / table / property_tree 仅顶层属性可用，禁止嵌套（无递归、无环）
 ///   - 容器分两种引用对象：composite / table 引用类型定义，property_tree 引用运行时实例（专属 eav_trees rootNode）
 ///   - file / location 走独立存储通道，仅顶层
-///   - single_choice 不进表列（表内枚举需求将来走表列接选项集的全链路方案）
+///   - single_choice 在表列中以内联可选项（column.AllowedValues）表达，不引用选项集
 /// </summary>
 public static class EavDataTypes
 {
@@ -81,7 +81,6 @@ public static class EavDataTypes
 
     private const EavHost Everywhere = EavHost.TopLevel | EavHost.CompositeField | EavHost.TableColumn;
     private const EavHost TopOnly = EavHost.TopLevel;
-    private const EavHost NoTableColumn = EavHost.TopLevel | EavHost.CompositeField;
 
     /// <summary>15 个类型的元数据目录；插入顺序即前端下拉展示顺序。</summary>
     public static readonly IReadOnlyDictionary<string, EavDataTypeInfo> Catalog =
@@ -94,7 +93,7 @@ public static class EavDataTypes
             [Datetime]     = new(Datetime,     EavTypeLayer.Scalar,      EavRefKind.None,            Everywhere),
             [Date]         = new(Date,         EavTypeLayer.Scalar,      EavRefKind.None,            Everywhere),
             [Time]         = new(Time,         EavTypeLayer.Scalar,      EavRefKind.None,            Everywhere),
-            [SingleChoice] = new(SingleChoice, EavTypeLayer.RefLeaf,     EavRefKind.OptionSet,       NoTableColumn),
+            [SingleChoice] = new(SingleChoice, EavTypeLayer.RefLeaf,     EavRefKind.OptionSet,       Everywhere),
             [Location]     = new(Location,     EavTypeLayer.SpecialLeaf, EavRefKind.None,            TopOnly),
             [File]         = new(File,         EavTypeLayer.SpecialLeaf, EavRefKind.None,            TopOnly),
             [PropertyTree] = new(PropertyTree, EavTypeLayer.Container,   EavRefKind.None,            TopOnly),
@@ -110,7 +109,7 @@ public static class EavDataTypes
     /// <summary>组合字段可用类型（8 标量 + single_choice）。</summary>
     public static readonly HashSet<string> CompositeFieldAllowed = ForHost(EavHost.CompositeField);
 
-    /// <summary>表列可用类型（8 标量）。</summary>
+    /// <summary>表列可用类型（8 标量 + single_choice）。</summary>
     public static readonly HashSet<string> TableColumnAllowed = ForHost(EavHost.TableColumn);
 
     /// <summary>取类型元数据；未知类型抛 KeyNotFoundException（调用方先用 All/Catalog 校验）。</summary>

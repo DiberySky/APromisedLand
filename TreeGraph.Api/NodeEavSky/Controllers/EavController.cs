@@ -389,7 +389,7 @@ public class EavController : ControllerBase
             d.AllowedValues?.RootElement.Clone(),
             d.ValidationRule?.RootElement.Clone(),
             composite, optionSet,
-            d.RefTableDefinitionId, d.IsRecordMode);
+            d.RefTableDefinitionId, d.IsRecordMode, d.IsListVisible);
     }
 
     /// <summary>递归构造组合类型 Schema。</summary>

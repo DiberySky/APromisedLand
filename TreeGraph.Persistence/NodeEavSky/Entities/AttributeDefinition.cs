@@ -15,6 +15,9 @@ public class AttributeDefinition
     public bool IsRequired { get; set; }
     public bool IsSearchable { get; set; }
     public bool IsSortable { get; set; }
+
+    /// <summary>是否在列表表格默认展示该列（管理级配置，全局生效、不分设备与人员）。</summary>
+    public bool IsListVisible { get; set; } = true;
     public int Version { get; set; } = 1;
     public int DisplayOrder { get; set; }
 

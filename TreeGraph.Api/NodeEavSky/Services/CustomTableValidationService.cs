@@ -62,14 +62,21 @@ public class CustomTableValidationService
                 }
                 else
                 {
-                    // 构造临时 AttributeDefinition 复用基础验证器
+                    // 单选列：引用选项集走 single_choice 分支（由选项集缓存校验）；
+                    // 内联可选项则降级为 string + AllowedValues，复用通用范围校验。
+                    var useOptionSet = col.DataType == EavDataTypes.SingleChoice
+                        && !string.IsNullOrEmpty(col.RefOptionSetId);
+
                     var tempDef = new AttributeDefinition
                     {
                         AttributeName = col.ColumnName,
-                        DataType = col.DataType,
+                        DataType = col.DataType == EavDataTypes.SingleChoice && !useOptionSet
+                            ? EavDataTypes.String
+                            : col.DataType,
                         IsRequired = col.IsRequired,
                         ValidationRule = col.ValidationRule,
-                        AllowedValues = col.AllowedValues
+                        AllowedValues = col.AllowedValues,
+                        RefOptionSetId = useOptionSet ? col.RefOptionSetId : null
                     };
                     var result = _baseValidator.ValidateBaseValue(tempDef, rawValue);
                     errors.AddRange(result.Errors.Select(e =>

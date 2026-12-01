@@ -21,6 +21,8 @@ public class CreateAttributeRequest
     public bool IsRequired { get; set; }
     public bool IsSearchable { get; set; }
     public bool IsSortable { get; set; }
+    /// <summary>是否在列表表格默认展示（管理级配置，默认显示）。</summary>
+    public bool IsListVisible { get; set; } = true;
     public int DisplayOrder { get; set; }
     public string? RefCompositeTypeId { get; set; }
     public string? RefTableDefinitionId { get; set; }
@@ -72,10 +74,14 @@ public class CreateTableColumnRequest
     public string ColumnName { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string DataType { get; set; } = "string";
+    /// <summary>single_choice 可选：引用选项集；为空则使用内联 AllowedValues。</summary>
+    public string? RefOptionSetId { get; set; }
     public bool IsRequired { get; set; }
     public bool IsSearchable { get; set; }
     public bool IsSortable { get; set; }
     public bool IsUnique { get; set; }
+    /// <summary>是否在行列表默认展示（管理级配置，默认显示）。</summary>
+    public bool IsListVisible { get; set; } = true;
     public int DisplayOrder { get; set; }
     public string? DefaultValue { get; set; }
     public JsonElement? AllowedValues { get; set; }
@@ -152,7 +158,11 @@ public record CustomTableColumnDto(
     int DisplayOrder,
     string? DefaultValue,
     JsonElement? AllowedValues,
-    JsonElement? ValidationRule);
+    JsonElement? ValidationRule,
+    bool IsListVisible = true,
+    string? RefOptionSetId = null,
+    string? OptionSetName = null,
+    string? OptionSetDisplayName = null);
 
 public class UpdateCustomTableRequest
 {
@@ -167,10 +177,13 @@ public class UpdateTableColumnRequest
     public bool? IsSearchable { get; set; }
     public bool? IsSortable { get; set; }
     public bool? IsUnique { get; set; }
+    public bool? IsListVisible { get; set; }
     public int? DisplayOrder { get; set; }
     public string? DefaultValue { get; set; }
     public JsonElement? AllowedValues { get; set; }
     public JsonElement? ValidationRule { get; set; }
+    /// <summary>single_choice 引用选项集；null=不修改，空串=清空（改用内联选项）。</summary>
+    public string? RefOptionSetId { get; set; }
 }
 
 public record AttributeDetailDto(
@@ -198,7 +211,8 @@ public record AttributeDetailDto(
     bool IsRecordMode,
     string? RefOptionSetId,
     string? OptionSetName,
-    string? OptionSetDisplayName);
+    string? OptionSetDisplayName,
+    bool IsListVisible = true);
 
 public class UpdateAttributeRequest
 {
@@ -206,6 +220,7 @@ public class UpdateAttributeRequest
     public bool? IsRequired { get; set; }
     public bool? IsSearchable { get; set; }
     public bool? IsSortable { get; set; }
+    public bool? IsListVisible { get; set; }
     public int? DisplayOrder { get; set; }
     public string? DefaultValue { get; set; }
     public JsonElement? AllowedValues { get; set; }

@@ -4,6 +4,7 @@
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
 @inject TreeGraph.Blazor.Shared.Platform.IPlatformContext Platform
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
 
 <PageTitle>动态查询</PageTitle>
 
@@ -115,8 +116,26 @@ else if (_entities is not null)
                             @k=@v.ToString()
                         </MudChip>
                     }
+                    <MudIconButton Icon="@(_expandedId == context.EntityId
+                                               ? Icons.Material.Outlined.ExpandLess
+                                               : Icons.Material.Outlined.ExpandMore)"
+                                   Size="Size.Small"
+                                   Color="Color.Info"
+                                   OnClick="@(() => ToggleExpand(context))"
+                                   title="展开全部字段" />
                 </MudTd>
             </RowTemplate>
+            @* 二级列表：展开行展示该行全部属性 *@
+            <ChildRowContent>
+                @if (_expandedId == context.EntityId)
+                {
+                    <MudTr>
+                        <td colspan="2" class="pa-0">
+                            <EavRowDetail Rows="BuildDetailRows(context)" />
+                        </td>
+                    </MudTr>
+                }
+            </ChildRowContent>
             <NoRecordsContent>
                 <EmptyStateSky Icon="@Icons.Material.Outlined.SearchOff" Title="无匹配结果" />
             </NoRecordsContent>
@@ -134,6 +153,16 @@ else if (_entities is not null)
     private IReadOnlyList<AttributeSchemaDto> _searchableAttributes
         = Array.Empty<AttributeSchemaDto>();
     private PagedResult<DynamicEntityDto>? _entities;
+    private string? _expandedId;
+
+    /// <summary>切换行明细展开/收起（同时只展开一行）。</summary>
+    private void ToggleExpand(DynamicEntityDto item)
+        => _expandedId = _expandedId == item.EntityId ? null : item.EntityId;
+
+    /// <summary>行明细：全部属性「标签, 值」。</summary>
+    private static IReadOnlyList<(string Label, string Value)> BuildDetailRows(
+        DynamicEntityDto item)
+        => item.Properties.Select(kv => (kv.Key, kv.Value.ToString())).ToList();
     private IReadOnlyList<string>? _ids;
     private bool _loading;
 

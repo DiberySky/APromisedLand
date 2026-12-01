@@ -101,7 +101,7 @@
                                           FullWidth="@true" />
                             break;
 
-                        case EavDataTypes.SingleChoice when ExtractAllowedValues(col.AllowedValues).Count > 0:
+                        case EavDataTypes.SingleChoice when OptionsFor(col).Count > 0:
                             <MudSelect T="string"
                                        Value="@GetString(col.ColumnName)"
                                        ValueChanged="@(v => SetField(col, v))"
@@ -115,9 +115,9 @@
                                 {
                                     <MudSelectItem T="string" Value="@("")">（未选择）</MudSelectItem>
                                 }
-                                @foreach (var opt in ExtractAllowedValues(col.AllowedValues))
+                                @foreach (var opt in OptionsFor(col))
                                 {
-                                    <MudSelectItem T="string" Value="@opt">@opt</MudSelectItem>
+                                    <MudSelectItem T="string" Value="@opt.Value">@opt.Label</MudSelectItem>
                                 }
                             </MudSelect>
                             break;
@@ -179,11 +179,37 @@
     private bool _isEdit => EditRow is not null;
     private List<CustomTableColumnDto> _activeColumns = new();
 
-    protected override void OnInitialized()
+    /// <summary>选项集 Id → [(Value, Label)]，供 single_choice 列引用选项集时使用。</summary>
+    private readonly Dictionary<string, List<(string Value, string Label)>> _optionSetOptions = new();
+
+    /// <summary>选项集 Id → 默认值（IsDefault 项的 Value）。</summary>
+    private readonly Dictionary<string, string> _optionSetDefaults = new();
+
+    protected override async Task OnInitializedAsync()
     {
         _activeColumns = TableDef.Columns
             .OrderBy(c => c.DisplayOrder)
             .ToList();
+
+        // 预载单选列引用的选项集（值 → 展示名）
+        foreach (var setId in _activeColumns
+            .Where(c => !string.IsNullOrEmpty(c.RefOptionSetId))
+            .Select(c => c.RefOptionSetId!)
+            .Distinct(StringComparer.Ordinal))
+        {
+            var detail = await Api.GetOptionSetAsync(setId);
+            if (detail is not null)
+            {
+                _optionSetOptions[setId] = detail.Items
+                    .OrderBy(i => i.DisplayOrder)
+                    .Select(i => (i.Value, i.Label))
+                    .ToList();
+
+                var defaultValue = detail.Items.FirstOrDefault(i => i.IsDefault)?.Value;
+                if (!string.IsNullOrEmpty(defaultValue))
+                    _optionSetDefaults[setId] = defaultValue;
+            }
+        }
 
         if (EditRow?.Fields is not null)
         {
@@ -200,6 +226,20 @@
             var now = DateTime.Now;
             foreach (var col in _activeColumns)
             {
+                // 显式默认值优先；单选列退回选项集默认项
+                if (!string.IsNullOrWhiteSpace(col.DefaultValue))
+                {
+                    _fields[col.ColumnName] = col.DefaultValue;
+                    continue;
+                }
+                if (col.DataType == EavDataTypes.SingleChoice
+                    && col.RefOptionSetId is not null
+                    && _optionSetDefaults.TryGetValue(col.RefOptionSetId, out var setDefault))
+                {
+                    _fields[col.ColumnName] = setDefault;
+                    continue;
+                }
+
                 switch (col.DataType)
                 {
                     case EavDataTypes.Date:
@@ -339,10 +379,11 @@
 
             if (col.DataType == EavDataTypes.SingleChoice)
             {
-                var allowed = ExtractAllowedValues(col.AllowedValues);
+                var options = OptionsFor(col);
                 var choiceText = value!.ToString() ?? "";
-                if (allowed.Count > 0 && !allowed.Contains(choiceText))
-                    errors.Add($"值必须是以下之一：{string.Join("、", allowed)}");
+                if (options.Count > 0 && options.All(o => o.Value != choiceText))
+                    errors.Add($"值必须是以下之一：" +
+                        string.Join("、", options.Select(o => o.Label)));
             }
         }
 
@@ -515,6 +556,18 @@
             case long l: d = l; return true;
             default: d = 0; return false;
         }
+    }
+
+    /// <summary>单选列候选项：引用选项集优先，否则退回内联 AllowedValues。</summary>
+    private List<(string Value, string Label)> OptionsFor(CustomTableColumnDto col)
+    {
+        if (!string.IsNullOrEmpty(col.RefOptionSetId)
+            && _optionSetOptions.TryGetValue(col.RefOptionSetId, out var opts)
+            && opts.Count > 0)
+            return opts;
+
+        return ExtractAllowedValues(col.AllowedValues)
+            .Select(v => (v, v)).ToList();
     }
 
     private static List<string> ExtractAllowedValues(JsonElement? allowedValues)

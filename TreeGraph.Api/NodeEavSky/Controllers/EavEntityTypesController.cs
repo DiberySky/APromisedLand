@@ -278,16 +278,16 @@ public class EavEntityTypesController : ControllerBase
                 error = $"该实体类型已产生实体实例（{e.EntityType}），请先删除其实例数据"
             });
 
-        // 被节点声明引用时拒绝：否则节点上的类型卡片会指向已删除的类型
-        var hasDeclarations = await _db.InodeEntityTypes
-            .AnyAsync(d => d.EntityType == e.EntityType, ct);
-        if (hasDeclarations)
-            return BadRequest(new
-            {
-                error = $"该实体类型已被节点声明引用（{e.EntityType}），请先解除节点上的类型声明"
-            });
+        // 节点声明：上面两道已确认无属性、无绑定实例，此处残留的声明只是历史遗留
+        // （节点曾建过该类型实例后又删除，声明未随之清理）。
+        // 按实际引用结果处理：仍有绑定/实例时已在上面拒绝，否则直接清理残留声明再删除。
+        var staleDeclarations = await _db.InodeEntityTypes
+            .Where(d => d.EntityType == e.EntityType)
+            .ToListAsync(ct);
+        if (staleDeclarations.Count > 0)
+            _db.InodeEntityTypes.RemoveRange(staleDeclarations);
 
-        // 硬删除：物理移除
+        // 硬删除：物理移除类型定义（与残留声明同一事务提交）
         _db.EntityTypes.Remove(e);
         await _db.SaveChangesAsync(ct);
         return NoContent();

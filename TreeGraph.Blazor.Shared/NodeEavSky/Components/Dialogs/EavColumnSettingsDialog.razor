@@ -1,0 +1,42 @@
+@* EavColumnSettingsDialog.razor — 管理级列设置：勾选列表默认展示的列，全局生效。 *@
+@namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
+
+<DialogSky Title="列设置"
+           SubmitButtonVisible="true"
+           SubmitButtonText="保存"
+           SubmitButtonColor="Color.Primary"
+           SubmitButtonDisabled="@(!_options.Any(o => o.Visible))"
+           OnSubmitClick="Submit">
+    <DialogContent>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+            勾选在列表中显示的列。该配置为管理级设置，全局生效（不分设备与人员）；至少保留 1 列。
+        </MudText>
+        @foreach (var option in _options)
+        {
+            <MudCheckBox T="bool"
+                         Value="@option.Visible"
+                         ValueChanged="@(v => option.Visible = v)"
+                         Label="@option.DisplayName"
+                         Dense="true"
+                         Color="Color.Primary" />
+        }
+    </DialogContent>
+</DialogSky>
+
+@code {
+    [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
+
+    /// <summary>可选列全集（含当前可见状态）。</summary>
+    [Parameter] public List<EavColumnOption> Columns { get; set; } = new();
+
+    private List<EavColumnOption> _options = new();
+
+    protected override void OnInitialized()
+        => _options = Columns.Select(c => new EavColumnOption(c.Name, c.DisplayName, c.Visible))
+            .ToList();
+
+    private void Submit()
+        => MudDialog?.Close(DialogResult.Ok<IReadOnlyList<string>>(
+            _options.Where(o => o.Visible).Select(o => o.Name).ToList()));
+}

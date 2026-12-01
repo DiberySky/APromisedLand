@@ -17,7 +17,7 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201005023_RemoveIsDeletedColumns";
+    public override string LastMigrationId => "20261201032145_AddTableColumnOptionSet";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -348,6 +348,12 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)")
                     .HasColumnName("entity_type");
+
+                b.Property<bool>("IsListVisible")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("is_list_visible");
 
                 b.Property<bool>("IsRecordMode")
                     .HasColumnType("boolean");
@@ -710,6 +716,12 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("display_order");
 
+                b.Property<bool>("IsListVisible")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("is_list_visible");
+
                 b.Property<bool>("IsRequired")
                     .HasColumnType("boolean")
                     .HasColumnName("is_required");
@@ -731,6 +743,11 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(36)")
                     .HasColumnName("ref_composite_type_id");
 
+                b.Property<string>("RefOptionSetId")
+                    .HasMaxLength(36)
+                    .HasColumnType("character varying(36)")
+                    .HasColumnName("ref_option_set_id");
+
                 b.Property<string>("TableDefinitionId")
                     .IsRequired()
                     .HasMaxLength(36)
@@ -744,6 +761,8 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("ColumnId");
 
                 b.HasIndex("RefCompositeTypeId");
+
+                b.HasIndex("RefOptionSetId");
 
                 b.HasIndex("TableDefinitionId", "ColumnName")
                     .IsUnique()
@@ -3126,6 +3145,11 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("RefCompositeTypeId")
                     .OnDelete(DeleteBehavior.Restrict);
 
+                b.HasOne("TreeGraph.Persistence.NodeEavSky.Entities.OptionSet", "RefOptionSet")
+                    .WithMany()
+                    .HasForeignKey("RefOptionSetId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.HasOne("TreeGraph.Persistence.NodeEavSky.Entities.CustomTableDefinition", "Table")
                     .WithMany("Columns")
                     .HasForeignKey("TableDefinitionId")
@@ -3133,6 +3157,8 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("RefCompositeType");
+
+                b.Navigation("RefOptionSet");
 
                 b.Navigation("Table");
             });

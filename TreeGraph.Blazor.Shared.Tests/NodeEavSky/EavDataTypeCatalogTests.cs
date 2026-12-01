@@ -102,21 +102,22 @@ public class EavDataTypeCatalogTests
     }
 
     [Fact]
-    public void SingleChoice_IsRefLeaf_NotAllowedInTableColumns()
+    public void SingleChoice_IsRefLeaf_AllowedInTableColumns()
     {
         var info = EavDataTypes.InfoOf(EavDataTypes.SingleChoice);
         Assert.Equal(EavTypeLayer.RefLeaf, info.Layer);
         Assert.Equal(EavRefKind.OptionSet, info.Ref);
 
         Assert.Contains(EavDataTypes.SingleChoice, EavDataTypes.CompositeFieldAllowed);
-        Assert.DoesNotContain(EavDataTypes.SingleChoice, EavDataTypes.TableColumnAllowed);
+        // 表列的单选以内联 allowedValues 表达，不引用选项集
+        Assert.Contains(EavDataTypes.SingleChoice, EavDataTypes.TableColumnAllowed);
     }
 
     [Fact]
     public void DerivedSets_HaveExpectedSizes()
     {
         Assert.Equal(9, EavDataTypes.CompositeFieldAllowed.Count); // 8 标量 + single_choice
-        Assert.Equal(8, EavDataTypes.TableColumnAllowed.Count);    // 8 标量
+        Assert.Equal(9, EavDataTypes.TableColumnAllowed.Count);    // 8 标量 + single_choice
     }
 
     [Fact]
@@ -134,7 +135,7 @@ public class EavDataTypeCatalogTests
     {
         Assert.Equal(15, EavDataTypeLabels.OptionsFor(EavHost.TopLevel).Count);
         Assert.Equal(9, EavDataTypeLabels.OptionsFor(EavHost.CompositeField).Count);
-        Assert.Equal(8, EavDataTypeLabels.OptionsFor(EavHost.TableColumn).Count);
+        Assert.Equal(9, EavDataTypeLabels.OptionsFor(EavHost.TableColumn).Count);
 
         foreach (var (value, label) in EavDataTypeLabels.OptionsFor(EavHost.TopLevel))
         {

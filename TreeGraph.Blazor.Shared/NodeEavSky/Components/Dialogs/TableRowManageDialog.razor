@@ -2,6 +2,7 @@
    MudTable 行摘要 + 添加/编辑（二级弹窗 TableRowEditDialog，行级增量 Upsert）+ 删除（DELETE 行端点）。 *@
 @namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
 @using System.Text.Json
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
 @inject EavApiClient Api
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
@@ -19,6 +20,14 @@
             </MudText>
         }
     </ToolBarContent>
+    <ToolBarRightContent>
+        <MudIconButton Icon="@Icons.Material.Outlined.ViewColumn"
+                       Size="Size.Small"
+                       Color="Color.Info"
+                       Title="列设置"
+                       OnClick="OpenColumnSettingsAsync"
+                       Disabled="@(_tableDef is null)" />
+    </ToolBarRightContent>
     <DialogContent>
         @if (_loading)
         {
@@ -31,7 +40,7 @@
         else if (_activeColumns.Count == 0)
         {
             <MudAlert Severity="Severity.Info">
-                该表没有定义任何活动列，无法录入数据。
+                该表没有定义任何活动列，无法录入数据。请先在「表格定义管理」中为该表添加列。
             </MudAlert>
         }
         else
@@ -76,7 +85,7 @@
                     @foreach (var col in _visibleColumns)
                     {
                         <MudTd DataLabel="@col.DisplayName">
-                            @FormatCell(context, col.ColumnName)
+                            @FormatCell(context, col)
                         </MudTd>
                     }
                     @* 操作列：delete/edit 仅非只读；展开/收起明细始终可用 *@
@@ -101,27 +110,13 @@
                                        OnClick="@(() => ToggleExpand(context))" />
                     </MudTd>
                 </RowTemplate>
-                @* 展开的二级明细行：命中展开行时渲染，每列一行只读展示全部字段 *@
+                @* 展开的二级明细行：展示该行全部列（不受列设置限制） *@
                 <ChildRowContent>
                     @if (_expandedRow == context)
                     {
                         <MudTr>
                             <td colspan="@TotalColumnCount" class="pa-0">
-                                <MudSimpleTable Dense="true" Hover="false" Bordered="false"
-                                                Striped="false" Elevation="0" Style="background:#000">
-                                    <tbody>
-                                        @foreach (var col in _activeColumns)
-                                        {
-                                            <tr>
-                                                <td class="mud-text-secondary"
-                                                    style="width:40%;white-space:nowrap;padding-left:32px">
-                                                    @col.DisplayName
-                                                </td>
-                                                <td>@FormatCell(context, col.ColumnName)</td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </MudSimpleTable>
+                                <EavRowDetail Rows="BuildDetailRows(context)" />
                             </td>
                         </MudTr>
                     }
@@ -153,15 +148,24 @@
     private CustomTableDetailDto? _tableDef;
     private List<CustomTableRowValue> _rows = new();
     private List<CustomTableColumnDto> _activeColumns = new();
+
+    /// <summary>选项集 Id → (存储值 → 展示名)，用于单选列展示名映射。</summary>
+    private readonly Dictionary<string, Dictionary<string, string>> _optionLabelMap = new();
     private bool _loading;
     private string? _loadError;
 
-    /// <summary>网格直接展示的列数上限；超出的列进二级详情弹窗。</summary>
-    private const int MaxGridColumns = 3;
+    /// <summary>未配置列可见性时的兜底展示列数。</summary>
+    private const int MaxGridColumns = 4;
 
-    /// <summary>网格直接展示的列（前 3 个活动列）。</summary>
-    private List<CustomTableColumnDto> _visibleColumns =>
-        _activeColumns.Take(MaxGridColumns).ToList();
+    /// <summary>列表可见列 = 管理级勾选的列；都未勾选时兜底前 4 列。</summary>
+    private List<CustomTableColumnDto> _visibleColumns
+    {
+        get
+        {
+            var visible = _activeColumns.Where(c => c.IsListVisible).ToList();
+            return visible.Count > 0 ? visible : _activeColumns.Take(MaxGridColumns).ToList();
+        }
+    }
 
     /// <summary>当前展开明细的行；null 表示全部收起。</summary>
     private CustomTableRowValue? _expandedRow;
@@ -173,6 +177,70 @@
     /// <summary>切换行明细展开/收起（同时只展开一行）。</summary>
     private void ToggleExpand(CustomTableRowValue row)
         => _expandedRow = _expandedRow == row ? null : row;
+
+    /// <summary>行明细：全部列「标签, 值」，不受列设置限制。</summary>
+    private IReadOnlyList<(string Label, string Value)> BuildDetailRows(CustomTableRowValue row)
+        => _activeColumns
+            .Select(c => (c.DisplayName, FormatCell(row, c)))
+            .ToList();
+
+    /// <summary>打开管理级列设置，保存后逐列写回 IsListVisible（全局生效）。</summary>
+    private async Task OpenColumnSettingsAsync()
+    {
+        if (_tableDef is null)
+        {
+            Snackbar.Add("表结构尚未加载完成，请稍后再试", Severity.Info);
+            return;
+        }
+        if (_activeColumns.Count == 0)
+        {
+            Snackbar.Add("该表还没有定义任何列，请先在「表格定义管理」中添加列",
+                Severity.Warning);
+            return;
+        }
+
+        var parameters = new DialogParameters<EavColumnSettingsDialog>
+        {
+            {
+                x => x.Columns,
+                _activeColumns.Select(c => new EavColumnOption(
+                    c.ColumnName, c.DisplayName, c.IsListVisible)).ToList()
+            }
+        };
+        var dialog = await DialogService.ShowAsync<EavColumnSettingsDialog>(
+            null, parameters,
+            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
+        var result = await dialog.Result;
+        if (result is null || result.Canceled ||
+            result.Data is not IReadOnlyList<string> visibleNames)
+            return;
+
+        var visibleSet = visibleNames.ToHashSet(StringComparer.Ordinal);
+        var failed = 0;
+        foreach (var col in _activeColumns)
+        {
+            var target = visibleSet.Contains(col.ColumnName);
+            if (target == col.IsListVisible) continue;
+
+            var (ok, error) = await Api.UpdateTableColumnAsync(
+                _tableDef.TableDefinitionId, col.ColumnId,
+                new UpdateTableColumnRequest { IsListVisible = target });
+            if (!ok)
+            {
+                failed++;
+                Snackbar.Add($"「{col.DisplayName}」保存失败：{error ?? "未知错误"}",
+                    Severity.Error);
+            }
+        }
+
+        if (failed == 0)
+            Snackbar.Add("列设置已保存", Severity.Success);
+
+        // 重新拉取表定义，刷新各列 IsListVisible
+        _tableDef = null;
+        await LoadAsync();
+        StateHasChanged();
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -200,6 +268,20 @@
             _activeColumns = _tableDef.Columns
                 .OrderBy(c => c.DisplayOrder)
                 .ToList();
+
+            // 预载单选列引用的选项集：存储值 → 展示名
+            _optionLabelMap.Clear();
+            foreach (var setId in _activeColumns
+                .Where(c => !string.IsNullOrEmpty(c.RefOptionSetId))
+                .Select(c => c.RefOptionSetId!)
+                .Distinct(StringComparer.Ordinal))
+            {
+                var detail = await Api.GetOptionSetAsync(setId);
+                if (detail is not null)
+                    _optionLabelMap[setId] = detail.Items
+                        .GroupBy(i => i.Value)
+                        .ToDictionary(g => g.Key, g => g.First().Label);
+            }
 
             var (tableValue, rowError) = await Api
                 .LoadCustomTableWithErrorAsync(EntityType, EntityId, TableName);
@@ -302,10 +384,10 @@
         }
     }
 
-    /// <summary>行摘要单元格文本：空值占位、布尔中文化、JSON 压缩截断。</summary>
-    private static string FormatCell(CustomTableRowValue row, string columnName)
+    /// <summary>行摘要单元格文本：空值占位、布尔中文化、单选映射展示名、JSON 压缩截断。</summary>
+    private string FormatCell(CustomTableRowValue row, CustomTableColumnDto col)
     {
-        if (!row.Fields.TryGetValue(columnName, out var raw) || raw is null)
+        if (!row.Fields.TryGetValue(col.ColumnName, out var raw) || raw is null)
             return "-";
 
         var text = raw switch
@@ -322,6 +404,13 @@
             bool b => b ? "是" : "否",
             _ => raw.ToString() ?? ""
         };
+
+        // 单选列引用选项集时，把存储值映射为展示名
+        if (col.DataType == EavDataTypes.SingleChoice
+            && col.RefOptionSetId is not null
+            && _optionLabelMap.TryGetValue(col.RefOptionSetId, out var labels)
+            && labels.TryGetValue(text, out var label))
+            text = label;
 
         const int max = 40;
         return text.Length > max ? text[..max] + "…" : text;

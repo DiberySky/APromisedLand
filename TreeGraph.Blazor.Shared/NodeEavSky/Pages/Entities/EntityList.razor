@@ -22,6 +22,13 @@
                    OnClick="LoadAsync" Disabled="@_loading">
             刷新
         </MudButton>
+        <MudButton Variant="Variant.Outlined" Color="Color.Default"
+                   Size="Size.Small"
+                   StartIcon="@Icons.Material.Outlined.ViewColumn"
+                   OnClick="OpenColumnSettingsAsync"
+                   Disabled="@(_schema is null || _loading)">
+            列设置
+        </MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Success"
                    Size="Size.Small"
                    StartIcon="@Icons.Material.Outlined.Add"
@@ -74,6 +81,13 @@
             </MudTd>
         }
         <MudTd Style="text-align:right">
+            <MudIconButton Icon="@(_expandedId == context.EntityId
+                                       ? Icons.Material.Outlined.ExpandLess
+                                       : Icons.Material.Outlined.ExpandMore)"
+                           Size="Size.Small"
+                           Color="Color.Info"
+                           OnClick="@(() => ToggleExpand(context))"
+                           title="展开全部字段" />
             <MudIconButton Icon="@Icons.Material.Outlined.MoreHoriz"
                            Size="Size.Small"
                            Color="Color.Primary"
@@ -81,6 +95,17 @@
                            title="操作" />
         </MudTd>
     </RowTemplate>
+    @* 二级列表：展开行展示该行全部字段（不受列设置限制） *@
+    <ChildRowContent>
+        @if (_expandedId == context.EntityId)
+        {
+            <MudTr>
+                <td colspan="@(1 + _previewColumns.Count + 1)" class="pa-0">
+                    <EavRowDetail Rows="BuildDetailRows(context)" />
+                </td>
+            </MudTr>
+        }
+    </ChildRowContent>
     <NoRecordsContent>
         <EmptyStateSky Icon="@Icons.Material.Outlined.Inbox"
                        Title="@(_result is null ? "加载失败" : "未找到属性数据")">
@@ -136,6 +161,8 @@
     private IReadOnlyList<AttributeSchemaDto>? _schema;
     private List<AttributeSchemaDto> _searchableAttributes = new();
     private List<string> _previewColumns = new();
+    private List<EavColumnOption> _allColumns = new();
+    private string? _expandedId;
 
     private readonly List<AttributeFilter> _filters = new();
     private PagedResult<DynamicEntityDto>? _result;
@@ -155,21 +182,7 @@
 
         var schema = await Api.GetSchemaAsync(EntityType);
         if (schema is not null)
-        {
-            _schema = schema;
-
-            _searchableAttributes = schema
-                .Where(a => a.IsSearchable && FilterOperatorCatalog.IsSupported(a))
-                .OrderBy(a => a.DisplayOrder)
-                .ToList();
-
-            _previewColumns = schema
-                .Where(a => a.IsSearchable && a.DataType is not ("table" or "composite"))
-                .OrderBy(a => a.DisplayOrder)
-                .Take(3)
-                .Select(a => a.AttributeName)
-                .ToList();
-        }
+            ApplySchema(schema);
 
         await LoadAsync();
         StateHasChanged();
@@ -293,6 +306,107 @@
     private void BackToHome()
     {
         Nav.NavigateTo("/");
+    }
+
+    /// <summary>应用 schema：刷新可搜索属性、全部可列属性与可见列。</summary>
+    private void ApplySchema(IReadOnlyList<AttributeSchemaDto> schema)
+    {
+        _schema = schema;
+
+        _searchableAttributes = schema
+            .Where(a => a.IsSearchable && FilterOperatorCatalog.IsSupported(a))
+            .OrderBy(a => a.DisplayOrder)
+            .ToList();
+
+        _allColumns = schema
+            .Where(a => a.DataType is not ("table" or "composite"))
+            .OrderBy(a => a.DisplayOrder)
+            .Select(a => new EavColumnOption(a.AttributeName, a.DisplayName, a.IsListVisible))
+            .ToList();
+
+        RebuildPreviewColumns();
+    }
+
+    /// <summary>可见列 = 管理级勾选的列；一个都没勾时兜底前 4 列。</summary>
+    private void RebuildPreviewColumns()
+    {
+        var visible = _allColumns.Where(c => c.Visible).Select(c => c.Name).ToList();
+        if (visible.Count == 0)
+            visible = _allColumns.Take(4).Select(c => c.Name).ToList();
+        _previewColumns = visible;
+    }
+
+    /// <summary>切换行明细展开/收起（同时只展开一行）。</summary>
+    private void ToggleExpand(DynamicEntityDto item)
+        => _expandedId = _expandedId == item.EntityId ? null : item.EntityId;
+
+    /// <summary>行明细：全部列「标签, 值」，不受列设置限制。</summary>
+    private IReadOnlyList<(string Label, string Value)> BuildDetailRows(DynamicEntityDto item)
+        => _allColumns
+            .Select(c => (c.DisplayName,
+                FormatPreview(item.Properties.GetValueOrDefault(c.Name))))
+            .ToList();
+
+    /// <summary>打开管理级列设置，保存后逐列写回 IsListVisible（全局生效）。</summary>
+    private async Task OpenColumnSettingsAsync()
+    {
+        var attrs = await Api.ListAttributesAsync(EntityType);
+        if (attrs is null)
+        {
+            Snackbar.Add("加载属性定义失败", Severity.Error);
+            return;
+        }
+
+        var eligible = attrs
+            .Where(a => a.DataType is not ("table" or "composite"))
+            .OrderBy(a => a.DisplayOrder)
+            .ToList();
+        if (eligible.Count == 0)
+        {
+            Snackbar.Add("当前实体类型没有可显示的列", Severity.Info);
+            return;
+        }
+
+        var parameters = new DialogParameters<EavColumnSettingsDialog>
+        {
+            {
+                x => x.Columns,
+                eligible.Select(a => new EavColumnOption(
+                    a.AttributeName, a.DisplayName, a.IsListVisible)).ToList()
+            }
+        };
+        var dialog = await DialogService.ShowAsync<EavColumnSettingsDialog>(
+            null, parameters,
+            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true });
+        var result = await dialog.Result;
+        if (result is null || result.Canceled ||
+            result.Data is not IReadOnlyList<string> visibleNames)
+            return;
+
+        var visibleSet = visibleNames.ToHashSet(StringComparer.Ordinal);
+        var failed = 0;
+        foreach (var attr in eligible)
+        {
+            var target = visibleSet.Contains(attr.AttributeName);
+            if (target == attr.IsListVisible) continue;
+
+            var (ok, error) = await Api.UpdateAttributeAsync(
+                attr.AttributeId,
+                new UpdateAttributeRequest { IsListVisible = target });
+            if (!ok)
+            {
+                failed++;
+                Snackbar.Add($"「{attr.DisplayName}」保存失败：{error ?? "未知错误"}",
+                    Severity.Error);
+            }
+        }
+
+        if (failed == 0)
+            Snackbar.Add("列设置已保存", Severity.Success);
+
+        var schema = await Api.GetSchemaAsync(EntityType);
+        if (schema is not null) ApplySchema(schema);
+        StateHasChanged();
     }
 
     private string GetColumnDisplayName(string name)

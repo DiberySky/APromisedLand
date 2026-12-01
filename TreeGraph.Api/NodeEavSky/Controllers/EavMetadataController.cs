@@ -149,6 +149,7 @@ public class EavMetadataController : ControllerBase
             IsRequired = req.IsRequired,
             IsSearchable = req.IsSearchable,
             IsSortable = req.IsSortable,
+            IsListVisible = req.IsListVisible,
             DisplayOrder = req.DisplayOrder,
             RefCompositeTypeId = req.RefCompositeTypeId,
             RefTableDefinitionId = req.RefTableDefinitionId,
@@ -306,10 +307,26 @@ public class EavMetadataController : ControllerBase
                 });
         }
 
-        // ★ 类型与宿主匹配（目录驱动）：表列仅允许标量，无任何引用
-        if (ValidateDataTypeAndRefs(req.DataType, EavHost.TableColumn, null, null, null)
+        // ★ 类型与宿主匹配（目录驱动）：表列允许标量 + single_choice
+        if (ValidateDataTypeAndRefs(req.DataType, EavHost.TableColumn, null, null, req.RefOptionSetId)
             is { } typeError)
             return typeError;
+
+        var optionSetId = string.IsNullOrWhiteSpace(req.RefOptionSetId)
+            ? null : req.RefOptionSetId;
+
+        // single_choice：引用选项集或内联可选项，二者至少一项
+        if (req.DataType == EavDataTypes.SingleChoice)
+        {
+            if (optionSetId is null && req.AllowedValues is null)
+                return BadRequest(new
+                {
+                    error = "single_choice 列必须提供选项集（refOptionSetId）或内联可选项（allowedValues）"
+                });
+            if (optionSetId is not null
+                && !await _db.OptionSets.AnyAsync(s => s.OptionSetId == optionSetId, ct))
+                return BadRequest(new { error = $"选项集不存在: {optionSetId}" });
+        }
 
         var col = new CustomTableColumn
         {
@@ -317,12 +334,15 @@ public class EavMetadataController : ControllerBase
             ColumnName = req.ColumnName,
             DisplayName = req.DisplayName,
             DataType = req.DataType,
+            RefOptionSetId = optionSetId,
             IsRequired = req.IsRequired,
             IsSearchable = req.IsSearchable,
             IsSortable = req.IsSortable,
             IsUnique = req.IsUnique,
+            IsListVisible = req.IsListVisible,
             DisplayOrder = req.DisplayOrder,
-            DefaultValue = req.DefaultValue,
+            DefaultValue = string.IsNullOrWhiteSpace(req.DefaultValue)
+                ? null : req.DefaultValue,
             ValidationRule = req.ValidationRule is null
                 ? null : JsonDocument.Parse(req.ValidationRule.Value.GetRawText()),
             AllowedValues = req.AllowedValues is null
@@ -407,7 +427,9 @@ public class EavMetadataController : ControllerBase
             return BadRequest(new { error = "composite 必须指定 refCompositeTypeId" });
         if (info.Ref == EavRefKind.TableDefinition && refTableDefinitionId is null)
             return BadRequest(new { error = "table 必须指定 refTableDefinitionId" });
-        if (info.Ref == EavRefKind.OptionSet && refOptionSetId is null)
+        // 表列不支持引用选项集：单选用列改为内联可选项（allowedValues）
+        if (info.Ref == EavRefKind.OptionSet && refOptionSetId is null
+            && host != EavHost.TableColumn)
             return BadRequest(new { error = "single_choice 必须指定 refOptionSetId" });
 
         if (info.Ref != EavRefKind.CompositeType && refCompositeTypeId is not null)
@@ -429,7 +451,7 @@ public class EavMetadataController : ControllerBase
         CancellationToken ct = default)
     {
         var query = _db.CustomTables
-            .Include(t => t.Columns)
+            .Include(t => t.Columns).ThenInclude(c => c.RefOptionSet)
             .AsQueryable();
 
         var list = await query
@@ -444,7 +466,7 @@ public class EavMetadataController : ControllerBase
     public async Task<IActionResult> GetCustomTable(string id, CancellationToken ct)
     {
         var table = await _db.CustomTables
-            .Include(t => t.Columns)
+            .Include(t => t.Columns).ThenInclude(c => c.RefOptionSet)
             .AsNoTracking()
             .FirstOrDefaultAsync(t => t.TableDefinitionId == id, ct);
         if (table is null) return NotFound();
@@ -469,7 +491,7 @@ public class EavMetadataController : ControllerBase
     public async Task<IActionResult> DeleteCustomTable(string id, CancellationToken ct)
     {
         var table = await _db.CustomTables
-            .Include(t => t.Columns)
+            .Include(t => t.Columns).ThenInclude(c => c.RefOptionSet)
             .FirstOrDefaultAsync(t => t.TableDefinitionId == id, ct);
         if (table is null) return NotFound();
 
@@ -526,12 +548,32 @@ public class EavMetadataController : ControllerBase
         if (req.IsSearchable is not null) col.IsSearchable = req.IsSearchable.Value;
         if (req.IsSortable is not null) col.IsSortable = req.IsSortable.Value;
         if (req.IsUnique is not null) col.IsUnique = req.IsUnique.Value;
+        if (req.IsListVisible is not null) col.IsListVisible = req.IsListVisible.Value;
         if (req.DisplayOrder is not null) col.DisplayOrder = req.DisplayOrder.Value;
-        if (req.DefaultValue is not null) col.DefaultValue = req.DefaultValue;
+        if (req.DefaultValue is not null)
+            col.DefaultValue = string.IsNullOrWhiteSpace(req.DefaultValue)
+                ? null : req.DefaultValue;
         if (req.AllowedValues is not null)
             col.AllowedValues = JsonDocument.Parse(req.AllowedValues.Value.GetRawText());
         if (req.ValidationRule is not null)
             col.ValidationRule = JsonDocument.Parse(req.ValidationRule.Value.GetRawText());
+        if (req.RefOptionSetId is not null)
+        {
+            var optionSetId = string.IsNullOrWhiteSpace(req.RefOptionSetId)
+                ? null : req.RefOptionSetId;
+            if (optionSetId is not null
+                && !await _db.OptionSets.AnyAsync(s => s.OptionSetId == optionSetId, ct))
+                return BadRequest(new { error = $"选项集不存在: {optionSetId}" });
+            col.RefOptionSetId = optionSetId;
+        }
+
+        // 单选列必须仍有选项来源（选项集或内联可选项）
+        if (col.DataType == EavDataTypes.SingleChoice
+            && col.RefOptionSetId is null && col.AllowedValues is null)
+            return BadRequest(new
+            {
+                error = "single_choice 列必须提供选项集或内联可选项（allowedValues）"
+            });
 
         await _db.SaveChangesAsync(ct);
         _customTableCache.Invalidate(id);
@@ -768,6 +810,7 @@ public class EavMetadataController : ControllerBase
         if (req.IsRequired is not null) def.IsRequired = req.IsRequired.Value;
         if (req.IsSearchable is not null) def.IsSearchable = req.IsSearchable.Value;
         if (req.IsSortable is not null) def.IsSortable = req.IsSortable.Value;
+        if (req.IsListVisible is not null) def.IsListVisible = req.IsListVisible.Value;
         if (req.DisplayOrder is not null) def.DisplayOrder = req.DisplayOrder.Value;
         if (req.DefaultValue is not null) def.DefaultValue = req.DefaultValue;
 
@@ -874,7 +917,8 @@ public class EavMetadataController : ControllerBase
         a.RefCompositeTypeId, a.RefCompositeType?.TypeName, a.RefCompositeType?.DisplayName,
         a.RefTableDefinitionId, a.RefTableDefinition?.TableName, a.RefTableDefinition?.DisplayName,
         a.IsRecordMode,
-        a.RefOptionSetId, a.RefOptionSet?.SetName, a.RefOptionSet?.DisplayName);
+        a.RefOptionSetId, a.RefOptionSet?.SetName, a.RefOptionSet?.DisplayName,
+        a.IsListVisible);
 
     private static CustomTableDetailDto ToCustomTableDto(CustomTableDefinition t) => new(
         t.TableDefinitionId, t.TableName, t.DisplayName,
@@ -886,7 +930,11 @@ public class EavMetadataController : ControllerBase
                 c.IsRequired, c.IsSearchable, c.IsSortable, c.IsUnique, c.DisplayOrder,
                 c.DefaultValue,
                 c.AllowedValues != null ? c.AllowedValues.RootElement.Clone() : (JsonElement?)null,
-                c.ValidationRule != null ? c.ValidationRule.RootElement.Clone() : (JsonElement?)null))
+                c.ValidationRule != null ? c.ValidationRule.RootElement.Clone() : (JsonElement?)null,
+                c.IsListVisible,
+                c.RefOptionSetId,
+                c.RefOptionSet?.SetName,
+                c.RefOptionSet?.DisplayName))
             .ToList(),
         t.IsRecordTable, t.HasTimeColumn);     // ★ 透出时序记录标记（前端列锁定用）
 

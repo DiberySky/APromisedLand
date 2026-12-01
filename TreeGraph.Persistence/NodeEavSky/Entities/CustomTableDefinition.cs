@@ -39,10 +39,17 @@ public class CustomTableColumn
     public string? RefCompositeTypeId { get; set; }
     public CompositeTypeDefinition? RefCompositeType { get; set; }
 
+    /// <summary>当 DataType = "single_choice" 时引用的选项集；为空表示使用内联 AllowedValues。</summary>
+    public string? RefOptionSetId { get; set; }
+    public OptionSet? RefOptionSet { get; set; }
+
     public bool IsRequired { get; set; }
     public bool IsSearchable { get; set; }
     public bool IsSortable { get; set; }
     public bool IsUnique { get; set; }                // 列内唯一（如"证书名"不重复）
+
+    /// <summary>是否在行列表默认展示该列（管理级配置，全局生效、不分设备与人员）。</summary>
+    public bool IsListVisible { get; set; } = true;
     public int DisplayOrder { get; set; }
     public JsonDocument? ValidationRule { get; set; }
     public JsonDocument? AllowedValues { get; set; }

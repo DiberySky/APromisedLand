@@ -2,6 +2,7 @@
 @page "/entities"
 @using TreeGraph.Blazor.Shared.NodeEavSky.Services
 @using TreeGraph.Shared.NodeEavSky.Dtos
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
 @inject EavApiClient Api
 @inject ISnackbar Snackbar
 @inject NavigationManager Nav
@@ -211,6 +212,13 @@ else
                         }
                     </MudTd>
                     <MudTd DataLabel="操作">
+                        <MudIconButton Icon="@(_expandedId == context.EntityId
+                                                   ? Icons.Material.Outlined.ExpandLess
+                                                   : Icons.Material.Outlined.ExpandMore)"
+                                       Size="Size.Small"
+                                       Color="Color.Info"
+                                       OnClick="@(() => ToggleExpand(context))"
+                                       title="展开全部字段" />
                         <MudIconButton Icon="@Icons.Material.Outlined.Edit"
                                        Size="Size.Small"
                                        Color="Color.Primary"
@@ -223,6 +231,17 @@ else
                                        title="审计历史" />
                     </MudTd>
                 </RowTemplate>
+                @* 二级列表：展开行展示该行全部属性 *@
+                <ChildRowContent>
+                    @if (_expandedId == context.EntityId)
+                    {
+                        <MudTr>
+                            <td colspan="4" class="pa-0">
+                                <EavRowDetail Rows="BuildDetailRows(context)" />
+                            </td>
+                        </MudTr>
+                    }
+                </ChildRowContent>
                 <NoRecordsContent>
                     <EmptyStateSky Icon="@Icons.Material.Outlined.Inbox" Title="无属性数据" />
                 </NoRecordsContent>
@@ -260,6 +279,15 @@ else
     private IReadOnlyList<EntityTypeSummaryDto>? _entityTypes;
     private string? _selectedEntityType;
     private PagedResult<DynamicEntityDto>? _entities;
+    private string? _expandedId;
+
+    /// <summary>切换行明细展开/收起（同时只展开一行）。</summary>
+    private void ToggleExpand(DynamicEntityDto item)
+        => _expandedId = _expandedId == item.EntityId ? null : item.EntityId;
+
+    /// <summary>行明细：全部属性「标签, 值」。</summary>
+    private IReadOnlyList<(string Label, string Value)> BuildDetailRows(DynamicEntityDto item)
+        => item.Properties.Select(kv => (kv.Key, FormatPreview(kv.Value))).ToList();
 
     private int _page = 1;
     private int _pageSize = 20;

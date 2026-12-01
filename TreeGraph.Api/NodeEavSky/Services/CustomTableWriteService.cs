@@ -15,17 +15,20 @@ public class CustomTableWriteService
     private readonly ICustomTableCache _tableCache;
     private readonly CustomTableValidationService _validator;
     private readonly CompositeValueService _composite;
+    private readonly IOptionSetCache _optionSetCache;
 
     public CustomTableWriteService(
         TreeGraphDbContext db,
         ICustomTableCache tableCache,
         CustomTableValidationService validator,
-        CompositeValueService composite)
+        CompositeValueService composite,
+        IOptionSetCache optionSetCache)
     {
         _db = db;
         _tableCache = tableCache;
         _validator = validator;
         _composite = composite;
+        _optionSetCache = optionSetCache;
     }
 
     /// <summary>整表替换：删除旧行，写入新行</summary>
@@ -37,7 +40,7 @@ public class CustomTableWriteService
         var table = _tableCache.GetTable(tableDefinitionId);
 
         foreach (var row in value.Rows)
-            NormalizeRow(row, table);
+            NormalizeRow(row, table, applyDefaults: false);
 
         var result = _validator.Validate(value, tableDefinitionId);
         if (!result.IsValid)
@@ -82,7 +85,8 @@ public class CustomTableWriteService
         CustomTableRowValue rowValue, CancellationToken ct = default)
     {
         var table = _tableCache.GetTable(tableDefinitionId);
-        NormalizeRow(rowValue, table);
+        // 仅新增行应用默认值；更新行尊重用户显式清空
+        NormalizeRow(rowValue, table, applyDefaults: rowValue.RowId is null);
 
         // ① 复用整表验证器：检查必填 / 类型 / 行内唯一
         var validationValue = new CustomTableValue
@@ -215,15 +219,70 @@ public class CustomTableWriteService
 
     // ---------- 请求值规范化 ----------
 
-    private void NormalizeRow(CustomTableRowValue row, CustomTableDefinition table)
+    private void NormalizeRow(CustomTableRowValue row, CustomTableDefinition table,
+        bool applyDefaults)
     {
         foreach (var col in table.Columns)
         {
-            if (!row.Fields.TryGetValue(col.ColumnName, out var raw) || raw is null)
-                continue;
+            row.Fields.TryGetValue(col.ColumnName, out var raw);
+
+            // 新增行缺失/空值 → 应用默认值（列 DefaultValue 优先，其次选项集默认项）
+            if (applyDefaults
+                && (raw is null || (raw is string blank && string.IsNullOrWhiteSpace(blank))))
+            {
+                if (ResolveDefaultValue(col) is { } def)
+                {
+                    row.Fields[col.ColumnName] = def;
+                    raw = def;
+                }
+            }
+
+            if (raw is null) continue;
             row.Fields[col.ColumnName] = NormalizeFieldValue(raw, col);
         }
     }
+
+    /// <summary>
+    /// 解析列默认值：列 DefaultValue 优先；single_choice 引用选项集时取默认项。
+    /// 转换失败返回 null（忽略默认值，避免阻塞写入）。
+    /// </summary>
+    private object? ResolveDefaultValue(CustomTableColumn col)
+    {
+        var text = col.DefaultValue;
+
+        if (string.IsNullOrWhiteSpace(text)
+            && col.DataType == EavDataTypes.SingleChoice
+            && !string.IsNullOrEmpty(col.RefOptionSetId))
+        {
+            try
+            {
+                text = _optionSetCache.GetSet(col.RefOptionSetId)
+                    .Items.FirstOrDefault(i => i.IsDefault)?.Value;
+            }
+            catch (KeyNotFoundException)
+            {
+                text = null;
+            }
+        }
+
+        return string.IsNullOrWhiteSpace(text) ? null : ConvertDefaultValue(col.DataType, text);
+    }
+
+    /// <summary>把文本默认值按列类型转换；无法转换返回 null。</summary>
+    private static object? ConvertDefaultValue(string dataType, string text)
+        => dataType switch
+        {
+            EavDataTypes.Int => long.TryParse(text, NumberStyles.Integer,
+                CultureInfo.InvariantCulture, out var l) ? l : null,
+            EavDataTypes.Decimal => decimal.TryParse(text, NumberStyles.Float,
+                CultureInfo.InvariantCulture, out var d) ? d : null,
+            EavDataTypes.Bool => bool.TryParse(text, out var b) ? b : null,
+            EavDataTypes.Date => DateOnly.TryParse(text, out var date) ? date : null,
+            EavDataTypes.Time => TimeOnly.TryParse(text, out var time) ? time : null,
+            EavDataTypes.Datetime => DateTimeOffset.TryParse(text, out var dto) ? dto : null,
+            EavDataTypes.Composite => null,
+            _ => text
+        };
 
     private object? NormalizeFieldValue(object raw, CustomTableColumn col)
     {
