@@ -25,6 +25,8 @@ builder.AddServiceDefaults();
 builder.AddRedisDistributedCache("Redis");
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
+// ★ 删除审计上下文：DbContext 在提交删除时读取操作人/IP/路径
+builder.Services.AddScoped<TreeGraph.Persistence.Auditing.IDeleteAuditContext, HttpDeleteAuditContext>();
 // ★ 空间授权原语（ISpaceResolver 的 EF 实现）；过滤器经 [RequireSpaceAccess] 按需激活，
 //   待 Blazor→Api 身份传播就绪后再挂到具体端点，当前不改变 Api 匿名可达的既有行为。
 builder.Services.AddSpaceAuthorization();

@@ -493,7 +493,7 @@ public class EdgeApiTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task UnitTree_ParentChild_SyncsParentOfEdge_AndCascadesOnDelete()
+    public async Task UnitTree_ParentChild_SyncsParentOfEdge_AndDeleteBlockedByEdge()
     {
         const string unitSpaceId = "9c3a5b7f-1d4e-6c0a-3b2f-5e7d9a1c3e4f";
         var unitEdgeBase = $"/api/spaces/{unitSpaceId}/edge";
@@ -533,7 +533,14 @@ public class EdgeApiTests : IntegrationTestBase
         Assert.Single(moved!);
         Assert.Equal(newParentId, moved![0].SrcVid);
 
-        // 删除节点：边随节点级联删除，删除本身不被 FK 阻塞
+        // 方案 A：结构派生边同样计为引用，有边时删除节点被拒绝（不做级联删除）
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client.DeleteAsync($"/UnitTree/{childId}")).StatusCode);
+
+        // 先删边，再删节点即可成功
+        var dropEdge = await Client.DeleteAsync(
+            $"{unitEdgeBase}/edges/parent_of/{newParentId}/0/{childId}");
+        Assert.True(dropEdge.IsSuccessStatusCode, await dropEdge.Content.ReadAsStringAsync());
+
         Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync($"/UnitTree/{childId}")).StatusCode);
         var afterDelete = await Client.GetEavAsync<List<EdgeDto>>(
             $"{unitEdgeBase}/edges?nodeId={childId}&direction=either");

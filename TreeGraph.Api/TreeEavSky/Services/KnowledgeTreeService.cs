@@ -289,12 +289,10 @@ public class KnowledgeTreeService(TreeGraphDbContext dbContext, IEventPublisher 
         if (hasChildren)
             throw new InvalidOperationException("该节点仍有子节点，无法删除。请先删除全部子节点。");
 
-        // 引用为空方可删除本项：仍有边（edges）引用该节点时拒绝（不采用级联删除）；
-        // 结构派生边 parent_of 随节点级联删除，不计入引用（否则任何子节点都无法删除）
+        // 引用为空方可删除本项：仍有边（edges）引用该节点时拒绝（不采用级联删除）。
+        // 按方案 A，结构派生边 parent_of 同样计为引用，需先删除边再删节点。
         var hasEdges = await dbContext.Edges
-            .AnyAsync(e => (e.SrcVid == nodeId || e.DstVid == nodeId)
-                        && e.EdgeType != TreeGraph.GraphSync.GraphNaming.ParentOfEdge,
-                cancellationToken);
+            .AnyAsync(e => e.SrcVid == nodeId || e.DstVid == nodeId, cancellationToken);
         if (hasEdges)
             throw new InvalidOperationException("该节点仍被边引用，无法删除。请先删除引用该节点的边。");
 

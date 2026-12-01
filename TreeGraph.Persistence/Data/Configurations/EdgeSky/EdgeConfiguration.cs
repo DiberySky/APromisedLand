@@ -26,17 +26,17 @@ public class EdgeConfiguration : IEntityTypeConfiguration<Edge>
         e.HasIndex(x => x.Props).HasDatabaseName("ix_edges_props").HasMethod("GIN")
             .HasFilter("props IS NOT NULL");
 
-        // 两端必须是 nodes 中的真实节点；删节点时级联删边（含结构派生 parent_of），
-        // 避免 FK 阻塞树节点删除（图侧由 GraphSynchronizer 删顶点后自动移除关联边）
+        // 两端必须是 nodes 中的真实节点；删除遵循「有引用即拒绝」——
+        // 不使用数据库级联，节点仍被边引用（含结构派生 parent_of）时由服务层报错拒绝
         e.HasOne<Node>()
             .WithMany()
             .HasForeignKey(x => x.SrcVid)
-            .OnDelete(DeleteBehavior.Cascade)
+            .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_edges_src_node");
         e.HasOne<Node>()
             .WithMany()
             .HasForeignKey(x => x.DstVid)
-            .OnDelete(DeleteBehavior.Cascade)
+            .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("fk_edges_dst_node");
 
         // 边类型 Restrict：有实例时由服务层拒绝删类型（复合 FK 对齐空间级主键）

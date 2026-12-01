@@ -17,7 +17,7 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201032145_AddTableColumnOptionSet";
+    public override string LastMigrationId => "20261201044629_AddDeleteAuditAndRestrictEdgeCascade";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,65 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("TreeGraph.Persistence.Auditing.DeleteAuditLog", b =>
+            {
+                b.Property<string>("AuditId")
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(36)
+                    .HasColumnType("character varying(36)")
+                    .HasColumnName("audit_id")
+                    .HasDefaultValueSql("gen_random_uuid()::text");
+
+                b.Property<string>("ClientIp")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("client_ip");
+
+                b.Property<DateTimeOffset>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<string>("EntityKey")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("entity_key");
+
+                b.Property<string>("EntityType")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("entity_type");
+
+                b.Property<string>("RequestPath")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("request_path");
+
+                b.Property<string>("TraceId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("trace_id");
+
+                b.HasKey("AuditId");
+
+                b.HasIndex("DeletedAt")
+                    .IsDescending()
+                    .HasDatabaseName("ix_delete_audit_time");
+
+                b.HasIndex("EntityType", "DeletedAt")
+                    .IsDescending(false, true)
+                    .HasDatabaseName("ix_delete_audit_entity");
+
+                b.ToTable("delete_audit_log");
+            });
 
         modelBuilder.Entity("TreeGraph.Persistence.EdgeSky.Entities.Edge", b =>
             {
@@ -3022,14 +3081,14 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("TreeGraph.Shared.NodeSky.Entities.Node", null)
                     .WithMany()
                     .HasForeignKey("DstVid")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_edges_dst_node");
 
                 b.HasOne("TreeGraph.Shared.NodeSky.Entities.Node", null)
                     .WithMany()
                     .HasForeignKey("SrcVid")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_edges_src_node");
 

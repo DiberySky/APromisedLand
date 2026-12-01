@@ -46,6 +46,8 @@ public sealed class DbExceptionHandler : IExceptionHandler
             {
                 "fk_edges_edge_type" =>
                     "所选边类型在当前图空间中不存在，请先在「关系设置」创建该边类型",
+                "fk_edges_src_node" or "fk_edges_dst_node" =>
+                    "该节点仍被边引用（含结构派生边），无法删除；请先删除引用该节点的边",
                 _ => "外键约束冲突"
             };
 
