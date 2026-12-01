@@ -4,7 +4,7 @@
 @inject ISnackbar Snackbar
 @using TreeGraph.Blazor.Shared.MafWfSky.Components
 
-<DialogSky Title="@(Editing is null ? "新建实体类型" : "编辑实体类型")"
+<DialogSky Title="@(Editing is null ? "新建实体类型定义" : "编辑实体类型")"
                SubmitButtonVisible="true"
                SubmitButtonText="@(_submitting ? "保存中..." : "保存")"
                SubmitButtonDisabled="@_submitting"
