@@ -189,14 +189,14 @@ public class NodeEavDialogSmokeTests : BunitTestBase
 
     [Fact]
     public async Task CustomTableCreateDialog_Renders()
-        => AssertDialog(await OpenAsync<CustomTableCreateDialog>(), "新建自定义表");
+        => AssertDialog(await OpenAsync<CustomTableCreateDialog>(), "新建表格");
 
     [Fact]
     public async Task CustomTableEditDialog_Renders()
         => AssertDialog(await OpenAsync<CustomTableEditDialog>(new DialogParameters<CustomTableEditDialog>
         {
             { x => x.Table, CustomTable() },
-        }), "编辑自定义表");
+        }), "编辑表格");
 
     [Fact]
     public async Task CustomTableColumnDialog_Renders()

@@ -12,7 +12,7 @@ public interface IEavFieldValidator
     /// <summary>校验属性值，返回结构化错误（Path 相对该属性）。</summary>
     IReadOnlyList<FieldValidationError> Validate(AttributeSchemaDto attr, object? value);
 
-    /// <summary>仅校验 JSON 文本格式，用于 json / file / 自定义表行输入框。</summary>
+    /// <summary>仅校验 JSON 文本格式，用于 json / file / 表格行输入框。</summary>
     string? ValidateJsonText(string? text);
 }
 

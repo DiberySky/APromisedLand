@@ -164,14 +164,14 @@
             }
         }
 
-        @* table：选择自定义表（选中时序记录表则该属性自动为时序记录，行列表屏蔽序号） *@
+        @* table：选择表格（选中时序记录表则该属性自动为时序记录，行列表屏蔽序号） *@
         @if (_createForm.DataType == "table")
         {
             <div class="d-flex align-center gap-2 mb-3">
                 <MudSelect T="string"
                            Value="@(_createForm.RefTableDefinitionId ?? "")"
                            ValueChanged="@(v => _createForm.RefTableDefinitionId = string.IsNullOrEmpty(v) ? null : v)"
-                           Label="自定义表"
+                           Label="表格"
                            Variant="Variant.Outlined"
                            Margin="Margin.Dense"
                            Style="flex: 1;">
@@ -184,13 +184,13 @@
                 </MudSelect>
                 <MudIconButton Icon="@Icons.Material.Outlined.Settings"
                                Color="Color.Success"
-                               title="管理自定义表"
+                               title="管理表格"
                                OnClick="OpenCustomTableManageAsync" Size="Size.Small" />
             </div>
             @if (_customTables is null || _customTables.Count == 0)
             {
                 <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
-                    暂无自定义表，可点击右侧齿轮按钮直接创建。
+                    暂无表格，可点击右侧齿轮按钮直接创建。
                 </MudAlert>
             }
         }
@@ -253,7 +253,7 @@
     private bool _submitting;
     /// <summary>组合类型本地副本（就地新建后刷新，不依赖父组件重传参数）。</summary>
     private IReadOnlyList<CompositeTypeDetailDto>? _compositeTypes;
-    /// <summary>自定义表本地副本（同上）。</summary>
+    /// <summary>表格本地副本（同上）。</summary>
     private IReadOnlyList<CustomTableDetailDto>? _customTables;
     /// <summary>选项集本地副本（同上）。</summary>
     private IReadOnlyList<OptionSetSummaryDto>? _optionSets;
@@ -308,7 +308,7 @@
         _compositeTypes = await Api.ListCompositeTypesAsync();
     }
 
-    /// <summary>就地打开「自定义表管理」对话框（含列 CRUD）；关闭后刷新本地列表。</summary>
+    /// <summary>就地打开「表格管理」对话框（含列 CRUD）；关闭后刷新本地列表。</summary>
     private async Task OpenCustomTableManageAsync()
     {
         var dialog = await DialogService.ShowAsync<CustomTableManageDialog>(
@@ -403,7 +403,7 @@
         }
         if (f.DataType == "table" && f.RefTableDefinitionId is null)
         {
-            Snackbar.Add("请先选择自定义表；如无可用表，请先到「自定义表」标签页创建", Severity.Warning);
+            Snackbar.Add("请先选择表格；如无可用表，请先到「表格」标签页创建", Severity.Warning);
             return;
         }
         if (f.DataType == "single_choice" && f.RefOptionSetId is null)

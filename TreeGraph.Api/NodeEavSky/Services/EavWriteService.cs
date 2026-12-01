@@ -803,7 +803,7 @@ public class EavWriteService
         };
     }
 
-    /// <summary>删除实体（物理删除所有属性值 + 自定义表行，写审计）。</summary>
+    /// <summary>删除实体（物理删除所有属性值 + 表格行，写审计）。</summary>
     public async Task<bool> DeleteEntityAsync(
         string entityId, string entityType,
         string changedBy, string? correlationId = null,
@@ -983,7 +983,7 @@ public class EavWriteService
     }
 
     /// <summary>
-    /// 批量删除多个实体（硬删除：属性值 + 自定义表行）。
+    /// 批量删除多个实体（硬删除：属性值 + 表格行）。
     ///
     /// 语义：
     ///   - 请求的 ID 去重后处理
@@ -1114,7 +1114,7 @@ public class EavWriteService
             }
             _db.LocationAttributeValues.RemoveRange(locations);
 
-            // 4. 删除自定义表行
+            // 4. 删除表格行
             var rows = await _db.CustomTableRows
                 .Where(r => r.ParentEntityType == entityType
                          && toDelete.Contains(r.ParentEntityId))

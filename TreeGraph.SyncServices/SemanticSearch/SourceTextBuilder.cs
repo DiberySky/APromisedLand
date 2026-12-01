@@ -409,7 +409,7 @@ public sealed class SourceTextBuilder
     /// 构造单个实体的独立文本（v4 path_view 结构，键值行统一 name = value）。
     /// hostNodeText 非空时前置宿主全路径（层级路径/所属线路 + 当前节点两行，等号格式），
     /// 独立实体（未挂载 inode）传 null → 仅类型行 + 属性行。
-    /// v4：实体文本不再内嵌自定义表行（行独立成点，避免双嵌入稀释检索）；
+    /// v4：实体文本不再内嵌表格行（行独立成点，避免双嵌入稀释检索）；
     /// 无属性值 → 返回 null（实体点删除，行点仍按 SyncEntityAsync 独立维护）。
     /// （internal：独立实体同步与单元测试直接调用）
     /// </summary>
@@ -466,7 +466,7 @@ public sealed class SourceTextBuilder
     }
 
     /// <summary>
-    /// 构造单个自定义表行的独立向量文本（v4，键值行统一 name = value）。
+    /// 构造单个表格行的独立向量文本（v4，键值行统一 name = value）。
     /// hostNodeText 非空时前置宿主 path_view（等号格式）；row 所属属性定义反查显示名作为表格标题。
     /// 仅当行有实际内容（FormatTableRow 非空）时返回文本，否则返回 null。
     /// （internal：行同步与单元测试直接调用）

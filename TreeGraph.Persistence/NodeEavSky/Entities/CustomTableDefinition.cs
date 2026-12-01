@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace TreeGraph.Persistence.NodeEavSky.Entities;
 
-/// <summary>自定义表结构定义（1:N，多行结构；列结构由 CustomTableColumn 定义）</summary>
+/// <summary>表格结构定义（1:N，多行结构；列结构由 CustomTableColumn 定义）</summary>
 public class CustomTableDefinition
 {
     public string TableDefinitionId { get; set; } = "";
@@ -26,7 +26,7 @@ public class CustomTableDefinition
     public List<CustomTableColumn> Columns { get; set; } = new();
 }
 
-/// <summary>自定义表列定义（任意基础类型或 composite）</summary>
+/// <summary>表格列定义（任意基础类型或 composite）</summary>
 public class CustomTableColumn
 {
     public string ColumnId { get; set; } = "";

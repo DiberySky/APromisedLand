@@ -124,7 +124,7 @@ Content-Type: application/json
   "pageSize": 20
 }
 
-### 元数据：创建自定义表结构定义
+### 元数据：创建表格结构定义
 # @name createCustomTable
 POST {{TreeGraph.Api_HostAddress}}/api/eav/metadata/custom-tables
 Content-Type: application/json
@@ -136,7 +136,7 @@ Content-Type: application/json
   "displayOrder": 2
 }
 
-### 元数据：添加自定义表列（学校名，列内唯一）
+### 元数据：添加表格列（学校名，列内唯一）
 POST {{TreeGraph.Api_HostAddress}}/api/eav/metadata/custom-tables/{{createCustomTable.response.body.$.tableDefinitionId}}/columns
 Content-Type: application/json
 
@@ -163,7 +163,7 @@ Content-Type: application/json
   "displayOrder": 6
 }
 
-### 自定义表：整表替换实体 1001 的认证证书
+### 表格：整表替换实体 1001 的认证证书
 PUT {{TreeGraph.Api_HostAddress}}/api/eav/Product/entities/1001/tables/certifications
 Content-Type: application/json
 
@@ -185,11 +185,11 @@ Content-Type: application/json
   ]
 }
 
-### 自定义表：加载实体 1001 的认证证书
+### 表格：加载实体 1001 的认证证书
 GET {{TreeGraph.Api_HostAddress}}/api/eav/Product/entities/1001/tables/certifications
 Accept: application/json
 
-### 自定义表：行级新增（追加一行）
+### 表格：行级新增（追加一行）
 PUT {{TreeGraph.Api_HostAddress}}/api/eav/Product/entities/1001/tables/certifications/rows
 Content-Type: application/json
 
@@ -199,7 +199,7 @@ Content-Type: application/json
   "fields": { "cert_name": "RoHS认证", "issuer": "SGS", "issued_date": "2024-03-20" }
 }
 
-### 自定义表：列内唯一性校验（重复 cert_name 应返回 400）
+### 表格：列内唯一性校验（重复 cert_name 应返回 400）
 PUT {{TreeGraph.Api_HostAddress}}/api/eav/Product/entities/1002/tables/certifications
 Content-Type: application/json
 
@@ -211,7 +211,7 @@ Content-Type: application/json
   ]
 }
 
-### 自定义表：按行内数据查询父实体（存在 issuer=TÜV 行的产品）
+### 表格：按行内数据查询父实体（存在 issuer=TÜV 行的产品）
 POST {{TreeGraph.Api_HostAddress}}/api/eav/Product/entities/query-by-table
 Content-Type: application/json
 
@@ -222,7 +222,7 @@ Content-Type: application/json
   ]
 }
 
-### 自定义表：多条件交集（存在 CE 行 且 存在 RoHS 行的产品）
+### 表格：多条件交集（存在 CE 行 且 存在 RoHS 行的产品）
 POST {{TreeGraph.Api_HostAddress}}/api/eav/Product/entities/query-by-table
 Content-Type: application/json
 

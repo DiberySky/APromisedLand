@@ -5,7 +5,7 @@ using TreeGraph.Shared.NodeEavSky.Dtos;
 namespace TreeGraph.Api.NodeEavSky.Services;
 
 /// <summary>
-/// 自定义表验证引擎：逐行按列定义验证，复用基础类型与组合类型验证器，本身不实现新的验证逻辑
+/// 表格验证引擎：逐行按列定义验证，复用基础类型与组合类型验证器，本身不实现新的验证逻辑
 /// </summary>
 public class CustomTableValidationService
 {

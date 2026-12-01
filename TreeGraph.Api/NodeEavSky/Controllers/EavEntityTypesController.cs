@@ -267,7 +267,7 @@ public class EavEntityTypesController : ControllerBase
             });
 
         // 子项为空方可删除本项（不采用级联删除）：该类型已产生实体实例时拒绝
-        // 属性值/审计已无类型列，实例归属以 inode_entity 映射与自定义表行为准
+        // 属性值/审计已无类型列，实例归属以 inode_entity 映射与表格行为准
         var hasEntities = await _db.InodeEntities
                 .AnyAsync(m => m.EntityType == e.EntityType, ct)
             || await _db.CustomTableRows

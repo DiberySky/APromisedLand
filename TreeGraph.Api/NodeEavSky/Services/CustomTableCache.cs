@@ -19,7 +19,7 @@ public interface ICustomTableCache
 }
 
 /// <summary>
-/// 自定义表结构缓存（单例，含列定义）。
+/// 表格结构缓存（单例，含列定义）。
 ///
 /// 两级缓存：
 ///   - 实体缓存：key = `eav:ctable:{id}`       → 完整 CustomTableDefinition（含 Columns）

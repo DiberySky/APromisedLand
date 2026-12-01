@@ -35,7 +35,7 @@ public class CustomTableColumnConfiguration : IEntityTypeConfiguration<CustomTab
         e.HasIndex(x => new { x.TableDefinitionId, x.ColumnName })
             .IsUnique().HasDatabaseName("uq_custom_table_column");
 
-        // 不采用级联删除：列非空时由应用层拒绝删除自定义表
+        // 不采用级联删除：列非空时由应用层拒绝删除表格
         e.HasOne(x => x.Table).WithMany(t => t.Columns)
             .HasForeignKey(x => x.TableDefinitionId).OnDelete(DeleteBehavior.Restrict);
         e.HasOne(x => x.RefCompositeType).WithMany()

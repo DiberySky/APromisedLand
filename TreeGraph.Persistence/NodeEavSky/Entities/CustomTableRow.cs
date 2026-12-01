@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace TreeGraph.Persistence.NodeEavSky.Entities;
 
 /// <summary>
-/// 自定义表行数据：所有表共享一张物理行表，按 TableDefinitionId 区分，
+/// 表格行数据：所有表共享一张物理行表，按 TableDefinitionId 区分，
 /// 行内结构由列定义驱动，数据存 JSONB
 /// </summary>
 public class CustomTableRow

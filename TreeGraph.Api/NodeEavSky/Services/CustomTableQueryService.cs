@@ -4,7 +4,7 @@ using TreeGraph.Persistence.Data;
 
 namespace TreeGraph.Api.NodeEavSky.Services;
 
-/// <summary>自定义表行内字段查询：JSONB @> 包含查询（走 ix_ctr_rowdata GIN 索引）</summary>
+/// <summary>表格行内字段查询：JSONB @> 包含查询（走 ix_ctr_rowdata GIN 索引）</summary>
 public class CustomTableQueryService
 {
     private readonly TreeGraphDbContext _db;

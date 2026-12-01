@@ -7,7 +7,7 @@ using TreeGraph.Shared.NodeEavSky.Dtos;
 
 namespace TreeGraph.Api.NodeEavSky.Services;
 
-/// <summary>自定义表读取服务：按父实体 + 属性加载整表</summary>
+/// <summary>表格读取服务：按父实体 + 属性加载整表</summary>
 public class CustomTableReadService
 {
     private readonly TreeGraphDbContext _db;

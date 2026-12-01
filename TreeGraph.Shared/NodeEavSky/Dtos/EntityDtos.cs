@@ -29,7 +29,7 @@ public record EntityHistoryDto(
     string? CorrelationId,
     string? ClientIp);
 
-/// <summary>按自定义表行内数据查询父实体（POST entities/query-by-table）。</summary>
+/// <summary>按表格行内数据查询父实体（POST entities/query-by-table）。</summary>
 public class QueryByTableRequest
 {
     public string AttributeName { get; set; } = "";

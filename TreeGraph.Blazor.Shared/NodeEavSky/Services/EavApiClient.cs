@@ -216,7 +216,7 @@ public class EavApiClient
         => await GetAsync<CustomTableValue>(
             $"api/eav/{entityType}/entities/{entityId}/tables/{tableName}", ct);
 
-    /// <summary>加载自定义表数据；失败时附带后端给出的原因（供 UI 直接展示）。</summary>
+    /// <summary>加载表格数据；失败时附带后端给出的原因（供 UI 直接展示）。</summary>
     public async Task<(CustomTableValue? Value, string? Error)> LoadCustomTableWithErrorAsync(
         string entityType, string entityId, string tableName, CancellationToken ct = default)
         => await GetWithErrorAsync<CustomTableValue>(
@@ -308,7 +308,7 @@ public class EavApiClient
             $"api/eav/metadata/composite-types/{compositeTypeId}/fields/{fieldId}", ct);
 
     // ============================================================
-    // 自定义表
+    // 表格
     // ============================================================
 
     public Task<IReadOnlyList<CustomTableDetailDto>?> ListCustomTablesAsync(
@@ -320,7 +320,7 @@ public class EavApiClient
         string id, CancellationToken ct = default)
         => GetAsync<CustomTableDetailDto>($"api/eav/metadata/custom-tables/{id}", ct);
 
-    /// <summary>加载自定义表结构；失败时附带后端给出的原因（供 UI 直接展示）。</summary>
+    /// <summary>加载表格结构；失败时附带后端给出的原因（供 UI 直接展示）。</summary>
     public Task<(CustomTableDetailDto? Value, string? Error)> GetCustomTableWithErrorAsync(
         string id, CancellationToken ct = default)
         => GetWithErrorAsync<CustomTableDetailDto>($"api/eav/metadata/custom-tables/{id}", ct);

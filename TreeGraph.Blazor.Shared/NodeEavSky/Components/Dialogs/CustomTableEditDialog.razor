@@ -1,8 +1,8 @@
-@* CustomTableEditDialog.razor — 编辑自定义表（DialogSky 外壳，与树节点对话框风格一致） *@
+@* CustomTableEditDialog.razor — 编辑表格（DialogSky 外壳，与树节点对话框风格一致） *@
 @inject EavApiClient Api
 @inject ISnackbar Snackbar
 
-<DialogSky Title="编辑自定义表"
+<DialogSky Title="编辑表格"
                SubmitButtonVisible="true"
                SubmitButtonText="@(_submitting ? "保存中..." : "保存")"
                SubmitButtonDisabled="@_submitting"

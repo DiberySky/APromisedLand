@@ -17,7 +17,7 @@ public static class EavDataTypeLabels
         EavDataTypes.File => "文件",
         EavDataTypes.Json => "JSON",
         EavDataTypes.Composite => "组合类型",
-        EavDataTypes.Table => "自定义表",
+        EavDataTypes.Table => "表格",
         EavDataTypes.SingleChoice => "单选",
         EavDataTypes.Location => "位置",
         EavDataTypes.PropertyTree => "属性树",

@@ -1,5 +1,5 @@
 @* TableField.razor *@
-@* 自定义表字段渲染器：行面板入口。
+@* 表格字段渲染器：行面板入口。
    点击「管理行数据」打开一级弹窗 TableRowManageDialog（行摘要表），
    其内部再打开二级弹窗 TableRowEditDialog 做行级增量保存；本组件只展示行数。 *@
 @inject EavApiClient Api
@@ -36,7 +36,7 @@
     else if (Attr.RefTableDefinitionId is null)
     {
         <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
-            该属性未关联自定义表定义，无法维护行数据
+            该属性未关联表格定义，无法维护行数据
         </MudAlert>
     }
 </MudPaper>

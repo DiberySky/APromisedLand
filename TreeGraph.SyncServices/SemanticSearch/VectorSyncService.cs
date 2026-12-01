@@ -86,7 +86,7 @@ public sealed class VectorSynchronizer
     /// 同步单个实体的独立向量（独立实体事件的消费入口，幂等）。
     /// 挂载关系现查：已挂载 → 文本前置宿主 path_view、payload inode_id=挂载 inode、space_id 同宿主；
     /// 未挂载 → 独立点（inode_id=""、space_id="default"，仅全局检索可见）。
-    /// v4：同时重建该实体全部自定义表行点（先删后写；实体无内容/已删除时行点仍按 PG 维护）。
+    /// v4：同时重建该实体全部表格行点（先删后写；实体无内容/已删除时行点仍按 PG 维护）。
     /// </summary>
     public async Task<bool> SyncEntityAsync(
         string entityType, string entityId, CancellationToken ct = default)
@@ -136,7 +136,7 @@ public sealed class VectorSynchronizer
     }
 
     /// <summary>
-    /// 同步某实体的全部自定义表行向量（先删后写，幂等）。
+    /// 同步某实体的全部表格行向量（先删后写，幂等）。
     /// 行文本前置宿主 path_view（与实体文本共用 hostNodeText），inode/space 归属沿用宿主；
     /// 已删行的残留点由 DeleteRowsByEntityAsync 统一清理。
     /// </summary>
@@ -292,7 +292,7 @@ public sealed class VectorSynchronizer
                 expectedKeys.Add("entity:" + id);
         }
 
-        // 行期望键 row:{rowId}：全量 = 全部自定义表行；范围 = 范围内挂载实体的行
+        // 行期望键 row:{rowId}：全量 = 全部表格行；范围 = 范围内挂载实体的行
         // （独立实体的行与独立实体同规则：仅全量纳入；行点 payload 带 inode_id，existing 过滤口径一致）
         var rowOwners = new Dictionary<string, (string EntityType, string EntityId)>(StringComparer.Ordinal);
         if (scope is null)

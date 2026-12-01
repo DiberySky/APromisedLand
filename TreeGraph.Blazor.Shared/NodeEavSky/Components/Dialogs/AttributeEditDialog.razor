@@ -133,7 +133,7 @@
                 <MudSelect T="string"
                            Value="@(_editForm.RefTableDefinitionId ?? "")"
                            ValueChanged="@(v => _editForm.RefTableDefinitionId = string.IsNullOrEmpty(v) ? null : v)"
-                           Label="自定义表"
+                           Label="表格"
                            Variant="Variant.Outlined"
                            Margin="Margin.Dense"
                            Style="flex: 1;">
@@ -146,13 +146,13 @@
                 </MudSelect>
                 <MudIconButton Icon="@Icons.Material.Outlined.Settings"
                                Color="Color.Success"
-                               title="管理自定义表"
+                               title="管理表格"
                                OnClick="OpenCustomTableManageAsync" Size="Size.Small" />
             </div>
             @if (_customTables.Count == 0)
             {
                 <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
-                    暂无自定义表，可点击右侧齿轮按钮直接创建。
+                    暂无表格，可点击右侧齿轮按钮直接创建。
                 </MudAlert>
             }
             <MudSwitch T="bool"
@@ -221,7 +221,7 @@
                                       CompositeTypeId="@_editForm.RefCompositeTypeId" />
         }
 
-        @* 自定义表：选中后底部内嵌列编辑面板 *@
+        @* 表格：选中后底部内嵌列编辑面板 *@
         @if (Attribute?.DataType == "table")
         {
             <CustomTableColumnsPanel @ref="_columnsPanel"
@@ -250,7 +250,7 @@
     /// <summary>组合类型本地副本。</summary>
     private IReadOnlyList<CompositeTypeDetailDto> _compositeTypes = new List<CompositeTypeDetailDto>();
 
-    /// <summary>自定义表本地副本。</summary>
+    /// <summary>表格本地副本。</summary>
     private IReadOnlyList<CustomTableDetailDto> _customTables = new List<CustomTableDetailDto>();
 
     /// <summary>底部选项编辑面板引用（齿轮管理回来后强制刷新）。</summary>
@@ -432,7 +432,7 @@
             await _fieldsPanel.ReloadAsync();
     }
 
-    /// <summary>打开自定义表管理对话框；关闭后刷新本地列表与底部列面板。</summary>
+    /// <summary>打开表格管理对话框；关闭后刷新本地列表与底部列面板。</summary>
     private async Task OpenCustomTableManageAsync()
     {
         var dialog = await DialogService.ShowAsync<CustomTableManageDialog>(

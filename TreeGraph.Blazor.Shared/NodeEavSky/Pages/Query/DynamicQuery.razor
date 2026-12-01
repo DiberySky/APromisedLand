@@ -22,7 +22,7 @@
             <MudSelect @bind-Value="_queryMode" Label="查询方式"
                        Variant="Variant.Outlined">
                 <MudSelectItem Value="@("filter")">属性过滤</MudSelectItem>
-                <MudSelectItem Value="@("by-table")">自定义表行查询</MudSelectItem>
+                <MudSelectItem Value="@("by-table")">表格行查询</MudSelectItem>
             </MudSelect>
         </MudItem>
         <MudItem xs="12" md="4" Class="d-flex align-center">
@@ -39,7 +39,7 @@
         <MudGrid Class="mt-4">
             <MudItem xs="12" md="6">
                 <MudTextField @bind-Value="_tableAttributeName"
-                              Label="自定义表属性名"
+                              Label="表格属性名"
                               Variant="Variant.Outlined" />
             </MudItem>
             <MudItem xs="12" md="6">

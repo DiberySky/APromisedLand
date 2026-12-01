@@ -1,4 +1,4 @@
-@* CustomTableColumnsPanel.razor — 自定义表列内嵌编辑面板（供属性编辑对话框底部嵌入）。
+@* CustomTableColumnsPanel.razor — 表格列内嵌编辑面板（供属性编辑对话框底部嵌入）。
    仅显示活动列；增删改后自动重载详情。 *@
 @inject EavApiClient Api
 @inject ISnackbar Snackbar
@@ -18,13 +18,13 @@
     else if (_table is null)
     {
         <MudAlert Severity="Severity.Warning" Dense="true">
-            自定义表加载失败
+            表格加载失败
         </MudAlert>
     }
     else if (_columns.Count == 0)
     {
         <MudAlert Severity="Severity.Info" Dense="true">
-            该自定义表暂无列
+            该表格暂无列
         </MudAlert>
     }
     else
@@ -98,7 +98,7 @@
 }
 
 @code {
-    /// <summary>目标自定义表 Id；空时不渲染。切换时自动重新加载。</summary>
+    /// <summary>目标表格 Id；空时不渲染。切换时自动重新加载。</summary>
     [Parameter] public string? TableId { get; set; }
 
     private CustomTableDetailDto? _table;
@@ -119,7 +119,7 @@
         await ReloadAsync();
     }
 
-    /// <summary>重新加载自定义表详情与引用数据（供宿主在管理对话框关闭后强制刷新）。</summary>
+    /// <summary>重新加载表格详情与引用数据（供宿主在管理对话框关闭后强制刷新）。</summary>
     public async Task ReloadAsync()
     {
         if (string.IsNullOrEmpty(TableId))

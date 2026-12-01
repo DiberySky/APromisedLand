@@ -10,7 +10,7 @@ namespace TreeGraph.SyncServices.Tests.Tests;
 /// 实体/行向量文本（SourceTextBuilder.BuildEntityTextAsync / BuildRowTextAsync）单元测试：
 /// EF Core InMemory，无需 Docker / Qdrant / vLLM。
 /// 契约（v4）：
-///   实体文本 = [宿主 path_view 前缀] + 类型行 + 属性行（不再内嵌自定义表行）；
+///   实体文本 = [宿主 path_view 前缀] + 类型行 + 属性行（不再内嵌表格行）；
 ///   行文本   = [宿主 path_view 前缀] + 类型行 + 表格行 + 行内容；
 ///   全部键值行统一 name = value（等号分隔）；
 ///   实体无属性值 → null（实体点删除，行点独立维护）；行无内容 → null。
@@ -122,7 +122,7 @@ public class EntityVectorTests
     }
 
     [Fact]
-    public async Task 实体文本不再内嵌自定义表行()
+    public async Task 实体文本不再内嵌表格行()
     {
         await using var db = await CreateDbWithValueAsync();
         db.AttributeCatalog.Add(new AttributeDefinition

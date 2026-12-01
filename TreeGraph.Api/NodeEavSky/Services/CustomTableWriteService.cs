@@ -8,7 +8,7 @@ using TreeGraph.Shared.NodeEavSky.Dtos;
 
 namespace TreeGraph.Api.NodeEavSky.Services;
 
-/// <summary>自定义表写入服务：整表替换（默认）+ 行级增量更新</summary>
+/// <summary>表格写入服务：整表替换（默认）+ 行级增量更新</summary>
 public class CustomTableWriteService
 {
     private readonly TreeGraphDbContext _db;

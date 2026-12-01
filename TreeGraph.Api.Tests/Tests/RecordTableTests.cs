@@ -8,7 +8,7 @@ namespace TreeGraph.Api.Tests.Tests;
 
 /// <summary>
 /// 时序记录（record）的集成测试：
-///   - 「时序记录」在建自定义表时选定，服务端自动预置时间维度列并落 IsRecordTable/HasTimeColumn
+///   - 「时序记录」在建表格时选定，服务端自动预置时间维度列并落 IsRecordTable/HasTimeColumn
 ///   - 属性的 IsRecordMode 由所引表推导（引用时序表 → 自动为时序记录），可换绑、可多属性共享
 ///   - 时序表的时间维度列（第 1 列日期、可选第 2 列时间）锁定：不可删、不可调顺序
 ///   - 业务列（第 2 或第 3 列起）自由增删改
@@ -25,7 +25,7 @@ public class RecordTableTests : IntegrationTestBase
         await TestData.EnsureEntityTypeAsync(EntityType, "时序测试");
     }
 
-    /// <summary>建自定义表；isRecordTable = true 时服务端预置时序列。</summary>
+    /// <summary>建表格；isRecordTable = true 时服务端预置时序列。</summary>
     private async Task<string> CreateTableAsync(
         string tableName, bool isRecordTable = false, bool hasTimeColumn = true)
     {

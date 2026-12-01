@@ -91,7 +91,7 @@ public class EavMetadataController : ControllerBase
                 .Where(t => t.TableDefinitionId == tid)
                 .Select(t => new { t.IsRecordTable })
                 .FirstOrDefaultAsync(ct);
-            if (refTable is null) return BadRequest(new { error = $"自定义表不存在: {tid}" });
+            if (refTable is null) return BadRequest(new { error = $"表格不存在: {tid}" });
             refTableIsRecord = refTable.IsRecordTable;
         }
         if (req.RefOptionSetId is { } sid
@@ -281,7 +281,7 @@ public class EavMetadataController : ControllerBase
     }
 
     /// <summary>
-    /// 添加自定义表列。
+    /// 添加表格列。
     ///
     /// ★ 校验：composite 类型必须指定 refCompositeTypeId，非 composite 不允许引用。
     /// </summary>
@@ -294,7 +294,7 @@ public class EavMetadataController : ControllerBase
             .Where(t => t.TableDefinitionId == id)
             .Select(t => new { t.IsRecordTable, t.HasTimeColumn })
             .FirstOrDefaultAsync(ct);
-        if (tableFlags is null) return NotFound(new { error = $"自定义表不存在: {id}" });
+        if (tableFlags is null) return NotFound(new { error = $"表格不存在: {id}" });
 
         // 时序记录表：前 N 列为锁定时间维度列，新业务列顺序须 ≥ N
         if (tableFlags.IsRecordTable)
@@ -435,7 +435,7 @@ public class EavMetadataController : ControllerBase
         if (info.Ref != EavRefKind.CompositeType && refCompositeTypeId is not null)
             return BadRequest(new { error = "只有 composite 类型可以引用组合类型" });
         if (info.Ref != EavRefKind.TableDefinition && refTableDefinitionId is not null)
-            return BadRequest(new { error = "只有 table 类型可以引用自定义表" });
+            return BadRequest(new { error = "只有 table 类型可以引用表格" });
         if (info.Ref != EavRefKind.OptionSet && refOptionSetId is not null)
             return BadRequest(new { error = "只有 single_choice 类型可以引用选项集" });
 
@@ -443,7 +443,7 @@ public class EavMetadataController : ControllerBase
     }
 
     // ============================================================
-    // 自定义表查询与删除
+    // 表格查询与删除
     // ============================================================
 
     [HttpGet("custom-tables")]
@@ -498,14 +498,14 @@ public class EavMetadataController : ControllerBase
         var referenced = await _db.AttributeCatalog
             .AnyAsync(a => a.RefTableDefinitionId == id, ct);
         if (referenced)
-            return BadRequest(new { error = "该自定义表仍被属性引用，无法删除" });
+            return BadRequest(new { error = "该表格仍被属性引用，无法删除" });
 
         // 子项为空方可删除本表（不采用级联删除）：仍有列时拒绝
         if (table.Columns.Any())
-            return BadRequest(new { error = "该自定义表仍有列，无法删除。请先删除全部列。" });
+            return BadRequest(new { error = "该表格仍有列，无法删除。请先删除全部列。" });
 
         if (await _db.CustomTableRows.AnyAsync(r => r.TableDefinitionId == id, ct))
-            return BadRequest(new { error = "该自定义表仍有行数据，无法删除。请先清空全部行。" });
+            return BadRequest(new { error = "该表格仍有行数据，无法删除。请先清空全部行。" });
 
         // 硬删除：物理移除（遗留的软删除列行一并清掉）
         _db.CustomTableColumns.RemoveRange(table.Columns);
@@ -835,7 +835,7 @@ public class EavMetadataController : ControllerBase
             def.RefCompositeTypeId = req.RefCompositeTypeId;
         }
 
-        // ---- 自定义表引用 ----
+        // ---- 表格引用 ----
         if (req.ClearRefTableDefinitionId)
         {
             def.RefTableDefinitionId = null;
@@ -843,11 +843,11 @@ public class EavMetadataController : ControllerBase
         else if (req.RefTableDefinitionId is not null)
         {
             if (def.DataType != EavDataTypes.Table)
-                return BadRequest(new { error = "只有 table 类型可以引用自定义表" });
+                return BadRequest(new { error = "只有 table 类型可以引用表格" });
 
             var exists = await _db.CustomTables.AnyAsync(
                 t => t.TableDefinitionId == req.RefTableDefinitionId, ct);
-            if (!exists) return BadRequest(new { error = $"自定义表不存在: {req.RefTableDefinitionId}" });
+            if (!exists) return BadRequest(new { error = $"表格不存在: {req.RefTableDefinitionId}" });
             def.RefTableDefinitionId = req.RefTableDefinitionId;
         }
 

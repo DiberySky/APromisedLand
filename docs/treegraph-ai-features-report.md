@@ -150,7 +150,7 @@ PostgreSQL (TreeGraphDb) ──Wolverine/RabbitMQ──> TreeGraph.SyncServices 
 
 - 节点文本：`层级路径：… > …` + `当前节点：…`（线路节点用「所属线路」）；
 - 实体文本：宿主路径前缀 + `类型 = …` + `属性 = 值`；
-- 自定义表行独立成点：`类型 / 表格 / 行`；
+- 表格行独立成点：`类型 / 表格 / 行`；
 - 覆盖宿主：五棵宿主树 + 线路 + 线路节点 + 空间节点；
 - 边（Edge）无向量。
 
@@ -224,7 +224,7 @@ Qdrant payload 键（[QdrantVectorStore.cs](file:///d:/APromisedLand/TreeGraph.S
 6. **MafWfApi 未注册全局认证/授权**：`Program.cs` 无 `AddAuthentication`/`UseAuthorization`；仅 `/mcp` 在配置了 `Mcp:ApiKey` 时受 Bearer Token 保护，默认配置为空即跳过。
 7. **模板版本升级需全量重算**：`SourceTextBuilder.TemplateVersion` 注释要求文案/标签/截断规则变化时升版并全量重算；实体点与行点键不含版本。
 8. **单空间图模式**：GraphTools 的 `graphName` 不参与过滤，所有查询落在 `NebulaFastApi:Space`（默认 `treegraph`）。
-9. **无文档级 RAG**：向量来源仅为树节点名称/路径、EAV 属性、自定义表行；文件存储中的文件内容不参与向量化。
+9. **无文档级 RAG**：向量来源仅为树节点名称/路径、EAV 属性、表格行；文件存储中的文件内容不参与向量化。
 10. **模型规模约束**：Chat 为 4B AWQ、上下文 4096，双容器共享 6GB 显存，推理能力与并发受硬件限制。
 11. **空间节点不支持子树展开**：`SubtreeService` 的平面宿主分支仅返回节点自身，节点展开（含流式 `__expand_node__`）对空间节点无层级内容。
 12. **空间节点无节点级属性过滤**：属性值只写入实体点/行点 payload；空间节点自身的组合属性经 Tag 投影进入 Nebula，但 Graph Agent 工具不读取这些列。

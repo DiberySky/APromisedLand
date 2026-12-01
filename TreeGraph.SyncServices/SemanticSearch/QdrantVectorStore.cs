@@ -142,7 +142,7 @@ public sealed class QdrantVectorStore
             inodeId, entityId, entityType);
     }
 
-    /// <summary>写入行向量（自定义表行独立文本，entity_id/inode_id 建立归属链）。</summary>
+    /// <summary>写入行向量（表格行独立文本，entity_id/inode_id 建立归属链）。</summary>
     public async Task UpsertRowAsync(
         string rowId, string entityId, string entityType, string attributeId,
         float[] vector, string inodeId, string spaceId,

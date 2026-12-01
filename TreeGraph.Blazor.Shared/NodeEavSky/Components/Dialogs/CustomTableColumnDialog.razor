@@ -1,4 +1,4 @@
-@* CustomTableColumnDialog.razor — 添加 / 编辑自定义表列（DialogSky 外壳，与树节点对话框风格一致） *@
+@* CustomTableColumnDialog.razor — 添加 / 编辑表格列（DialogSky 外壳，与树节点对话框风格一致） *@
 @using TreeGraph.Blazor.Shared.MafWfSky.Components
 @inject EavApiClient Api
 @inject ISnackbar Snackbar
@@ -144,7 +144,7 @@
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
 
-    /// <summary>所属自定义表。</summary>
+    /// <summary>所属表格。</summary>
     [Parameter] public CustomTableDetailDto? Table { get; set; }
     /// <summary>编辑目标；null 表示添加新列。</summary>
     [Parameter] public CustomTableColumnDto? EditingColumn { get; set; }

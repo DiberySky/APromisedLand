@@ -1,4 +1,4 @@
-@* CustomTableColumnsDialog.razor — 单一自定义表的列定义管理对话框 *@
+@* CustomTableColumnsDialog.razor — 单一表格的列定义管理对话框 *@
 @namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
 
 @using TreeGraph.Blazor.Shared.Common
@@ -15,7 +15,7 @@
            CancelButtonText="关闭"
            OnCanceledClick="@Close">
     <ToolBarContent>
-        <MudText Typo="Typo.body2">自定义表：@Table.DisplayName (@Table.TableName)</MudText>
+        <MudText Typo="Typo.body2">表格：@Table.DisplayName (@Table.TableName)</MudText>
     </ToolBarContent>
     <DialogContent>
         @if (_loading)
@@ -40,7 +40,7 @@
                     </MudTh>
                 </HeaderContent>
                 <NoRecordsContent>
-                    <MudText Typo="Typo.body2">该自定义表暂无列</MudText>
+                    <MudText Typo="Typo.body2">该表格暂无列</MudText>
                 </NoRecordsContent>
                 <RowTemplate>
                     @{
@@ -98,7 +98,7 @@
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
 
-    /// <summary>锁定的自定义表。</summary>
+    /// <summary>锁定的表格。</summary>
     [Parameter, EditorRequired] public CustomTableDetailDto Table { get; set; } = default!;
 
     /// <summary>列变更回调（父级刷新徽标计数）。</summary>

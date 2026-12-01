@@ -229,7 +229,7 @@ public class EavController : ControllerBase
     }
 
     /// <summary>
-    /// ★ #7：删除实体（物理删除所有属性值 + 自定义表行）。
+    /// ★ #7：删除实体（物理删除所有属性值 + 表格行）。
     /// 实体不存在时返回 404。
     /// </summary>
     [HttpDelete("entities/{id}")]

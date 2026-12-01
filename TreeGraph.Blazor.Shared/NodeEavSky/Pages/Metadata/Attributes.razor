@@ -184,7 +184,7 @@
 
         var failed = new List<string>();
         if (_compositeTypes is null) failed.Add("组合类型");
-        if (_customTables is null) failed.Add("自定义表");
+        if (_customTables is null) failed.Add("表格");
         if (_optionSets is null) failed.Add("选项集");
         if (failed.Count > 0)
             Snackbar.Add($"引用加载失败：{string.Join("、", failed)}", Severity.Warning);
