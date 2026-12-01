@@ -15,12 +15,16 @@
 <div class="@(ShowInputFile ? "" : "d-none")">
     <label class="mud-button-root mud-button mud-button-filled mud-button-filled-size-medium
                  mud-button-filled-primary mud-button-filled">
-        <InputFile OnChange="OnFileSelected" accept="*/*" class="d-none" />
+        <InputFile OnChange="OnFileSelected" accept="@AcceptAttr" class="d-none" />
         <span class="mud-button-label">@($"上传{Attr.DisplayName}")</span>
     </label>
     @if (Attr.IsRequired)
     {
         <MudText Typo="Typo.caption" Color="Color.Error">必填</MudText>
+    }
+    @if (!string.IsNullOrEmpty(_constraintHint))
+    {
+        <MudText Typo="Typo.caption" Color="Color.Secondary">@_constraintHint</MudText>
     }
 </div>
 
@@ -81,7 +85,43 @@ else
 
     private bool ShowInputFile => !ReadOnly && _meta is null;
 
+    /// <summary>InputFile accept：由属性 ValidationRule 派生；无约束为 */*。</summary>
+    private string AcceptAttr => FileConstraints.GetAcceptAttribute(Attr.ValidationRule) ?? "*/*";
+
+    /// <summary>上传区下方的约束提示（有约束时显示）。</summary>
+    private string? _constraintHint;
+
     private static readonly JsonSerializerOptions WebJsonOpt = new(JsonSerializerDefaults.Web);
+
+    protected override void OnParametersSet()
+    {
+        // 重算约束提示（属性规则可能变化）
+        var allowed = FileConstraints.GetAllowedExtensions(Attr.ValidationRule);
+        var max = FileConstraints.GetMaxSizeBytes(Attr.ValidationRule);
+        var parts = new List<string>();
+        if (allowed.Length > 0)
+            parts.Add("允许类型：" + string.Join("、", allowed.Select(e => "." + e)));
+        if (max is { } m)
+            parts.Add($"最大 {FileConstraints.FormatSize(m)}");
+        _constraintHint = parts.Count > 0 ? string.Join("；", parts) : null;
+
+        if (Value is { ValueKind: JsonValueKind.Object } obj
+            && obj.TryGetProperty("docId", out var d)
+            && !string.IsNullOrWhiteSpace(d.GetString()))
+        {
+            _meta = new FileMeta
+            {
+                DocId = d.GetString()!,
+                FileName = obj.TryGetProperty("fileName", out var fn) ? fn.GetString() ?? "" : "",
+                ContentType = obj.TryGetProperty("contentType", out var ct) ? ct.GetString() ?? "" : "",
+                Size = obj.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var s) ? s : 0,
+                Sha256 = obj.TryGetProperty("sha256", out var sh) ? sh.GetString() : null,
+                Version = obj.TryGetProperty("version", out var v) && v.TryGetInt32(out var vi) ? vi : 1,
+                Status = obj.TryGetProperty("status", out var st) ? st.GetString() ?? "active" : "active",
+            };
+        }
+        else _meta = null;
+    }
 
     // ============================================================
     // 预览分类
@@ -128,29 +168,18 @@ else
     //     对话框自己管 Initiate → Heartbeat → Chunks → Complete → CloseWith
     // ============================================================
 
-    protected override void OnParametersSet()
-    {
-        if (Value is { ValueKind: JsonValueKind.Object } obj
-            && obj.TryGetProperty("docId", out var d)
-            && !string.IsNullOrWhiteSpace(d.GetString()))
-        {
-            _meta = new FileMeta
-            {
-                DocId = d.GetString()!,
-                FileName = obj.TryGetProperty("fileName", out var fn) ? fn.GetString() ?? "" : "",
-                ContentType = obj.TryGetProperty("contentType", out var ct) ? ct.GetString() ?? "" : "",
-                Size = obj.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var s) ? s : 0,
-                Sha256 = obj.TryGetProperty("sha256", out var sh) ? sh.GetString() : null,
-                Version = obj.TryGetProperty("version", out var v) && v.TryGetInt32(out var vi) ? vi : 1,
-                Status = obj.TryGetProperty("status", out var st) ? st.GetString() ?? "active" : "active",
-            };
-        }
-        else _meta = null;
-    }
-
     private async Task OnFileSelected(InputFileChangeEventArgs e)
     {
         _errorMessage = null;
+
+        // 客户端预校验：扩展名 / 体积不匹配则直接提示，不进入上传流程
+        var errs = FileConstraints.Validate(e.File.Name, e.File.Size, Attr.ValidationRule);
+        if (errs.Count > 0)
+        {
+            _errorMessage = string.Join("；", errs);
+            return;
+        }
+
         var request = new UploadProgressDialog.UploadRequest(e.File);
         var parameters = new DialogParameters
         {

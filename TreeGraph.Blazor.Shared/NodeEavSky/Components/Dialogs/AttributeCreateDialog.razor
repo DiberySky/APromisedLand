@@ -87,6 +87,52 @@
             }
         </div>
 
+        @* file：文件类型约束（照片/视频/音频/文档/自定义 + 最大体积）→ ValidationRule *@
+        @if (_createForm.DataType == "file")
+        {
+            <MudGrid Spacing="0" Class="mb-3">
+                <MudItem xs="6">
+                    <MudSelect T="string"
+                               Value="_createForm.FileCategory"
+                               ValueChanged="OnFileCategoryChanged"
+                               Label="文件类型"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               FullWidth="true">
+                        @foreach (var opt in FileConstraints.CategoryOptions)
+                        {
+                            <MudSelectItem T="string" Value="@opt.Value">@opt.Label</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="6">
+                    <NumberInputField T="long?"
+                                      @bind-Value="_createForm.FileMaxSizeMb"
+                                      Label="最大体积(MB)（可选）"
+                                      Min="1" Step="1"
+                                      Margin="Margin.Dense"
+                                      Style="width: 100%;" />
+                </MudItem>
+            </MudGrid>
+            @if (_createForm.FileCategory == FileConstraints.CategoryCustom)
+            {
+                <MudText Typo="Typo.body2" Class="mb-1">允许的扩展名</MudText>
+                <MudGrid Spacing="1" Class="mb-3">
+                    @foreach (var opt in FileConstraints.CustomExtensionOptions)
+                    {
+                        <MudItem xs="6">
+                            <MudCheckBox T="bool"
+                                         Label="@opt.Label"
+                                         Value="@_createForm.FileExtensions.Contains(opt.Value)"
+                                         ValueChanged="@(v => ToggleExtension(opt.Value, v))"
+                                         Color="Color.Primary"
+                                         Dense="true" />
+                        </MudItem>
+                    }
+                </MudGrid>
+            }
+        }
+
         @* composite：下拉 + 右侧新建入口（无可选类型时可就地创建） *@
         @if (_createForm.DataType == "composite")
         {
@@ -316,8 +362,29 @@
         if (dt != "composite") _createForm.RefCompositeTypeId = null;
         if (dt != "table") { _createForm.RefTableDefinitionId = null; }
         if (dt != "single_choice") _createForm.RefOptionSetId = null;
+        if (dt != "file")
+        {
+            _createForm.FileCategory = FileConstraints.CategoryAll;
+            _createForm.FileExtensions.Clear();
+            _createForm.FileMaxSizeMb = null;
+        }
         // 位置不参与文本筛选与排序
         _createForm.IsSearchable = dt is not "location";
+    }
+
+    /// <summary>切换文件类型分类：切走自定义时清空扩展名勾选。</summary>
+    private void OnFileCategoryChanged(string category)
+    {
+        _createForm.FileCategory = category;
+        if (category != FileConstraints.CategoryCustom)
+            _createForm.FileExtensions.Clear();
+    }
+
+    /// <summary>勾选/取消自定义扩展名。</summary>
+    private void ToggleExtension(string ext, bool isChecked)
+    {
+        if (isChecked) _createForm.FileExtensions.Add(ext);
+        else _createForm.FileExtensions.Remove(ext);
     }
 
     private async Task CreateAsync()
@@ -362,7 +429,7 @@
         _submitting = true;
         try
         {
-            var id = await Api.CreateAttributeAsync(new CreateAttributeRequest
+            var (id, error) = await Api.CreateAttributeAsync(new CreateAttributeRequest
             {
                 EntityType = f.EntityType,
                 // null / 空 → 服务端自动生成
@@ -375,10 +442,12 @@
                 IsSearchable = f.IsSearchable,
                 IsSortable = f.IsSortable,
                 DisplayOrder = f.DisplayOrder,
-                // decimal 精度 → ValidationRule.precision
-                ValidationRule = f.Precision is int p
-                    ? System.Text.Json.JsonSerializer.SerializeToElement(new { precision = p })
-                    : null,
+                // 构建 ValidationRule：file 走文件约束，其它类型走 decimal precision
+                ValidationRule = f.DataType == "file"
+                    ? FileConstraints.MergeRule(null, f.FileCategory, string.Join(",", f.FileExtensions), f.FileMaxSizeMb)
+                    : (f.Precision is int p
+                        ? System.Text.Json.JsonSerializer.SerializeToElement(new { precision = p })
+                        : null),
                 RefCompositeTypeId = f.RefCompositeTypeId,
                 RefTableDefinitionId = f.RefTableDefinitionId,
                 RefOptionSetId = f.RefOptionSetId
@@ -386,7 +455,7 @@
 
             if (id is null)
             {
-                Snackbar.Add("创建失败", Severity.Error);
+                Snackbar.Add(string.IsNullOrWhiteSpace(error) ? "创建失败" : $"创建失败：{error}", Severity.Error);
                 return;
             }
 
@@ -414,5 +483,11 @@
         public string? RefCompositeTypeId { get; set; }
         public string? RefTableDefinitionId { get; set; }
         public string? RefOptionSetId { get; set; }
+        /// <summary>文件类型分类（仅 file）→ ValidationRule.fileCategory</summary>
+        public string FileCategory { get; set; } = FileConstraints.CategoryAll;
+        /// <summary>自定义扩展名文本（仅 file + custom）→ ValidationRule.allowedExtensions</summary>
+        public HashSet<string> FileExtensions { get; set; } = new();
+        /// <summary>最大体积 MB（仅 file，null 不限制）→ ValidationRule.maxSizeBytes</summary>
+        public long? FileMaxSizeMb { get; set; }
     }
 }

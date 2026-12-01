@@ -280,6 +280,12 @@ public class EavValidationService
                         rule.TryGetProperty("message", out var m)
                             ? m.GetString()! : "格式不正确"));
                 break;
+
+            case EavDataTypes.File:
+                // 服务端兜底：按属性约束校验扩展名/体积，防止绕过前端直接写库
+                foreach (var msg in FileConstraints.ValidateValue(value, rule))
+                    errors.Add(new(def.AttributeName, msg));
+                break;
         }
     }
 }

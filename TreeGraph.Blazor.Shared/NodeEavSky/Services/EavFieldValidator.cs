@@ -2,6 +2,7 @@ using System.Collections;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using TreeGraph.Shared.NodeEavSky;
 using TreeGraph.Shared.NodeEavSky.Dtos;
 
 namespace TreeGraph.Blazor.Shared.NodeEavSky.Services;
@@ -119,7 +120,6 @@ public class EavFieldValidator : IEavFieldValidator
                 break;
 
             case "json":
-            case "file":
                 // 由控件层用 ValidateJsonText 保证文本合法性；这里只做非空检查
                 // （已在上方必填检查处理）。若 value 是原始字符串，可进一步解析。
                 if (value is string rawJson && !string.IsNullOrWhiteSpace(rawJson))
@@ -128,6 +128,21 @@ public class EavFieldValidator : IEavFieldValidator
                     if (jsonErr is not null)
                         errors.Add(new FieldValidationError(path, jsonErr));
                 }
+                break;
+
+            case "file":
+                // 先校验 JSON 文本合法性，再按属性约束校验扩展名/体积
+                if (value is string rawFileJson && !string.IsNullOrWhiteSpace(rawFileJson))
+                {
+                    var jsonErr = ValidateJsonText(rawFileJson);
+                    if (jsonErr is not null)
+                    {
+                        errors.Add(new FieldValidationError(path, jsonErr));
+                        break;
+                    }
+                }
+                foreach (var msg in FileConstraints.ValidateValue(value, attr.ValidationRule))
+                    errors.Add(new FieldValidationError(path, msg));
                 break;
 
             // table/record 类型不走 Validate（行数据由 TableRowManageDialog/TableRowEditDialog 处理）
@@ -335,13 +350,26 @@ public class EavFieldValidator : IEavFieldValidator
                 break;
 
             case "json":
-            case "file":
                 if (value is string rawJson && !string.IsNullOrWhiteSpace(rawJson))
                 {
                     var jsonErr = ValidateJsonText(rawJson);
                     if (jsonErr is not null)
                         errors.Add(new FieldValidationError(path, jsonErr));
                 }
+                break;
+
+            case "file":
+                if (value is string rawFileJson && !string.IsNullOrWhiteSpace(rawFileJson))
+                {
+                    var jsonErr = ValidateJsonText(rawFileJson);
+                    if (jsonErr is not null)
+                    {
+                        errors.Add(new FieldValidationError(path, jsonErr));
+                        break;
+                    }
+                }
+                foreach (var msg in FileConstraints.ValidateValue(value, field.ValidationRule))
+                    errors.Add(new FieldValidationError(path, msg));
                 break;
         }
     }
