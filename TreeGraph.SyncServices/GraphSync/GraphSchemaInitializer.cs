@@ -161,8 +161,8 @@ public sealed class GraphSchemaInitializer : IHostedService, IDisposable
     }
 
     /// <summary>
-    /// 派生 Tag 图侧对齐（启动/重建兜底，幂等）：活动行按快照 CREATE/ALTER；
-    /// 墓碑行 DROP 后向核心发送条件清理命令。账本补建行与物理删除均只由核心执行。
+    /// 派生 Tag 图侧对齐（启动/重建兜底，幂等）：账本行按快照 CREATE/ALTER。
+    /// 账本补建由核心执行；已删除的账本行不存在于账本，孤儿 Tag 由对账的节点值收敛清理。
     /// </summary>
     private async Task AlignSpaceNodeTagProjectionsAsync(
         TreeGraphDbContext db, string spaceId, CancellationToken ct)
@@ -174,22 +174,6 @@ public sealed class GraphSchemaInitializer : IHostedService, IDisposable
 
         foreach (var row in ownRows)
         {
-            if (row.IsDeleted)
-            {
-                await _client.QueryAsync(space, SpaceNodeTagProjector.BuildDropTagNgql(row.TagName), ct);
-                await using var scope = _scopeFactory.CreateAsyncScope();
-                var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
-                await bus.PublishAsync(new TagProjectionCleanupRequested
-                {
-                    SpaceId = row.SpaceId,
-                    SourceAttributeId = row.SourceAttributeId,
-                    TagName = row.TagName,
-                    Version = row.Version
-                });
-                _logger.LogInformation("派生 Tag 墓碑清理命令已发送：{Space}.{Tag}", space, row.TagName);
-                continue;
-            }
-
             await SpaceNodeTagSchemaAligner.EnsureTagAsync(
                 _client, space, row.TagName,
                 TagProjectionSchema.FromJson(row.SchemaSnapshot), _logger, ct);

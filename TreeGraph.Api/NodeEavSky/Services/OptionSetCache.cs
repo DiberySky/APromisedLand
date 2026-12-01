@@ -8,7 +8,7 @@ namespace TreeGraph.Api.NodeEavSky.Services;
 public interface IOptionSetCache
 {
     OptionSet GetSet(string optionSetId);
-    List<OptionSet> GetAll(string? entityType = null, bool includeDeleted = false);
+    List<OptionSet> GetAll(string? entityType = null);
     void Invalidate(string optionSetId);
 }
 
@@ -25,9 +25,8 @@ public class OptionSetCache : IOptionSetCache
     }
 
     /// <summary>
-    /// 按 ID 取选项集。**不过滤集合级 IsDeleted**：
+    /// 按 ID 取选项集（含全部选项项）。
     /// 历史数据里已存有该集合的 Value，读取时需要 Label 做降级显示。
-    /// 集合级 IsDeleted 仅用于管理页列表过滤。
     /// </summary>
     public OptionSet GetSet(string optionSetId)
     {
@@ -39,7 +38,7 @@ public class OptionSetCache : IOptionSetCache
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<TreeGraphDbContext>();
             var set = db.OptionSets
-                .Include(s => s.Items.Where(i => !i.IsDeleted))
+                .Include(s => s.Items)
                 .AsNoTracking()
                 .FirstOrDefault(s => s.OptionSetId == optionSetId)
                 ?? throw new KeyNotFoundException($"选项集不存在: {optionSetId}");
@@ -48,17 +47,13 @@ public class OptionSetCache : IOptionSetCache
         })!;
     }
 
-    /// <summary>
-    /// 列出选项集。
-    /// ★ includeDeleted = true 时返回软删除的集合（管理页恢复入口）。
-    /// </summary>
-    public List<OptionSet> GetAll(string? entityType = null, bool includeDeleted = false)
+    /// <summary>列出选项集。</summary>
+    public List<OptionSet> GetAll(string? entityType = null)
     {
         using var scope = _scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TreeGraphDbContext>();
 
         var query = db.OptionSets.AsQueryable();
-        if (!includeDeleted) query = query.Where(s => !s.IsDeleted);
         if (entityType is not null)
             query = query.Where(s => s.EntityType == entityType);
 

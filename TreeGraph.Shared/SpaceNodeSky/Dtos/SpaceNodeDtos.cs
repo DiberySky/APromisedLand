@@ -27,7 +27,7 @@ public record UpdateSpaceNodeRequest
 
 /// <summary>
 /// Tag 投影计划条目（UI「未投影」标记用；账本懒物化，状态由属性定义动态计算）。
-/// Status：projected=已投影；tombstoned=墓碑清理中；pending=可投影待建行；unprojected=未投影（见 Reason）。
+/// Status：projected=已投影；pending=可投影待建行；unprojected=未投影（见 Reason）。
 /// Reason（仅 unprojected）：system_tag / no_columns / no_composite_type / name_conflict。
 /// </summary>
 public sealed record TagProjectionPlanItemDto(

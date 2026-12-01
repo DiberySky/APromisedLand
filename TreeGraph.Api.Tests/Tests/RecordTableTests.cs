@@ -84,7 +84,7 @@ public class RecordTableTests : IntegrationTestBase
         Assert.True(table.IsRecordTable);
         Assert.True(table.HasTimeColumn);
 
-        var active = table.Columns.Where(c => !c.IsDeleted)
+        var active = table.Columns
             .OrderBy(c => c.DisplayOrder).ToList();
         Assert.Equal(2, active.Count);
         Assert.Equal("date", active[0].DataType);
@@ -104,7 +104,7 @@ public class RecordTableTests : IntegrationTestBase
         Assert.True(table.IsRecordTable);
         Assert.False(table.HasTimeColumn);
 
-        var active = table.Columns.Where(c => !c.IsDeleted).ToList();
+        var active = table.Columns.ToList();
         Assert.Single(active);
         Assert.Equal("date", active[0].DataType);
     }
@@ -117,7 +117,7 @@ public class RecordTableTests : IntegrationTestBase
 
         var table = await GetTableAsync(tableId);
         Assert.False(table.IsRecordTable);
-        Assert.DoesNotContain(table.Columns, c => !c.IsDeleted);
+        Assert.Empty(table.Columns);
     }
 
     // ---------- 属性：IsRecordMode 由所引表推导 ----------

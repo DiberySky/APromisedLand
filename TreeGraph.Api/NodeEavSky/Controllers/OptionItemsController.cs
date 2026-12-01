@@ -20,7 +20,7 @@ public class OptionItemsController : ControllerBase
         _optionSetCache = optionSetCache;
     }
 
-    /// <summary>列出选项集内所有选项（含已软删除的，供管理员查看）</summary>
+    /// <summary>列出选项集内所有选项</summary>
     [HttpGet]
     public async Task<IActionResult> ListItems(string setId, CancellationToken ct)
     {
@@ -28,7 +28,6 @@ public class OptionItemsController : ControllerBase
             .AnyAsync(s => s.OptionSetId == setId, ct);
         if (!setExists) return NotFound();
 
-        // 不按 IsDeleted 过滤，前端根据状态展示"已删除"标签
         var items = await _db.OptionItems
             .Where(i => i.OptionSetId == setId)
             .OrderBy(i => i.DisplayOrder)
@@ -42,7 +41,6 @@ public class OptionItemsController : ControllerBase
             i.Label,
             i.DisplayOrder,
             i.IsDefault,
-            i.IsDeleted,
             i.CreatedAt)));
     }
 

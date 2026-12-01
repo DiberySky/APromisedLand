@@ -97,8 +97,8 @@ public sealed class GraphSyncController : ControllerBase
     }
 
     /// <summary>
-    /// SpaceNode 派生 Tag 手动对账（S4.5）：全空间活动账本 schema 对齐 +
-    /// 墓碑行补偿 DROP 清行 + 全部 SpaceNode 顶点的派生 Tag 值对齐（含受管多余 Tag 收敛）。
+    /// SpaceNode 派生 Tag 手动对账（S4.5）：全空间账本 schema 对齐 +
+    /// 全部 SpaceNode 顶点的派生 Tag 值对齐（含受管多余 Tag 收敛）。
     /// 幂等，可任意重放。
     /// </summary>
     [HttpPost("space-node-tags")]
@@ -111,9 +111,8 @@ public sealed class GraphSyncController : ControllerBase
         var result = await service.ReconcileAsync(ct);
 
         _logger.LogInformation(
-            "手动 SpaceNode Tag 对账：节点 {Nodes} schema {Tags} 墓碑 {Tombstones} 错误 {Errors}",
-            result.NodesChecked, result.TagsAligned, result.TombstonesCleared,
-            result.Errors.Count);
+            "手动 SpaceNode Tag 对账：节点 {Nodes} schema {Tags} 错误 {Errors}",
+            result.NodesChecked, result.TagsAligned, result.Errors.Count);
 
         return Ok(result);
     }

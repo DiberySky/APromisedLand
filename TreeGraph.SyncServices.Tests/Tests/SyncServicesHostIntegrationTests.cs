@@ -87,7 +87,7 @@ public sealed class SyncServicesHostIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Host_consumes_retries_replays_and_publishes_cleanup_through_real_transports()
+    public async Task Host_consumes_retries_replays_and_drops_tag_through_real_transports()
     {
         var health = await _client.GetAsync("/health");
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
@@ -110,9 +110,8 @@ public sealed class SyncServicesHostIntegrationTests : IAsyncLifetime
                 var state = await _rabbitChannel.QueueDeclarePassiveAsync(queue);
                 if (state.ConsumerCount == 0) return false;
             }
-            return (await _rabbitChannel.QueueDeclarePassiveAsync(
-                MessagingQueueNames.TagProjectionCleanup)).ConsumerCount == 0;
-        }, "四个业务 listener 与反向清理发送端点未就绪");
+            return true;
+        }, "四个业务 listener 未就绪");
 
         await _factory.Services.GetRequiredService<GraphSchemaInitializer>()
             .EnsureReadyAsync().WaitAsync(TimeSpan.FromSeconds(30));
@@ -163,44 +162,24 @@ public sealed class SyncServicesHostIntegrationTests : IAsyncLifetime
             {
                 SpaceId = spaceId, SourceAttributeId = sourceId,
                 SourceEntityType = "integration", TagName = tagName,
-                SchemaSnapshot = "{}", Version = 3, IsDeleted = true,
-                DeletedAt = DateTimeOffset.UtcNow
+                SchemaSnapshot = "{}", Version = 3
             });
             await db.SaveChangesAsync();
         }
 
+        var dropsBefore = _nebula.QueryCount("DROP TAG", tagName);
         var tagEndpoint = bus.EndpointFor(RabbitMqEndpointUri.Queue(
             MessagingQueueNames.TagProjectionChanged));
         await tagEndpoint.SendAsync(new SpaceNodeTagProjectionChangedEvent
         {
             SpaceId = spaceId, SourceAttributeId = sourceId,
-            Kind = SpaceNodeTagProjectionChangeKind.Deleted, Version = 3
+            Kind = SpaceNodeTagProjectionChangeKind.Deleted, Version = 3,
+            DeletedTargets = new[] { new TagProjectionDeletionTarget(spaceId, tagName) }
         });
 
-        BasicGetResult? cleanup = null;
-        await WaitUntilAsync(async () =>
-        {
-            cleanup = await _rabbitChannel.BasicGetAsync(
-                MessagingQueueNames.TagProjectionCleanup, autoAck: false);
-            return cleanup is not null;
-        }, "图侧 DROP 成功后未向核心清理队列发送命令");
-        var cleanupBody = Encoding.UTF8.GetString(cleanup!.Body.ToArray());
-        Assert.Contains(spaceId, cleanupBody);
-        Assert.Contains(sourceId, cleanupBody);
-        Assert.Contains(tagName, cleanupBody);
-        Assert.Contains("3", cleanupBody);
-        await _rabbitChannel.BasicAckAsync(cleanup.DeliveryTag, false);
-
-        // 账本已升至 v3，迟到的 v2 不得再次 DROP/发送清理命令。
-        await tagEndpoint.SendAsync(new SpaceNodeTagProjectionChangedEvent
-        {
-            SpaceId = spaceId, SourceAttributeId = sourceId,
-            Kind = SpaceNodeTagProjectionChangeKind.Deleted, Version = 2,
-            OccurredAt = DateTimeOffset.UtcNow.AddMinutes(-5)
-        });
-        await Task.Delay(TimeSpan.FromSeconds(2));
-        Assert.Null(await _rabbitChannel.BasicGetAsync(
-            MessagingQueueNames.TagProjectionCleanup, autoAck: true));
+        await WaitUntilAsync(() => Task.FromResult(
+                _nebula.QueryCount("DROP TAG", tagName) >= dropsBefore + 1),
+            "Deleted 事件未驱动图侧 DROP TAG");
     }
 
     private async Task<string> SeedUnitNodeAsync()
@@ -300,6 +279,14 @@ public sealed class SyncServicesHostIntegrationTests : IAsyncLifetime
             lock (_requests)
                 return _requests.Count(x => x.Path.EndsWith("/graph/vertices")
                     && x.Body?.Contains($"\"vid\":\"{inodeId}\"") == true);
+        }
+
+        public int QueryCount(string snippet, string? extra = null)
+        {
+            lock (_requests)
+                return _requests.Count(x => x.Path.EndsWith("/graph/query")
+                    && x.Body?.Contains(snippet, StringComparison.Ordinal) == true
+                    && (extra is null || x.Body?.Contains(extra, StringComparison.Ordinal) == true));
         }
 
         protected override async Task<HttpResponseMessage> SendAsync(

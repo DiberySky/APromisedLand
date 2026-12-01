@@ -198,7 +198,6 @@
             }
 
             _activeColumns = _tableDef.Columns
-                .Where(c => !c.IsDeleted)
                 .OrderBy(c => c.DisplayOrder)
                 .ToList();
 

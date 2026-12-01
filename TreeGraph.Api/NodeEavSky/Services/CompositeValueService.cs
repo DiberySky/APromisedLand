@@ -28,7 +28,7 @@ public class CompositeValueService
         var typeDef = _cache.GetType(compositeTypeId);
         var errors = new List<ValidationError>();
 
-        foreach (var field in typeDef.Fields.Where(f => !f.IsDeleted))
+        foreach (var field in typeDef.Fields)
         {
             value.TryGet<object?>(field.FieldName, out var raw);
 
@@ -105,7 +105,7 @@ public class CompositeValueService
         var typeDef = _cache.GetType(compositeTypeId);
         var dict = new Dictionary<string, object?>();
 
-        foreach (var field in typeDef.Fields.Where(f => !f.IsDeleted))
+        foreach (var field in typeDef.Fields)
         {
             value.TryGet<object?>(field.FieldName, out var raw);
             dict[field.FieldName] = SerializeFieldValue(raw, field);
@@ -152,7 +152,7 @@ public class CompositeValueService
         var result = new DynamicCompositeValue(typeDef.TypeName);
         var root = doc.RootElement;
 
-        foreach (var field in typeDef.Fields.Where(f => !f.IsDeleted))
+        foreach (var field in typeDef.Fields)
         {
             if (!root.TryGetProperty(field.FieldName, out var elem)) continue;
             result[field.FieldName] = DeserializeFieldValue(elem, field);

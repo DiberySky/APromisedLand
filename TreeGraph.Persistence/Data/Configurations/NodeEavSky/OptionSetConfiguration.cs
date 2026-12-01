@@ -20,12 +20,9 @@ public class OptionSetConfiguration : IEntityTypeConfiguration<OptionSet>
         e.Property(x => x.DisplayName).HasColumnName("display_name").HasMaxLength(200).IsRequired();
         e.Property(x => x.CreatedAt).HasColumnName("created_at");
         e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
-        e.Property(x => x.IsDeleted).HasColumnName("is_deleted");   // ★ 新增
 
-        // ★ 改为 partial unique index：软删的集合不占用 SetName
         e.HasIndex(x => new { x.EntityType, x.SetName })
             .IsUnique()
-            .HasDatabaseName("uq_option_set")
-            .HasFilter("is_deleted = false");
+            .HasDatabaseName("uq_option_set");
     }
 }

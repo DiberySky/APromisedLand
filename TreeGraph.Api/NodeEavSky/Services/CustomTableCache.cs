@@ -13,13 +13,13 @@ public interface ICustomTableCache
 
     /// <summary>
     /// 清除按名称索引的缓存（name → id 映射）。
-    /// 表创建/软删除/改版本后，若希望立即生效可调用；否则等 TTL 到期。
+    /// 表创建/删除/改版本后，若希望立即生效可调用；否则等 TTL 到期。
     /// </summary>
     void InvalidateByName(string tableName);
 }
 
 /// <summary>
-/// 自定义表结构缓存（单例，含列定义，过滤软删除列）。
+/// 自定义表结构缓存（单例，含列定义）。
 ///
 /// 两级缓存：
 ///   - 实体缓存：key = `eav:ctable:{id}`       → 完整 CustomTableDefinition（含 Columns）
@@ -62,9 +62,7 @@ public class CustomTableCache : ICustomTableCache
             var table = db.CustomTables
                 .Include(t => t.Columns)
                 .AsNoTracking()
-                // ★ 过滤软删除：防止 name 缓存命中旧 id 时把已删表重新加载回实体缓存
-                .First(t => t.TableDefinitionId == tableDefinitionId && !t.IsDeleted);
-            table.Columns.RemoveAll(c => c.IsDeleted);
+                .First(t => t.TableDefinitionId == tableDefinitionId);
             return table;
         })!;
     }
@@ -75,7 +73,7 @@ public class CustomTableCache : ICustomTableCache
     /// ★ P2-2：name → id 映射也缓存（TTL 10 分钟），命中时直接走实体缓存，
     ///   不再每次创建 DI scope 查 DB。
     ///
-    /// 最终一致：表被软删除/新版本上线后，最多 10 分钟内按名查询仍返回旧值。
+    /// 最终一致：表被删除/新版本上线后，最多 10 分钟内按名查询仍返回旧值。
     /// 需要立即生效，请调用 <see cref="InvalidateByName"/>。
     /// </summary>
     public CustomTableDefinition? GetTableByName(string tableName)
@@ -90,7 +88,7 @@ public class CustomTableCache : ICustomTableCache
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<TreeGraphDbContext>();
             return db.CustomTables
-                .Where(t => t.TableName == tableName && !t.IsDeleted)
+                .Where(t => t.TableName == tableName)
                 .OrderByDescending(t => t.Version)
                 .Select(t => t.TableDefinitionId)
                 .FirstOrDefault();   // 无记录时返回空字符串

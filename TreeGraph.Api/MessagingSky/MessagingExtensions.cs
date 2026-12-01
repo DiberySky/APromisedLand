@@ -9,7 +9,7 @@ using Wolverine.RabbitMQ;
 namespace TreeGraph.Api.MessagingSky;
 
 /// <summary>
-/// 核心只发布业务变更并接收投影侧反向清理命令。
+/// 核心只发布业务变更事件。
 /// 业务数据与 PostgreSQL Outbox 共用请求事务；RabbitMQ 提供 at-least-once 投递，
 /// 持久化 Inbox 与幂等 handler 处理重复消息，不宣称端到端 exactly-once。
 /// </summary>
@@ -30,8 +30,6 @@ public static class MessagingExtensions
         opts.PublishMessage<EntityChangedEvent>().ToRabbitQueue(MessagingQueueNames.EntityChanged);
         opts.PublishMessage<SpaceNodeTagProjectionChangedEvent>()
             .ToRabbitQueue(MessagingQueueNames.TagProjectionChanged);
-
-        opts.ListenToRabbitQueue(MessagingQueueNames.TagProjectionCleanup);
 
         opts.Policies.UseDurableInboxOnAllListeners();
         opts.Policies.UseDurableOutboxOnAllSendingEndpoints();

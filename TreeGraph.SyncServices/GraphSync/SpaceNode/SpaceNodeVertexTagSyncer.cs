@@ -65,7 +65,7 @@ public sealed class SpaceNodeVertexTagSyncer
     /// <summary>受管集合 = 本空间活动账本 Tag 名。</summary>
     private async Task<HashSet<string>> ManagedTagNamesAsync(string pgSpaceId, CancellationToken ct)
         => (await _db.TagProjections.AsNoTracking()
-                .Where(p => p.SpaceId == pgSpaceId && !p.IsDeleted)
+                .Where(p => p.SpaceId == pgSpaceId)
                 .Select(p => p.TagName)
                 .ToListAsync(ct))
             .ToHashSet(StringComparer.Ordinal);
@@ -86,7 +86,7 @@ public sealed class SpaceNodeVertexTagSyncer
 
         // 本空间活动账本（按来源属性索引）
         var ledgerRows = await _db.TagProjections.AsNoTracking()
-            .Where(p => p.SpaceId == pgSpaceId && !p.IsDeleted)
+            .Where(p => p.SpaceId == pgSpaceId)
             .ToListAsync(ct);
         if (ledgerRows.Count == 0) return new(StringComparer.Ordinal);
 

@@ -398,7 +398,6 @@ public class EavController : ControllerBase
         var ct = _compositeCache.GetType(compositeTypeId);
 
         var fields = ct.Fields
-            .Where(f => !f.IsDeleted)
             .OrderBy(f => f.DisplayOrder)
             .Select(BuildFieldSchema)
             .ToList();
@@ -523,7 +522,7 @@ public class EavController : ControllerBase
         var result = new DynamicCompositeValue(typeDef.TypeName);
         var root = doc.RootElement;
 
-        foreach (var field in typeDef.Fields.Where(f => !f.IsDeleted))
+        foreach (var field in typeDef.Fields)
         {
             if (!root.TryGetProperty(field.FieldName, out var fe)) continue;
             if (fe.ValueKind == JsonValueKind.Null) continue;

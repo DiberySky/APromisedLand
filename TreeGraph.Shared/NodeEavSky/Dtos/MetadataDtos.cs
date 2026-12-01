@@ -88,7 +88,6 @@ public record CompositeTypeDetailDto(
     string DisplayName,
     int Version,
     IReadOnlyList<CompositeFieldDetailDto> Fields,
-    bool IsDeleted = false,
     int DisplayOrder = 0);
 
 public record CompositeFieldDetailDto(
@@ -107,8 +106,7 @@ public record CompositeFieldDetailDto(
     JsonElement? ValidationRule,
     string? RefOptionSetId = null,
     string? OptionSetName = null,
-    string? OptionSetDisplayName = null,
-    bool IsDeleted = false);
+    string? OptionSetDisplayName = null);
 
 public class UpdateCompositeTypeRequest
 {
@@ -138,7 +136,6 @@ public record CustomTableDetailDto(
     int Version,
     int DisplayOrder,
     IReadOnlyList<CustomTableColumnDto> Columns,
-    bool IsDeleted = false,
     bool IsRecordTable = false,
     bool HasTimeColumn = false);
 
@@ -155,8 +152,7 @@ public record CustomTableColumnDto(
     int DisplayOrder,
     string? DefaultValue,
     JsonElement? AllowedValues,
-    JsonElement? ValidationRule,
-    bool IsDeleted = false);
+    JsonElement? ValidationRule);
 
 public class UpdateCustomTableRequest
 {

@@ -134,7 +134,6 @@
         {
             _table = await Api.GetCustomTableAsync(TableId);
             _columns = _table?.Columns
-                .Where(c => !c.IsDeleted)
                 .OrderBy(c => c.DisplayOrder)
                 .ToList()
                 ?? [];

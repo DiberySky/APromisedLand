@@ -37,21 +37,16 @@ public class OptionSetsController : ControllerBase
         return Ok(new { set.OptionSetId });
     }
 
-    /// <summary>
-    /// 查询选项集列表。
-    /// ★ 新增 includeDeleted：管理页可勾选"显示已删除"以提供恢复入口。
-    /// </summary>
+    /// <summary>查询选项集列表。</summary>
     [HttpGet]
     public async Task<IActionResult> GetAll(
         [FromQuery] string? entityType,
-        [FromQuery] bool includeDeleted = false,
         CancellationToken ct = default)
     {
         using var scope = HttpContext.RequestServices.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TreeGraphDbContext>();
 
         var query = db.OptionSets.AsQueryable();
-        if (!includeDeleted) query = query.Where(s => !s.IsDeleted);
         if (entityType is not null)
             query = query.Where(s => s.EntityType == entityType);
 
@@ -61,18 +56,13 @@ public class OptionSetsController : ControllerBase
             .ToListAsync(ct);
 
         return Ok(list.Select(s => new OptionSetSummaryDto(
-            s.OptionSetId, s.EntityType, s.SetName, s.DisplayName, s.IsDeleted)));
+            s.OptionSetId, s.EntityType, s.SetName, s.DisplayName)));
     }
 
-    /// <summary>
-    /// 按 ID 获取选项集详情（含未删除的选项项）。
-    /// ★ 新增 includeDeleted：默认过滤已删除集合（返回 404）；
-    ///   恢复流程 / 管理页可通过 includeDeleted=true 读取。
-    /// </summary>
+    /// <summary>按 ID 获取选项集详情（含选项项）。</summary>
     [HttpGet("{setId}")]
     public async Task<IActionResult> GetSet(
         string setId,
-        [FromQuery] bool includeDeleted = false,
         CancellationToken ct = default)
     {
         var set = await _db.OptionSets
@@ -81,9 +71,6 @@ public class OptionSetsController : ControllerBase
             .FirstOrDefaultAsync(s => s.OptionSetId == setId, ct);
 
         if (set is null) return NotFound();
-
-        // ★ 已删集合：默认 404（与 GetAll 的默认过滤一致）
-        if (set.IsDeleted && !includeDeleted) return NotFound();
 
         return Ok(ToOptionSetDetailDto(set));
     }
@@ -134,7 +121,7 @@ public class OptionSetsController : ControllerBase
         var set = await _db.OptionSets
             .Include(s => s.Items)
             .FirstOrDefaultAsync(s => s.OptionSetId == setId, ct);
-        if (set is null || set.IsDeleted) return NotFound();
+        if (set is null) return NotFound();
 
         // 检查是否被属性引用（保持保守策略）
         var referenced = await _db.AttributeCatalog
@@ -144,7 +131,7 @@ public class OptionSetsController : ControllerBase
 
         // 子项为空方可删除本集合：仍有活动选项时拒绝
         var hasItems = await _db.OptionItems
-            .AnyAsync(i => i.OptionSetId == setId && !i.IsDeleted, ct);
+            .AnyAsync(i => i.OptionSetId == setId, ct);
         if (hasItems)
             return BadRequest(new { error = "该选项集仍有选项，无法删除。请先删除全部选项。" });
 
@@ -167,7 +154,6 @@ public class OptionSetsController : ControllerBase
         s.CreatedAt,
         s.UpdatedAt,
         s.Items
-            .Where(i => !i.IsDeleted)
             .OrderBy(i => i.DisplayOrder)
             .Select(i => new OptionItemDetailDto(
                 i.OptionItemId,
@@ -175,8 +161,6 @@ public class OptionSetsController : ControllerBase
                 i.Label,
                 i.DisplayOrder,
                 i.IsDefault,
-                i.IsDeleted,
                 i.CreatedAt))
-            .ToList(),
-        s.IsDeleted);   // ★ 新增
+            .ToList());
 }

@@ -9,7 +9,6 @@ public class CustomTableDefinition
     public string TableName { get; set; } = "";       // "certifications"、"education"
     public string DisplayName { get; set; } = "";     // "认证证书"、"教育经历"
     public int Version { get; set; } = 1;
-    public bool IsDeleted { get; set; }
     public int DisplayOrder { get; set; }
 
     /// <summary>
@@ -44,7 +43,6 @@ public class CustomTableColumn
     public bool IsSearchable { get; set; }
     public bool IsSortable { get; set; }
     public bool IsUnique { get; set; }                // 列内唯一（如"证书名"不重复）
-    public bool IsDeleted { get; set; }
     public int DisplayOrder { get; set; }
     public JsonDocument? ValidationRule { get; set; }
     public JsonDocument? AllowedValues { get; set; }

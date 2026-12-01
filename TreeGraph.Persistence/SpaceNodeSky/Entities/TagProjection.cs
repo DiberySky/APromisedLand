@@ -5,7 +5,7 @@ namespace TreeGraph.Persistence.SpaceNodeSky.Entities;
 ///
 /// 一个记录 = 某个空间内一个 Tag 的物化 schema 与版本；Tag 本身不是可手工维护的实体，
 /// 其来源是 <see cref="SourceAttributeId"/> 指向的组合属性定义。
-/// 删除采用墓碑（<see cref="IsDeleted"/>）：图侧 DROP 成功前保留记录，供启动对齐补偿。
+/// 删除为物理删除：删除即移走账本行并发布 Deleted 事件，由图侧异步 DROP TAG。
 /// </summary>
 public class TagProjection
 {
@@ -27,10 +27,6 @@ public class TagProjection
     /// <summary>版本号：每次创建/修改/删除递增，用于消费者条件收敛。</summary>
     public int Version { get; set; } = 1;
 
-    /// <summary>墓碑标记：图侧 DROP 成功前保持 true。</summary>
-    public bool IsDeleted { get; set; }
-
-    public DateTimeOffset? DeletedAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? UpdatedAt { get; set; }
 }

@@ -126,7 +126,6 @@
         {
             _type = await Api.GetCompositeTypeAsync(CompositeTypeId);
             _fields = _type?.Fields
-                .Where(f => !f.IsDeleted)
                 .OrderBy(f => f.DisplayOrder)
                 .ToList()
                 ?? [];

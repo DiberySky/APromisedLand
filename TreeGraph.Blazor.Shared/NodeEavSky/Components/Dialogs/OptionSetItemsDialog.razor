@@ -123,7 +123,6 @@
         {
             var items = await Api.ListOptionItemsAsync(Set.OptionSetId);
             _items = items?
-                .Where(i => !i.IsDeleted)
                 .OrderBy(i => i.DisplayOrder)
                 .ThenBy(i => i.OptionItemId)
                 .ToList()

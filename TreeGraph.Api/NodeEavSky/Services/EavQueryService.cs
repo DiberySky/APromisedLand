@@ -837,7 +837,7 @@ public class EavQueryService
         {
             var typeDef = _compositeCache.GetType(typeId);
             current = typeDef.Fields
-                .FirstOrDefault(f => f.FieldName == segment && !f.IsDeleted);
+                .FirstOrDefault(f => f.FieldName == segment);
             if (current is null) return null;
 
             if (current.DataType == EavDataTypes.Composite

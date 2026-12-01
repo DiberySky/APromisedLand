@@ -7,7 +7,7 @@ using Wolverine.RabbitMQ;
 namespace TreeGraph.SyncServices.Messaging;
 
 /// <summary>
-/// SyncServices 消费四个业务变更队列，并发布反向 Tag 墓碑清理命令。
+/// SyncServices 消费四个业务变更队列。
 /// PostgreSQL 持久化 Inbox/Outbox + RabbitMQ 提供 at-least-once 投递；
 /// 所有 Nebula/Qdrant 投影均幂等，不宣称端到端 exactly-once。
 /// </summary>
@@ -25,8 +25,6 @@ public static class SyncServicesMessagingExtensions
         opts.ListenToRabbitQueue(MessagingQueueNames.EdgeChanged);
         opts.ListenToRabbitQueue(MessagingQueueNames.EntityChanged);
         opts.ListenToRabbitQueue(MessagingQueueNames.TagProjectionChanged);
-        opts.PublishMessage<TagProjectionCleanupRequested>()
-            .ToRabbitQueue(MessagingQueueNames.TagProjectionCleanup);
 
         opts.Policies.UseDurableInboxOnAllListeners();
         opts.Policies.UseDurableOutboxOnAllSendingEndpoints();

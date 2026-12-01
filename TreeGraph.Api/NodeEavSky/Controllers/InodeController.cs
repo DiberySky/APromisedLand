@@ -67,7 +67,6 @@ public class InodeController : ControllerBase
 
         // 全局类型（直接查 entity_type_catalog）
         var globalTypes = await _db.EntityTypes
-            .Where(t => !t.IsDeleted)
             .ToListAsync(ct);
 
         var cards = new List<InodeTypeCardDto>();

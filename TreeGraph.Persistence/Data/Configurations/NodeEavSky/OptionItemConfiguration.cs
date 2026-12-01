@@ -21,7 +21,6 @@ public class OptionItemConfiguration : IEntityTypeConfiguration<OptionItem>
         e.Property(x => x.DisplayOrder).HasColumnName("display_order");
         e.Property(x => x.IsDefault).HasColumnName("is_default");
         e.Property(x => x.CreatedAt).HasColumnName("created_at");
-        e.Property(x => x.IsDeleted).HasColumnName("is_deleted");
 
         e.HasIndex(x => new { x.OptionSetId, x.Value })
             .IsUnique().HasDatabaseName("uq_option_item_value");

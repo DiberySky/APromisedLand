@@ -81,8 +81,6 @@ public class OptionSetHardDeleteTests : IntegrationTestBase
 
         foreach (var item in items ?? [])
         {
-            if (item.IsDeleted) continue;
-
             var resp = await Client.DeleteAsync(
                 $"/api/eav/metadata/option-sets/{setId}/items/{item.OptionItemId}");
             Assert.True(resp.IsSuccessStatusCode,

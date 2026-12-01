@@ -77,7 +77,7 @@
         <MudTd DataLabel="字段定义" Style="white-space: nowrap; text-align: center;">
             @* 图标入口：点击打开字段定义对话框并锁定该类型；
                字段数量以徽标叠加在图标右上角 *@
-            <MudBadge Content="@context.Fields.Count(f => !f.IsDeleted)" Color="Color.Info"
+            <MudBadge Content="@context.Fields.Count()" Color="Color.Info"
                       Overlap="true" Bordered="true" Max="99">
                 <MudIconButton Icon="@Icons.Material.Outlined.Settings"
                                Color="Color.Success"
@@ -107,7 +107,7 @@
     <ChildRowContent>
         @if (IsExpanded(context.CompositeTypeId))
         {
-            var fields = context.Fields.Where(f => !f.IsDeleted)
+            var fields = context.Fields
                 .OrderBy(f => f.DisplayOrder).ToList();
             <MudTr>
                 <td colspan="4" style="padding: 0;">

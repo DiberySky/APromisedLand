@@ -30,11 +30,9 @@ public sealed class InMemoryOptionSetCache : IOptionSetCache
             ? s
             : throw new KeyNotFoundException($"OptionSet {id} 不存在");
 
-    public List<OptionSet> GetAll(string? entityType = null, bool includeDeleted = false)
+    public List<OptionSet> GetAll(string? entityType = null)
     {
         var query = _sets.Values.AsEnumerable();
-        if (!includeDeleted)
-            query = query.Where(s => !s.IsDeleted);
         if (entityType is not null)
             query = query.Where(s => s.EntityType == entityType || s.EntityType == "Shared");
         return query.ToList();

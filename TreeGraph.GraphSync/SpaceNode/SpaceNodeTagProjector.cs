@@ -70,9 +70,9 @@ public static class SpaceNodeTagProjector
             [EavDataTypes.Datetime] = "timestamp"
         };
 
-    /// <summary>组合字段可投影性：类型在映射表内、非数组、未删除。</summary>
+    /// <summary>组合字段可投影性：类型在映射表内、非数组。</summary>
     public static bool IsProjectable(CompositeFieldDefinition field)
-        => !field.IsDeleted && !field.IsArray && TypeMap.ContainsKey(field.DataType);
+        => !field.IsArray && TypeMap.ContainsKey(field.DataType);
 
     /// <summary>规范化后的 Tag 名是否命中系统 Tag（命中 → 拒绝投影）。</summary>
     public static bool IsSystemTag(string normalizedTagName)
@@ -107,8 +107,6 @@ public static class SpaceNodeTagProjector
 
         foreach (var field in fields.OrderBy(f => f.DisplayOrder).ThenBy(f => f.FieldId))
         {
-            if (field.IsDeleted) continue;
-
             if (!IsProjectable(field))
             {
                 skipped.Add(new SkippedColumn(field.FieldName, "unsupported_type"));

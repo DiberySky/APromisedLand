@@ -11,7 +11,6 @@ public class EntityTypeDefinition
     public string DisplayName { get; set; } = "";        // "单位树"
     public string? Description { get; set; }             // 说明
     public int DisplayOrder { get; set; }
-    public bool IsDeleted { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

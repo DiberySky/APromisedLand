@@ -203,7 +203,6 @@
             {
                 if (items is null) failedCount++;
                 _itemsCache[setId] = items?
-                    .Where(i => !i.IsDeleted)
                     .OrderBy(i => i.DisplayOrder)
                     .ThenBy(i => i.OptionItemId)
                     .ToList()

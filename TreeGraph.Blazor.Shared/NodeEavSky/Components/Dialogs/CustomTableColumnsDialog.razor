@@ -116,7 +116,6 @@
     protected override void OnInitialized()
     {
         _columns = Table.Columns
-            .Where(c => !c.IsDeleted)
             .OrderBy(c => c.DisplayOrder)
             .ToList();
     }
@@ -130,7 +129,6 @@
             if (fresh is not null)
             {
                 _columns = fresh.Columns
-                    .Where(c => !c.IsDeleted)
                     .OrderBy(c => c.DisplayOrder)
                     .ToList();
             }

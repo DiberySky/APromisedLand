@@ -60,7 +60,7 @@ public class EavMetadataController : ControllerBase
         // 用户自建类型须已登记在 entity_type_catalog；内置宿主类型（四棵树 + 通用节点）免登记。
         var entityTypeExists = HostTypeCatalog.Contains(req.EntityType)
             || await _db.EntityTypes
-                .AnyAsync(t => t.EntityType == req.EntityType && !t.IsDeleted, ct);
+                .AnyAsync(t => t.EntityType == req.EntityType, ct);
         if (!entityTypeExists)
             return BadRequest(new
             {
@@ -81,14 +81,14 @@ public class EavMetadataController : ControllerBase
         // ---- 引用存在性 ----
         if (req.RefCompositeTypeId is { } cid
             && !await _db.CompositeTypes.AnyAsync(
-                t => t.CompositeTypeId == cid && !t.IsDeleted, ct))
+                t => t.CompositeTypeId == cid, ct))
             return BadRequest(new { error = $"组合类型不存在: {cid}" });
         // 所引表的时序标记：record 属性由此推导（时序表 → 行列表屏蔽序号）
         bool refTableIsRecord = false;
         if (req.RefTableDefinitionId is { } tid)
         {
             var refTable = await _db.CustomTables
-                .Where(t => t.TableDefinitionId == tid && !t.IsDeleted)
+                .Where(t => t.TableDefinitionId == tid)
                 .Select(t => new { t.IsRecordTable })
                 .FirstOrDefaultAsync(ct);
             if (refTable is null) return BadRequest(new { error = $"自定义表不存在: {tid}" });
@@ -140,12 +140,6 @@ public class EavMetadataController : ControllerBase
         }
 
         // ---- 创建 ----
-        // 组合属性将派生图 Tag：规范化 Tag 名命中未清墓碑 → 409（防 stale 事件误清新行）
-        if (req.DataType == EavDataTypes.Composite
-            && await _tagProjections.CheckRecreateConflictAsync(
-                req.EntityType, attributeName, ct) is { } recreateConflict)
-            return Conflict(new { error = recreateConflict });
-
         var def = new AttributeDefinition
         {
             EntityType = req.EntityType,
@@ -212,7 +206,7 @@ public class EavMetadataController : ControllerBase
 
         var lockedCount = flags.HasTimeColumn ? 2 : 1;
         var ids = await _db.CustomTableColumns
-            .Where(c => c.TableDefinitionId == tableDefinitionId && !c.IsDeleted)
+            .Where(c => c.TableDefinitionId == tableDefinitionId)
             .OrderBy(c => c.DisplayOrder)
             .Take(lockedCount)
             .Select(c => c.ColumnId)
@@ -230,7 +224,6 @@ public class EavMetadataController : ControllerBase
             DisplayName = req.DisplayName,
             Version = 1,
             DisplayOrder = await _db.CompositeTypes
-                .Where(t => !t.IsDeleted)
                 .Select(t => (int?)t.DisplayOrder)
                 .MaxAsync(ct) is { } max ? max + 1 : 1
         };
@@ -297,7 +290,7 @@ public class EavMetadataController : ControllerBase
     {
         // 表存在性 + 时序记录标记
         var tableFlags = await _db.CustomTables
-            .Where(t => t.TableDefinitionId == id && !t.IsDeleted)
+            .Where(t => t.TableDefinitionId == id)
             .Select(t => new { t.IsRecordTable, t.HasTimeColumn })
             .FirstOrDefaultAsync(ct);
         if (tableFlags is null) return NotFound(new { error = $"自定义表不存在: {id}" });
@@ -354,7 +347,7 @@ public class EavMetadataController : ControllerBase
     {
         // 组合类型存在性
         var typeExists = await _db.CompositeTypes
-            .AnyAsync(t => t.CompositeTypeId == id && !t.IsDeleted, ct);
+            .AnyAsync(t => t.CompositeTypeId == id, ct);
         if (!typeExists) return NotFound(new { error = $"组合类型不存在: {id}" });
 
         // ★ 类型与宿主匹配（目录驱动）
@@ -433,13 +426,11 @@ public class EavMetadataController : ControllerBase
 
     [HttpGet("custom-tables")]
     public async Task<IActionResult> ListCustomTables(
-        [FromQuery] bool includeDeleted = false,
         CancellationToken ct = default)
     {
         var query = _db.CustomTables
             .Include(t => t.Columns)
             .AsQueryable();
-        if (!includeDeleted) query = query.Where(t => !t.IsDeleted);
 
         var list = await query
             .OrderBy(t => t.DisplayOrder)
@@ -452,8 +443,6 @@ public class EavMetadataController : ControllerBase
     [HttpGet("custom-tables/{id}")]
     public async Task<IActionResult> GetCustomTable(string id, CancellationToken ct)
     {
-        // ★ 不再检查 IsDeleted：ID 唯一标识资源，允许按 ID 查询已删除的表
-        //   （恢复流程需要）。是否过滤由调用方决定。
         var table = await _db.CustomTables
             .Include(t => t.Columns)
             .AsNoTracking()
@@ -467,7 +456,7 @@ public class EavMetadataController : ControllerBase
         string id, [FromBody] UpdateCustomTableRequest req, CancellationToken ct)
     {
         var table = await _db.CustomTables.FindAsync(new object[] { id }, ct);
-        if (table is null || table.IsDeleted) return NotFound();
+        if (table is null) return NotFound();
 
         if (req.DisplayName is not null) table.DisplayName = req.DisplayName;
         if (req.DisplayOrder is not null) table.DisplayOrder = req.DisplayOrder.Value;
@@ -489,8 +478,8 @@ public class EavMetadataController : ControllerBase
         if (referenced)
             return BadRequest(new { error = "该自定义表仍被属性引用，无法删除" });
 
-        // 子项为空方可删除本表（不采用级联删除）：仍有活动列时拒绝
-        if (table.Columns.Any(c => !c.IsDeleted))
+        // 子项为空方可删除本表（不采用级联删除）：仍有列时拒绝
+        if (table.Columns.Any())
             return BadRequest(new { error = "该自定义表仍有列，无法删除。请先删除全部列。" });
 
         if (await _db.CustomTableRows.AnyAsync(r => r.TableDefinitionId == id, ct))
@@ -514,7 +503,7 @@ public class EavMetadataController : ControllerBase
     {
         var col = await _db.CustomTableColumns
             .FirstOrDefaultAsync(c => c.ColumnId == columnId && c.TableDefinitionId == id, ct);
-        if (col is null || col.IsDeleted) return NotFound();
+        if (col is null) return NotFound();
 
         // 时序记录表列保护：时间维度列不可调顺序；业务列不可移入锁定区
         if (req.DisplayOrder is not null)
@@ -583,18 +572,14 @@ public class EavMetadataController : ControllerBase
 
     /// <summary>
     /// 列出组合类型。
-    /// ★ 新增 includeDeleted 参数：管理页可勾选"显示已删除"以提供恢复入口。
     /// </summary>
     [HttpGet("composite-types")]
     public async Task<IActionResult> ListCompositeTypes(
-        [FromQuery] bool includeDeleted = false,
         CancellationToken ct = default)
     {
         var query = _db.CompositeTypes
             .Include(t => t.Fields).ThenInclude(f => f.RefOptionSet)
             .AsQueryable();
-
-        if (!includeDeleted) query = query.Where(t => !t.IsDeleted);
 
         var list = await query
             .OrderBy(t => t.DisplayOrder).ThenBy(t => t.TypeName).ThenBy(t => t.CompositeTypeId)
@@ -605,8 +590,6 @@ public class EavMetadataController : ControllerBase
 
     /// <summary>
     /// 按 ID 获取组合类型详情。
-    /// ★ 不再检查 IsDeleted：ID 唯一标识资源，允许按 ID 查询已删除的类型
-    ///   （恢复流程需要）。是否过滤由调用方决定。
     /// </summary>
     [HttpGet("composite-types/{id}")]
     public async Task<IActionResult> GetCompositeType(string id, CancellationToken ct)
@@ -624,7 +607,7 @@ public class EavMetadataController : ControllerBase
         string id, [FromBody] UpdateCompositeTypeRequest req, CancellationToken ct)
     {
         var type = await _db.CompositeTypes.FindAsync(new object[] { id }, ct);
-        if (type is null || type.IsDeleted) return NotFound();
+        if (type is null) return NotFound();
 
         if (req.DisplayName is not null) type.DisplayName = req.DisplayName;
         if (req.DisplayOrder is not null) type.DisplayOrder = req.DisplayOrder.Value;
@@ -638,7 +621,7 @@ public class EavMetadataController : ControllerBase
     {
         var type = await _db.CompositeTypes
             .Include(t => t.Fields).ThenInclude(f => f.RefOptionSet)
-            .FirstOrDefaultAsync(t => t.CompositeTypeId == id && !t.IsDeleted, ct);
+            .FirstOrDefaultAsync(t => t.CompositeTypeId == id, ct);
         if (type is null) return NotFound();
 
         var referenced = await _db.AttributeCatalog
@@ -648,12 +631,12 @@ public class EavMetadataController : ControllerBase
 
         // 也被其它组合字段引用时禁止删除
         var fieldReferenced = await _db.CompositeFields
-            .AnyAsync(f => f.RefCompositeTypeId == id && !f.IsDeleted, ct);
+            .AnyAsync(f => f.RefCompositeTypeId == id, ct);
         if (fieldReferenced)
             return BadRequest(new { error = "该组合类型仍被其它组合字段引用，无法删除" });
 
-        // 子项为空方可删除本类型（不采用级联删除）：仍有活动字段时拒绝
-        if (type.Fields.Any(f => !f.IsDeleted))
+        // 子项为空方可删除本类型（不采用级联删除）：仍有字段时拒绝
+        if (type.Fields.Any())
             return BadRequest(new { error = "该组合类型仍有字段，无法删除。请先删除全部字段。" });
 
         // 硬删除：物理移除（遗留的软删除字段行一并清掉）
@@ -680,7 +663,7 @@ public class EavMetadataController : ControllerBase
     {
         var field = await _db.CompositeFields
             .FirstOrDefaultAsync(f => f.FieldId == fieldId && f.CompositeTypeId == id, ct);
-        if (field is null || field.IsDeleted) return NotFound();
+        if (field is null) return NotFound();
 
         if (req.DisplayName is not null) field.DisplayName = req.DisplayName;
         if (req.IsRequired is not null) field.IsRequired = req.IsRequired.Value;
@@ -804,7 +787,7 @@ public class EavMetadataController : ControllerBase
                 return BadRequest(new { error = "只有 composite 类型可以引用组合类型" });
 
             var exists = await _db.CompositeTypes.AnyAsync(
-                t => t.CompositeTypeId == req.RefCompositeTypeId && !t.IsDeleted, ct);
+                t => t.CompositeTypeId == req.RefCompositeTypeId, ct);
             if (!exists) return BadRequest(new { error = $"组合类型不存在: {req.RefCompositeTypeId}" });
             def.RefCompositeTypeId = req.RefCompositeTypeId;
         }
@@ -820,7 +803,7 @@ public class EavMetadataController : ControllerBase
                 return BadRequest(new { error = "只有 table 类型可以引用自定义表" });
 
             var exists = await _db.CustomTables.AnyAsync(
-                t => t.TableDefinitionId == req.RefTableDefinitionId && !t.IsDeleted, ct);
+                t => t.TableDefinitionId == req.RefTableDefinitionId, ct);
             if (!exists) return BadRequest(new { error = $"自定义表不存在: {req.RefTableDefinitionId}" });
             def.RefTableDefinitionId = req.RefTableDefinitionId;
         }
@@ -850,7 +833,7 @@ public class EavMetadataController : ControllerBase
         def.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
         _attrCache.Invalidate(def.EntityType);
-        // 组合属性引用变更 → 重算 Tag 投影快照（清空引用走墓碑删除流；快照不变则空操作）
+        // 组合属性引用变更 → 重算 Tag 投影快照（清空引用走删除流；快照不变则空操作）
         if (def.DataType == EavDataTypes.Composite)
             await _tagProjections.OnAttributeUpdatedAsync(def, ct);
         return NoContent();
@@ -872,7 +855,7 @@ public class EavMetadataController : ControllerBase
         _db.AttributeCatalog.Remove(def);
         await _db.SaveChangesAsync(ct);
         _attrCache.Invalidate(def.EntityType);
-        // 组合属性删除 → 全部账本行置墓碑（Version++）发 Deleted 事件，消费者 DROP 后条件清行
+        // 组合属性删除 → 物理删除全部账本行（Version++）发携带目标清单的 Deleted 事件，消费者按清单 DROP
         if (def.DataType == EavDataTypes.Composite)
             await _tagProjections.OnAttributeDeletedAsync(def, ct);
         return NoContent();
@@ -897,23 +880,19 @@ public class EavMetadataController : ControllerBase
         t.TableDefinitionId, t.TableName, t.DisplayName,
         t.Version, t.DisplayOrder,
         t.Columns
-            // ★ 不按 IsDeleted 过滤，让前端展示"已删除"状态并提供恢复入口
             .OrderBy(c => c.DisplayOrder)
             .Select(c => new CustomTableColumnDto(
                 c.ColumnId, c.ColumnName, c.DisplayName, c.DataType, c.RefCompositeTypeId,
                 c.IsRequired, c.IsSearchable, c.IsSortable, c.IsUnique, c.DisplayOrder,
                 c.DefaultValue,
                 c.AllowedValues != null ? c.AllowedValues.RootElement.Clone() : (JsonElement?)null,
-                c.ValidationRule != null ? c.ValidationRule.RootElement.Clone() : (JsonElement?)null,
-                c.IsDeleted))
+                c.ValidationRule != null ? c.ValidationRule.RootElement.Clone() : (JsonElement?)null))
             .ToList(),
-        t.IsDeleted,                           // ★ 透出表的删除状态
         t.IsRecordTable, t.HasTimeColumn);     // ★ 透出时序记录标记（前端列锁定用）
 
     private static CompositeTypeDetailDto ToCompositeTypeDto(CompositeTypeDefinition t) => new(
         t.CompositeTypeId, t.TypeName, t.DisplayName, t.Version,
         t.Fields
-            // ★ 不按 IsDeleted 过滤，让前端展示"已删除"状态 + 提供恢复入口
             .OrderBy(f => f.DisplayOrder)
             .Select(f => new CompositeFieldDetailDto(
                 f.FieldId, f.FieldName, f.DisplayName, f.DataType, f.RefCompositeTypeId,
@@ -923,9 +902,7 @@ public class EavMetadataController : ControllerBase
                 f.ValidationRule != null ? f.ValidationRule.RootElement.Clone() : (JsonElement?)null,
                 f.RefOptionSetId,
                 f.RefOptionSet?.SetName,
-                f.RefOptionSet?.DisplayName,
-                f.IsDeleted))                    // ★ 透出字段删除状态
+                f.RefOptionSet?.DisplayName))
             .ToList(),
-        t.IsDeleted,
         t.DisplayOrder);
 }

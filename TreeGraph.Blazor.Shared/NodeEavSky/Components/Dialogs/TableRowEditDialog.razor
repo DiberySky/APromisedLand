@@ -182,7 +182,6 @@
     protected override void OnInitialized()
     {
         _activeColumns = TableDef.Columns
-            .Where(c => !c.IsDeleted)
             .OrderBy(c => c.DisplayOrder)
             .ToList();
 

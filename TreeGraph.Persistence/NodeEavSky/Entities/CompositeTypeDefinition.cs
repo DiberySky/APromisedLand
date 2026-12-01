@@ -9,7 +9,6 @@ public class CompositeTypeDefinition
     public int Version { get; set; } = 1;
     /// <summary>管理页排序号（越小越靠前）。</summary>
     public int DisplayOrder { get; set; }
-    public bool IsDeleted { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
@@ -48,7 +47,6 @@ public class CompositeFieldDefinition
     public bool IsRequired { get; set; }
     public bool IsSearchable { get; set; }
     public bool IsSortable { get; set; }
-    public bool IsDeleted { get; set; }
     public int DisplayOrder { get; set; }
 
     public System.Text.Json.JsonDocument? ValidationRule { get; set; }

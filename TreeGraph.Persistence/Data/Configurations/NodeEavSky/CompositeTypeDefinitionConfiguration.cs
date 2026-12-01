@@ -19,7 +19,6 @@ public class CompositeTypeDefinitionConfiguration : IEntityTypeConfiguration<Com
         e.Property(x => x.DisplayName).HasColumnName("display_name").HasMaxLength(200).IsRequired();
         e.Property(x => x.Version).HasColumnName("version");
         e.Property(x => x.DisplayOrder).HasColumnName("display_order");
-        e.Property(x => x.IsDeleted).HasColumnName("is_deleted");
         e.Property(x => x.CreatedAt).HasColumnName("created_at");
         e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
 

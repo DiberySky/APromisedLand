@@ -11,8 +11,7 @@ public record OptionSetSummaryDto(
     string OptionSetId,
     string EntityType,
     string SetName,
-    string DisplayName,
-    bool IsDeleted = false);
+    string DisplayName);
 
 public class CreateOptionItemRequest
 {
@@ -42,8 +41,7 @@ public record OptionSetDetailDto(
     string DisplayName,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    IReadOnlyList<OptionItemDetailDto> Items,
-    bool IsDeleted = false);
+    IReadOnlyList<OptionItemDetailDto> Items);
 
 public record OptionItemDetailDto(
     string OptionItemId,
@@ -51,7 +49,6 @@ public record OptionItemDetailDto(
     string Label,
     int DisplayOrder,
     bool IsDefault,
-    bool IsDeleted,
     DateTimeOffset CreatedAt);
 
 public record OptionSetReferenceDto(

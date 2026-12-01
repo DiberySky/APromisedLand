@@ -34,8 +34,8 @@ public class EavEntityTypesController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
-        // 从 EntityTypeCatalog 拿活动类型（纯全局共享，无空间归属）
-        var query = _db.EntityTypes.Where(t => !t.IsDeleted);
+        // 从 EntityTypeCatalog 拿类型（纯全局共享，无空间归属）
+        var query = _db.EntityTypes;
 
         var types = await query
             .OrderBy(t => t.DisplayOrder)
@@ -97,12 +97,10 @@ public class EavEntityTypesController : ControllerBase
     /// </summary>
     [HttpGet("details")]
     public async Task<IActionResult> ListDetails(
-        [FromQuery] bool includeDeleted = false,
         CancellationToken ct = default)
     {
         // 1. 全量类型（1 次 DB）
-        var query = _db.EntityTypes
-            .Where(t => includeDeleted || !t.IsDeleted);
+        var query = _db.EntityTypes;
 
         var types = await query
             .OrderBy(t => t.DisplayOrder)
@@ -131,7 +129,6 @@ public class EavEntityTypesController : ControllerBase
             t.DisplayName,
             t.Description,
             t.DisplayOrder,
-            t.IsDeleted,
             t.CreatedAt,
             t.UpdatedAt,
             statsMap.GetValueOrDefault(t.EntityType, 0)));
@@ -156,7 +153,7 @@ public class EavEntityTypesController : ControllerBase
 
         return Ok(new EntityTypeDetailDto(
             t.EntityTypeId, t.EntityType, t.DisplayName, t.Description,
-            t.DisplayOrder, t.IsDeleted, t.CreatedAt, t.UpdatedAt, attrCount));
+            t.DisplayOrder, t.CreatedAt, t.UpdatedAt, attrCount));
     }
 
     // ============================================================
@@ -188,11 +185,11 @@ public class EavEntityTypesController : ControllerBase
         }
 
         // 唯一性检查（自动生成时最多重试 3 次防碰撞）；
-        // 与 DB partial unique 索引 uq_entity_type（is_deleted = false）对齐：软删行不占名
+        // 与 DB 唯一索引 uq_entity_type 对齐
         for (int attempt = 0; attempt < 3; attempt++)
         {
             var exists = await _db.EntityTypes
-                .AnyAsync(t => t.EntityType == entityType && !t.IsDeleted, ct);
+                .AnyAsync(t => t.EntityType == entityType, ct);
             if (!exists) break;
 
             // 客户端显式指定的冲突 → 直接报错，不重试
@@ -240,7 +237,7 @@ public class EavEntityTypesController : ControllerBase
         string id, [FromBody] UpdateEntityTypeRequest req, CancellationToken ct)
     {
         var e = await _db.EntityTypes.FindAsync(new object[] { id }, ct);
-        if (e is null || e.IsDeleted) return NotFound();
+        if (e is null) return NotFound();
 
         if (req.DisplayName is not null) e.DisplayName = req.DisplayName.Trim();
         if (req.Description is not null) e.Description = req.Description;
@@ -251,14 +248,14 @@ public class EavEntityTypesController : ControllerBase
     }
 
     // ============================================================
-    // 软删除
+    // 删除
     // ============================================================
 
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(string id, CancellationToken ct)
     {
         var e = await _db.EntityTypes.FindAsync(new object[] { id }, ct);
-        if (e is null || e.IsDeleted) return NotFound();
+        if (e is null) return NotFound();
 
         // 仍有属性时拒绝
         var hasAttrs = await _db.AttributeCatalog

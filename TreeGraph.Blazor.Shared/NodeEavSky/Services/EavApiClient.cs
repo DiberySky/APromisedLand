@@ -244,9 +244,9 @@ public class EavApiClient
     // EavMetadataController - 创建
     // ============================================================
 
-    public Task<string?> CreateAttributeAsync(
+    public Task<(string? AttributeId, string? Error)> CreateAttributeAsync(
         CreateAttributeRequest request, CancellationToken ct = default)
-        => PostForIdAsync("api/eav/metadata/attributes", request, "attributeId", ct);
+        => PostForIdWithErrorAsync("api/eav/metadata/attributes", request, "attributeId", ct);
 
     public Task<string?> CreateCompositeTypeAsync(
         CreateCompositeTypeRequest request, CancellationToken ct = default)
@@ -278,18 +278,10 @@ public class EavApiClient
     // 组合类型
     // ============================================================
 
-    public async Task<IReadOnlyList<CompositeTypeDetailDto>?> ListCompositeTypesAsync(
-        bool includeDeleted = false,
+    public Task<IReadOnlyList<CompositeTypeDetailDto>?> ListCompositeTypesAsync(
         CancellationToken ct = default)
-    {
-        var query = new List<string>();
-        if (includeDeleted) query.Add("includeDeleted=true");
-
-        var url = "api/eav/metadata/composite-types";
-        if (query.Count > 0) url += "?" + string.Join("&", query);
-
-        return await GetAsync<IReadOnlyList<CompositeTypeDetailDto>>(url, ct);
-    }
+        => GetAsync<IReadOnlyList<CompositeTypeDetailDto>>(
+            "api/eav/metadata/composite-types", ct);
 
     public Task<CompositeTypeDetailDto?> GetCompositeTypeAsync(
         string id, CancellationToken ct = default)
@@ -319,18 +311,10 @@ public class EavApiClient
     // 自定义表
     // ============================================================
 
-    public async Task<IReadOnlyList<CustomTableDetailDto>?> ListCustomTablesAsync(
-        bool includeDeleted = false,
+    public Task<IReadOnlyList<CustomTableDetailDto>?> ListCustomTablesAsync(
         CancellationToken ct = default)
-    {
-        var query = new List<string>();
-        if (includeDeleted) query.Add("includeDeleted=true");
-
-        var url = "api/eav/metadata/custom-tables";
-        if (query.Count > 0) url += "?" + string.Join("&", query);
-
-        return await GetAsync<IReadOnlyList<CustomTableDetailDto>>(url, ct);
-    }
+        => GetAsync<IReadOnlyList<CustomTableDetailDto>>(
+            "api/eav/metadata/custom-tables", ct);
 
     public Task<CustomTableDetailDto?> GetCustomTableAsync(
         string id, CancellationToken ct = default)
@@ -392,13 +376,10 @@ public class EavApiClient
     /// 一次拉取所有属性定义详情（含属性计数）。
     /// 替代"ListEntityTypesAsync + N 次 GetEntityTypeAsync"的 N+1 模式。
     /// </summary>
-    public async Task<IReadOnlyList<EntityTypeDetailDto>?> ListEntityTypeDetailsAsync(
-        bool includeDeleted = false, CancellationToken ct = default)
-    {
-        var url = "api/eav/entity-types/details";
-        if (includeDeleted) url += "?includeDeleted=true";
-        return await GetAsync<IReadOnlyList<EntityTypeDetailDto>>(url, ct);
-    }
+    public Task<IReadOnlyList<EntityTypeDetailDto>?> ListEntityTypeDetailsAsync(
+        CancellationToken ct = default)
+        => GetAsync<IReadOnlyList<EntityTypeDetailDto>>(
+            "api/eav/entity-types/details", ct);
 
     // ============================================================
     // 属性定义 CRUD
@@ -449,13 +430,11 @@ public class EavApiClient
 
     public async Task<IReadOnlyList<OptionSetSummaryDto>?> ListOptionSetsAsync(
         string? entityType = null,
-        bool includeDeleted = false,
         CancellationToken ct = default)
     {
         var query = new List<string>();
         if (!string.IsNullOrEmpty(entityType))
             query.Add($"entityType={Uri.EscapeDataString(entityType)}");
-        if (includeDeleted) query.Add("includeDeleted=true");
 
         var url = "api/eav/metadata/option-sets";
         if (query.Count > 0) url += "?" + string.Join("&", query);
@@ -468,14 +447,9 @@ public class EavApiClient
         => DeleteWithErrorAsync($"api/eav/metadata/option-sets/{optionSetId}", ct);
 
     public Task<OptionSetDetailDto?> GetOptionSetAsync(
-        string optionSetId,
-        bool includeDeleted = false,
-        CancellationToken ct = default)
-    {
-        var url = $"api/eav/metadata/option-sets/{optionSetId}";
-        if (includeDeleted) url += "?includeDeleted=true";
-        return GetAsync<OptionSetDetailDto>(url, ct);
-    }
+        string optionSetId, CancellationToken ct = default)
+        => GetAsync<OptionSetDetailDto>(
+            $"api/eav/metadata/option-sets/{optionSetId}", ct);
 
     public Task<(bool Ok, string? Error)> UpdateOptionSetAsync(
         string optionSetId, UpdateOptionSetRequest request, CancellationToken ct = default)
@@ -885,9 +859,10 @@ public class EavApiClient
     }
 
     /// <summary>
-    /// ★ 按属性名取 ID。ID 值从 JSON 数字改为字符串。
+    /// 与 <see cref="PostForIdAsync"/> 同构，但失败时额外返回可展示的错误原因
+    /// （解析统一信封 data.error / 根 message），供调用方在 UI 透出。
     /// </summary>
-    private async Task<string?> PostForIdAsync(
+    private async Task<(string? Id, string? Error)> PostForIdWithErrorAsync(
         string relativeUrl, object body, string idPropertyName,
         CancellationToken ct)
     {
@@ -896,10 +871,10 @@ public class EavApiClient
             var resp = await _http.PostAsJsonAsync(relativeUrl, body, JsonOptions, ct);
             if (!resp.IsSuccessStatusCode)
             {
-                var text = await resp.Content.ReadAsStringAsync(ct);
-                _logger.LogWarning("POST {Url} → {Status}: {Body}",
-                    relativeUrl, resp.StatusCode, text);
-                return null;
+                var msg = await ExtractErrorAsync(resp, ct);
+                _logger.LogWarning("POST {Url} → {Status}: {Error}",
+                    relativeUrl, resp.StatusCode, msg);
+                return (null, msg);
             }
 
             // ★ 统一信封：ID 位于 data 节点内
@@ -909,19 +884,31 @@ public class EavApiClient
                 && envelope.Data.TryGetProperty(idPropertyName, out var p)
                 && p.ValueKind == JsonValueKind.String)
             {
-                return p.GetString();
+                return (p.GetString(), null);
             }
 
             _logger.LogWarning(
                 "POST {Url} → 响应缺少或类型不符 {IdProperty}: {Body}",
                 relativeUrl, idPropertyName, envelope?.Data.GetRawText() ?? "(空响应)");
-            return null;
+            return (null, "响应缺少返回 ID");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "POST {Url} 失败", relativeUrl);
-            return null;
+            return (null, ex.Message);
         }
+    }
+
+    /// <summary>
+    /// ★ POST 创建并取返回 ID；失败时仅返回 null（错误原因见日志）。
+    /// 需要在 UI 展示错误原因时改用 <see cref="PostForIdWithErrorAsync"/>。
+    /// </summary>
+    private async Task<string?> PostForIdAsync(
+        string relativeUrl, object body, string idPropertyName,
+        CancellationToken ct)
+    {
+        var (id, _) = await PostForIdWithErrorAsync(relativeUrl, body, idPropertyName, ct);
+        return id;
     }
 
     // ============================================================

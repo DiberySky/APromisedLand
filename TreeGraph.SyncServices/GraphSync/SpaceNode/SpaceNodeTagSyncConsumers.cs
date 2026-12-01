@@ -4,51 +4,52 @@ using TreeGraph.Persistence.SpaceNodeSky.Entities;
 using TreeGraph.Contracts.Messaging;
 using TreeGraph.GraphSync;
 using TreeGraph.GraphSync.SpaceNode;
-using Wolverine;
 
 namespace TreeGraph.SyncServices.GraphSync.SpaceNode;
 
 /// <summary>
 /// RabbitMQ 消费者：空间节点派生 Tag 的 schema 收敛（幂等）。
 ///
-/// Version 三路比较（P0-3，逐空间账本行）：
+/// Version 三路比较（逐空间账本行）：
 ///   msg.Version &lt; 账本行 Version → stale 丢弃，不执行任何 DDL；
-///   == → 按账本快照执行 CREATE/ALTER/DROP TAG；
+///   == → 按账本快照执行 CREATE/ALTER TAG；
 ///   &gt; → 事件超前于账本（乱序/丢事件），按 PG 当前态执行并告警。
-/// Deleted：DROP TAG IF EXISTS 成功后条件清墓碑
-///   （仅当行 IsDeleted 且 Version == msg.Version，防同名重建被 stale 事件误清）。
+/// Deleted：账本行已在发布前物理删除，事件携带 <see cref="SpaceNodeTagProjectionChangedEvent.DeletedTargets"/>
+///   清单，逐空间执行 DROP TAG IF EXISTS（幂等，重复事件无害）。
 /// DDL 只作用于账本受管 Tag，不碰系统 Tag 与未知 Tag。
 /// </summary>
 public sealed class SpaceNodeTagSyncConsumer
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<SpaceNodeTagSyncConsumer> _logger;
-    private readonly IMessageBus _bus;
 
     public SpaceNodeTagSyncConsumer(
         IServiceScopeFactory scopeFactory,
-        ILogger<SpaceNodeTagSyncConsumer> logger,
-        IMessageBus bus)
+        ILogger<SpaceNodeTagSyncConsumer> logger)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
-        _bus = bus;
     }
 
     public async Task Consume(SpaceNodeTagProjectionChangedEvent msg, CancellationToken ct)
     {
         await using var scope = _scopeFactory.CreateAsyncScope();
         var initializer = scope.ServiceProvider.GetRequiredService<GraphSchemaInitializer>();
-        var db = scope.ServiceProvider.GetRequiredService<TreeGraphDbContext>();
         var client = scope.ServiceProvider.GetRequiredService<NebulaGraphClient>();
 
         await initializer.EnsureReadyAsync(ct);
 
+        if (msg.Kind == SpaceNodeTagProjectionChangeKind.Deleted)
+        {
+            await ApplyDropAsync(client, msg, ct);
+            return;
+        }
+
+        var db = scope.ServiceProvider.GetRequiredService<TreeGraphDbContext>();
+
+        // Created/Altered：按账本行逐空间对齐（Version 三路比较防乱序）
         var query = db.TagProjections.AsNoTracking()
             .Where(p => p.SourceAttributeId == msg.SourceAttributeId);
-        query = msg.Kind == SpaceNodeTagProjectionChangeKind.Deleted
-            ? query.Where(p => p.IsDeleted)
-            : query.Where(p => !p.IsDeleted);
         if (msg.SpaceId is not null)
             query = query.Where(p => p.SpaceId == msg.SpaceId);
 
@@ -77,10 +78,7 @@ public sealed class SpaceNodeTagSyncConsumer
                     row.TagName, row.SpaceId, row.Version, msg.Version);
 
             var space = GraphNaming.ToNebulaSpace(row.SpaceId);
-            if (msg.Kind == SpaceNodeTagProjectionChangeKind.Deleted)
-                await ApplyDropAsync(client, row, msg, space, ct);
-            else
-                await ApplyUpsertAsync(client, row, space, ct);
+            await ApplyUpsertAsync(client, row, space, ct);
         }
     }
 
@@ -91,31 +89,24 @@ public sealed class SpaceNodeTagSyncConsumer
             client, space, row.TagName,
             TagProjectionSchema.FromJson(row.SchemaSnapshot), _logger, ct);
 
-    /// <summary>Deleted：DROP TAG IF EXISTS → 请求核心条件清墓碑（IsDeleted 且 Version == msg.Version）。</summary>
+    /// <summary>Deleted：按事件携带的目标清单逐空间 DROP TAG IF EXISTS（幂等）。</summary>
     private async Task ApplyDropAsync(
-        NebulaGraphClient client, TagProjection row,
-        SpaceNodeTagProjectionChangedEvent msg, string space, CancellationToken ct)
+        NebulaGraphClient client, SpaceNodeTagProjectionChangedEvent msg, CancellationToken ct)
     {
-        await client.QueryAsync(space, SpaceNodeTagProjector.BuildDropTagNgql(row.TagName), ct);
-        _logger.LogInformation("派生 Tag 已删除：{Space}.{Tag}", space, row.TagName);
-
-        if (row.Version != msg.Version)
+        if (msg.DeletedTargets is null || msg.DeletedTargets.Count == 0)
         {
-            // 版本不齐（中间事件丢失）：Tag 已删但保留墓碑行，由启动对齐/Reconciler 兜底清理
             _logger.LogWarning(
-                "墓碑行版本与事件不一致（{Tag}@{Space} 行 v{Current} ≠ 消息 v{Msg}），保留账本行待对账",
-                row.TagName, row.SpaceId, row.Version, msg.Version);
+                "Deleted 事件未携带删除目标清单：来源={Source} v{Version}",
+                msg.SourceAttributeId, msg.Version);
             return;
         }
 
-        await _bus.PublishAsync(new TagProjectionCleanupRequested
+        foreach (var target in msg.DeletedTargets)
         {
-            SpaceId = row.SpaceId,
-            SourceAttributeId = row.SourceAttributeId,
-            TagName = row.TagName,
-            Version = msg.Version
-        });
-        _logger.LogInformation("墓碑清理命令已发送：{Tag}@{Space} v{Version}",
-            row.TagName, row.SpaceId, msg.Version);
+            var space = GraphNaming.ToNebulaSpace(target.SpaceId);
+            await client.QueryAsync(space, SpaceNodeTagProjector.BuildDropTagNgql(target.TagName), ct);
+            _logger.LogInformation("派生 Tag 已删除：{Space}.{Tag} v{Version}",
+                space, target.TagName, msg.Version);
+        }
     }
 }

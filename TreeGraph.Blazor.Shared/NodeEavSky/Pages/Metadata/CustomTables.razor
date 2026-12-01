@@ -84,7 +84,7 @@
         <MudTd DataLabel="列定义" Style="white-space: nowrap; text-align: center;">
             @* 图标入口：点击打开列定义对话框并锁定该表；
                列数量以徽标叠加在图标右上角 *@
-            <MudBadge Content="@context.Columns.Count(c => !c.IsDeleted)" Color="Color.Info"
+            <MudBadge Content="@context.Columns.Count()" Color="Color.Info"
                       Overlap="true" Bordered="true" Max="99">
                 <MudIconButton Icon="@Icons.Material.Outlined.Settings"
                                Color="Color.Success"
@@ -114,7 +114,7 @@
     <ChildRowContent>
         @if (IsExpanded(context.TableDefinitionId))
         {
-            var columns = context.Columns.Where(c => !c.IsDeleted)
+            var columns = context.Columns
                 .OrderBy(c => c.DisplayOrder).ToList();
             <MudTr>
                 <td colspan="4" style="padding: 0;">

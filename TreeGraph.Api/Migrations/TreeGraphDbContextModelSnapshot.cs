@@ -17,7 +17,7 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129100414_InitialCreate";
+    public override string LastMigrationId => "20261201005023_RemoveIsDeletedColumns";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -582,10 +582,6 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_array");
 
-                b.Property<bool>("IsDeleted")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_deleted");
-
                 b.Property<bool>("IsRequired")
                     .HasColumnType("boolean")
                     .HasColumnName("is_required");
@@ -651,10 +647,6 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("display_order");
 
-                b.Property<bool>("IsDeleted")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_deleted");
-
                 b.Property<string>("TypeName")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -717,10 +709,6 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("DisplayOrder")
                     .HasColumnType("integer")
                     .HasColumnName("display_order");
-
-                b.Property<bool>("IsDeleted")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_deleted");
 
                 b.Property<bool>("IsRequired")
                     .HasColumnType("boolean")
@@ -790,10 +778,6 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("HasTimeColumn")
                     .HasColumnType("boolean")
                     .HasColumnName("has_time_column");
-
-                b.Property<bool>("IsDeleted")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_deleted");
 
                 b.Property<bool>("IsRecordTable")
                     .HasColumnType("boolean")
@@ -967,10 +951,6 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100)")
                     .HasColumnName("entity_type");
 
-                b.Property<bool>("IsDeleted")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_deleted");
-
                 b.Property<DateTimeOffset>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("updated_at");
@@ -979,8 +959,7 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("EntityType")
                     .IsUnique()
-                    .HasDatabaseName("uq_entity_type")
-                    .HasFilter("is_deleted = false");
+                    .HasDatabaseName("uq_entity_type");
 
                 b.ToTable("entity_type_catalog");
             });
@@ -1161,10 +1140,6 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_default");
 
-                b.Property<bool>("IsDeleted")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_deleted");
-
                 b.Property<string>("Label")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -1220,10 +1195,6 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100)")
                     .HasColumnName("entity_type");
 
-                b.Property<bool>("IsDeleted")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_deleted");
-
                 b.Property<string>("SetName")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -1238,8 +1209,7 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("EntityType", "SetName")
                     .IsUnique()
-                    .HasDatabaseName("uq_option_set")
-                    .HasFilter("is_deleted = false");
+                    .HasDatabaseName("uq_option_set");
 
                 b.ToTable("option_sets");
             });
@@ -1288,14 +1258,6 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
-
-                b.Property<DateTimeOffset?>("DeletedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("deleted_at");
-
-                b.Property<bool>("IsDeleted")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_deleted");
 
                 b.Property<string>("SchemaSnapshot")
                     .IsRequired()

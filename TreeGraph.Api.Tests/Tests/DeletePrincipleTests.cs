@@ -133,7 +133,7 @@ public class DeletePrincipleTests : IntegrationTestBase
 
         // 表与列都还在（未级联删除）
         var table = await GetTableAsync(tableId);
-        var col = table.Columns.Single(c => !c.IsDeleted);
+        var col = table.Columns.Single();
         Assert.Equal("note", col.ColumnName);
 
         // 子项清空后即可删除本项
@@ -170,7 +170,7 @@ public class DeletePrincipleTests : IntegrationTestBase
 
         // 列未被删除
         var table = await GetTableAsync(tableId);
-        Assert.Contains(table.Columns, c => c.ColumnId == colId && !c.IsDeleted);
+        Assert.Contains(table.Columns, c => c.ColumnId == colId);
     }
 
     // ============================================================
@@ -191,8 +191,7 @@ public class DeletePrincipleTests : IntegrationTestBase
 
         // 类型与字段都还在
         var type = await GetCompositeTypeAsync(typeId);
-        Assert.False(type.IsDeleted);
-        var field = type.Fields.Single(f => !f.IsDeleted);
+        var field = type.Fields.Single();
 
         // 子项清空后即可删除本项
         Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync(

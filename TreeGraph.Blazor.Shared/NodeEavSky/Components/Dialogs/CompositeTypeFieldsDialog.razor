@@ -109,7 +109,6 @@
     protected override void OnInitialized()
     {
         _fields = Type.Fields
-            .Where(f => !f.IsDeleted)
             .OrderBy(f => f.DisplayOrder)
             .ToList();
     }
@@ -123,7 +122,6 @@
             if (fresh is not null)
             {
                 _fields = fresh.Fields
-                    .Where(f => !f.IsDeleted)
                     .OrderBy(f => f.DisplayOrder)
                     .ToList();
             }

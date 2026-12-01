@@ -20,8 +20,6 @@ public class TagProjectionConfiguration : IEntityTypeConfiguration<TagProjection
         e.Property(x => x.SchemaSnapshot)
             .HasColumnName("schema_snapshot").HasColumnType("jsonb").IsRequired();
         e.Property(x => x.Version).HasColumnName("version").IsRequired();
-        e.Property(x => x.IsDeleted).HasColumnName("is_deleted").IsRequired();
-        e.Property(x => x.DeletedAt).HasColumnName("deleted_at");
         e.Property(x => x.CreatedAt).HasColumnName("created_at");
         e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
 

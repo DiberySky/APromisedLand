@@ -78,22 +78,22 @@ public class NodeEavDialogSmokeTests : BunitTestBase
 
     private static OptionSetSummaryDto OptionSet() => new(
         OptionSetId: "os-1", EntityType: "Product", SetName: "colors",
-        DisplayName: "颜色", IsDeleted: false);
+        DisplayName: "颜色");
 
     private static OptionItemDetailDto OptionItem() => new(
         OptionItemId: "oi-1", Value: "red", Label: "红", DisplayOrder: 1,
-        IsDefault: false, IsDeleted: false, CreatedAt: DateTimeOffset.UtcNow);
+        IsDefault: false, CreatedAt: DateTimeOffset.UtcNow);
 
     private static EntityTypeDetailDto EntityType() => new(
         EntityTypeId: "et-1", EntityType: "Product", DisplayName: "产品",
-        Description: null, DisplayOrder: 1, IsDeleted: false,
+        Description: null, DisplayOrder: 1,
         CreatedAt: DateTimeOffset.UtcNow, UpdatedAt: DateTimeOffset.UtcNow,
         AttributeCount: 0);
 
     private static CompositeTypeDetailDto CompositeType() => new(
         CompositeTypeId: "ct-1", TypeName: "address",
         DisplayName: "地址", Version: 1,
-        Fields: Array.Empty<CompositeFieldDetailDto>(), IsDeleted: false);
+        Fields: Array.Empty<CompositeFieldDetailDto>());
 
     private static CompositeFieldDetailDto CompositeField() => new(
         FieldId: "f-1", FieldName: "street", DisplayName: "街道",
@@ -102,19 +102,19 @@ public class NodeEavDialogSmokeTests : BunitTestBase
         DisplayOrder: 1, DefaultValue: null, AllowedValues: null,
         ValidationRule: null,
         RefOptionSetId: null,
-        OptionSetName: null, OptionSetDisplayName: null, IsDeleted: false);
+        OptionSetName: null, OptionSetDisplayName: null);
 
     private static CustomTableDetailDto CustomTable() => new(
         TableDefinitionId: "t-1", TableName: "specs",
         DisplayName: "规格", Version: 1, DisplayOrder: 1,
-        Columns: Array.Empty<CustomTableColumnDto>(), IsDeleted: false);
+        Columns: Array.Empty<CustomTableColumnDto>());
 
     private static CustomTableColumnDto CustomColumn() => new(
         ColumnId: "c-1", ColumnName: "weight", DisplayName: "重量",
         DataType: "decimal", RefCompositeTypeId: null, IsRequired: false,
         IsSearchable: true, IsSortable: true, IsUnique: false,
         DisplayOrder: 1, DefaultValue: null, AllowedValues: null,
-        ValidationRule: null, IsDeleted: false);
+        ValidationRule: null);
 
     private static AttributeDetailDto Attribute() => new(
         AttributeId: "a-1", EntityType: "Product", AttributeName: "color",
@@ -246,7 +246,7 @@ public class NodeEavDialogSmokeTests : BunitTestBase
     private static CustomTableDetailDto CustomTableWithColumn() => new(
         TableDefinitionId: "t-1", TableName: "specs",
         DisplayName: "规格", Version: 1, DisplayOrder: 1,
-        Columns: new[] { CustomColumn() }, IsDeleted: false);
+        Columns: new[] { CustomColumn() });
 
     // ─── Attributes ───
 

@@ -31,7 +31,6 @@ public record EntityTypeDetailDto(
     string DisplayName,
     string? Description,
     int DisplayOrder,
-    bool IsDeleted,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     int AttributeCount);

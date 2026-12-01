@@ -512,7 +512,6 @@ public sealed class SubtreeService
             var parts = new List<string>();
 
             foreach (var field in typeDef.Fields
-                .Where(f => !f.IsDeleted)
                 .OrderBy(f => f.DisplayOrder))
             {
                 if (!root.TryGetProperty(field.FieldName, out var el)) continue;
@@ -547,7 +546,7 @@ public sealed class SubtreeService
 
         if (rows.Count == 0) return "";
 
-        var colDefs = table.Columns.Where(c => !c.IsDeleted)
+        var colDefs = table.Columns
             .OrderBy(c => c.DisplayOrder).ToList();
 
         var lines = new List<string> { "" };

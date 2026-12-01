@@ -7,7 +7,7 @@ namespace TreeGraph.Api.SpaceNodeSky.Controllers;
 /// Tag 投影计划端点：GET api/spaces/tag-projection-plan。
 ///
 /// 供 SpaceNode UI「派生 Tag 只读区 / 未投影标记」消费：全部组合属性的投影状态
-/// （projected / tombstoned / pending / unprojected + reason）。账本懒物化，
+/// （projected / pending / unprojected + reason）。账本懒物化，
 /// 状态由属性定义动态计算，与单一空间无关（版本不变量：全空间账本行共享同一 Version）。
 /// 响应信封由 NodeEavSky 全局 ApiEnvelopeFilter 统一包装。
 /// </summary>

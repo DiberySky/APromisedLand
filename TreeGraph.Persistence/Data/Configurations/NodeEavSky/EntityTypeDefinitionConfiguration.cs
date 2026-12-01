@@ -25,14 +25,11 @@ public class EntityTypeDefinitionConfiguration : IEntityTypeConfiguration<Entity
             .HasColumnName("description")
             .HasMaxLength(1000);
         e.Property(x => x.DisplayOrder).HasColumnName("display_order");
-        e.Property(x => x.IsDeleted).HasColumnName("is_deleted");
         e.Property(x => x.CreatedAt).HasColumnName("created_at");
         e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
 
-        // partial unique：软删后同名可重建
         e.HasIndex(x => x.EntityType)
             .IsUnique()
-            .HasDatabaseName("uq_entity_type")
-            .HasFilter("is_deleted = false");
+            .HasDatabaseName("uq_entity_type");
     }
 }

@@ -69,7 +69,6 @@ public sealed class MessagingOutboxIntegrationTests : IAsyncLifetime
         Assert.False(await NodeExistsAsync(rolledBackId));
         Assert.Equal(0, await OutgoingCountAsync());
         Assert.Equal(0, _factory.PostCommitProbe.Count);
-        await VerifyTagProjectionCleanupAsync();
 
         await _rabbit.PauseAsync();
         _rabbitPaused = true;
@@ -93,47 +92,6 @@ public sealed class MessagingOutboxIntegrationTests : IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<TreeGraphDbContext>();
         return await db.Nodes.AsNoTracking().AnyAsync(x => x.Id == id);
     }
-
-    private async Task VerifyTagProjectionCleanupAsync()
-    {
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<TreeGraphDbContext>();
-        var spaceIds = await db.Spaces.AsNoTracking().OrderBy(x => x.Id)
-            .Take(2).Select(x => x.Id).ToListAsync();
-        Assert.Equal(2, spaceIds.Count);
-
-        var suffix = Guid.NewGuid().ToString("N");
-        var targetTag = $"target_{suffix}";
-        db.TagProjections.AddRange(
-            Projection(spaceIds[0], targetTag, "source-a", 2, true),
-            Projection(spaceIds[0], $"active_{suffix}", "source-a", 2, false),
-            Projection(spaceIds[1], targetTag, "source-a", 1, true),
-            Projection(spaceIds[1], $"other_{suffix}", "source-b", 2, true));
-        await db.SaveChangesAsync();
-        var command = new TagProjectionCleanupRequested
-        {
-            SpaceId = spaceIds[0], SourceAttributeId = "source-a",
-            TagName = targetTag, Version = 2
-        };
-
-        await TagProjectionCleanupHandler.Handle(command, db, CancellationToken.None);
-        await TagProjectionCleanupHandler.Handle(command, db, CancellationToken.None);
-
-        var remaining = await db.TagProjections.AsNoTracking()
-            .Where(x => x.TagName.EndsWith(suffix)).ToListAsync();
-        Assert.Equal(3, remaining.Count);
-        Assert.DoesNotContain(remaining, x =>
-            x.SpaceId == command.SpaceId && x.TagName == command.TagName);
-    }
-
-    private static TagProjection Projection(
-        string spaceId, string tagName, string sourceId, int version, bool isDeleted)
-        => new()
-        {
-            SpaceId = spaceId, TagName = tagName, SourceAttributeId = sourceId,
-            SourceEntityType = "test", SchemaSnapshot = "{}",
-            Version = version, IsDeleted = isDeleted
-        };
 
     private Task<int> OutgoingCountAsync() => QueryOutgoingCountAsync(_postgres.GetConnectionString());
 

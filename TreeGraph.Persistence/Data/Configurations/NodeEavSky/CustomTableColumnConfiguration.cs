@@ -25,7 +25,6 @@ public class CustomTableColumnConfiguration : IEntityTypeConfiguration<CustomTab
         e.Property(x => x.IsSearchable).HasColumnName("is_searchable");
         e.Property(x => x.IsSortable).HasColumnName("is_sortable");
         e.Property(x => x.IsUnique).HasColumnName("is_unique");
-        e.Property(x => x.IsDeleted).HasColumnName("is_deleted");
         e.Property(x => x.DisplayOrder).HasColumnName("display_order");
         e.Property(x => x.DefaultValue).HasColumnName("default_value").HasMaxLength(500);
         e.Property(x => x.ValidationRule).HasColumnName("validation_rule").HasColumnType("jsonb");

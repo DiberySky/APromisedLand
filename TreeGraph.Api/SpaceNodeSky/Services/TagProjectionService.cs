@@ -10,7 +10,7 @@ using TreeGraph.Shared.SpaceNodeSky.Dtos;
 
 namespace TreeGraph.Api.SpaceNodeSky.Services;
 
-/// <summary>投影创建结果：Conflict 非空 → 409（墓碑未清/命名冲突）；Skipped 非空 → 拒绝投影（不建行不发事件）。</summary>
+/// <summary>投影创建结果：Conflict 非空 → 409（命名冲突）；Skipped 非空 → 拒绝投影（不建行不发事件）。</summary>
 public sealed record ProjectionUpsertResult(string? Conflict, string? Skipped)
 {
     public static readonly ProjectionUpsertResult Ok = new(null, null);
@@ -21,8 +21,8 @@ public sealed record ProjectionUpsertResult(string? Conflict, string? Skipped)
 /// <summary>
 /// Tag 投影账本服务（PG-only，绝不直连 Nebula）：
 /// 组合属性（DataType=composite）→ 全空间各一行的 Tag 物化账本。
-/// 账本先 Version++ 持久化，再发 <see cref="SpaceNodeTagProjectionChangedEvent"/>（at-least-once）；
-/// 图侧 CREATE/ALTER/DROP TAG 由消费者异步收敛（条件清墓碑防同名重建误清）。
+/// 账本先 Version++ 持久化（删除即物理移走账本行），再发 <see cref="SpaceNodeTagProjectionChangedEvent"/>（at-least-once）；
+/// 图侧 CREATE/ALTER/DROP TAG 由消费者异步收敛（Deleted 事件携带目标清单，DROP IF EXISTS 幂等）。
 ///
 /// 版本不变量：同一来源属性在全部空间的账本行共享同一 Version（每次变更全量递增）。
 /// </summary>
@@ -45,22 +45,6 @@ public sealed class TagProjectionService
     // ============================================================
 
     /// <summary>
-    /// 创建属性前置校验（INSERT 前）：规范化 Tag 名命中未清墓碑 → 409。
-    /// 仅 DataType=composite 时需要调用。
-    /// </summary>
-    public async Task<string?> CheckRecreateConflictAsync(
-        string entityType, string attributeName, CancellationToken ct)
-    {
-        var baseName = SpaceNodeTagProjector.Normalize(
-            $"{entityType}__{attributeName}", SpaceNodeTagProjector.MaxTagNameLength - 9);
-        var tombstoned = await _db.TagProjections.AsNoTracking()
-            .AnyAsync(p => p.TagName == baseName && p.IsDeleted, ct);
-        return tombstoned
-            ? $"图 Tag「{baseName}」的删除尚未在图侧生效，暂不能重建同名投影。请稍后重试。"
-            : null;
-    }
-
-    /// <summary>
     /// 属性创建后：为全空间建账本行（Version=1）并发 Created 事件。
     /// 命中系统 Tag / 无引用组合类型 / 零可投影列 → 跳过（记日志，不建行不发事件）。
     /// </summary>
@@ -81,13 +65,6 @@ public sealed class TagProjectionService
                 tagName, def.EntityType, def.AttributeName);
             return ProjectionUpsertResult.SkippedResult("system_tag");
         }
-
-        // 同名墓碑未清 → 409（防消费者 stale 事件清掉新行）
-        var tombstoned = await _db.TagProjections.AsNoTracking()
-            .AnyAsync(p => p.TagName == tagName && p.IsDeleted, ct);
-        if (tombstoned)
-            return ProjectionUpsertResult.ConflictResult(
-                $"图 Tag「{tagName}」的删除尚未在图侧生效，暂不能重建同名投影。请稍后重试。");
 
         var schema = await BuildSchemaAsync(def, ct);
         if (schema is null)
@@ -129,13 +106,13 @@ public sealed class TagProjectionService
 
     /// <summary>
     /// 属性更新后（DataType 恒为 composite）：
-    /// 有活动账本行 → 重算快照，有变化则全量 Version++ 发 Altered；引用被清空 → 走墓碑删除流。
+    /// 有账本行 → 重算快照，有变化则全量 Version++ 发 Altered；引用被清空 → 走删除流。
     /// 无账本行（曾被跳过）→ 按创建流重试投影。
     /// </summary>
     public async Task OnAttributeUpdatedAsync(AttributeDefinition def, CancellationToken ct)
     {
         var rows = await _db.TagProjections
-            .Where(p => p.SourceAttributeId == def.AttributeId && !p.IsDeleted)
+            .Where(p => p.SourceAttributeId == def.AttributeId)
             .ToListAsync(ct);
 
         if (rows.Count == 0)
@@ -146,8 +123,8 @@ public sealed class TagProjectionService
 
         if (def.RefCompositeTypeId is null)
         {
-            // 组合引用被清空 → 投影失效，走墓碑删除流
-            await TombstoneAndPublishAsync(def.AttributeId, rows, ct);
+            // 组合引用被清空 → 投影失效，走删除流
+            await DeleteAndPublishAsync(def.AttributeId, rows, ct);
             return;
         }
 
@@ -169,15 +146,15 @@ public sealed class TagProjectionService
             SpaceNodeTagProjectionChangeKind.Altered, version, ct);
     }
 
-    /// <summary>属性删除后：全部账本行置墓碑（Version++）并发 Deleted 事件；消费者 DROP 成功后条件清行。</summary>
+    /// <summary>属性删除后：物理删除全部账本行（Version++）并发携带目标清单的 Deleted 事件。</summary>
     public async Task OnAttributeDeletedAsync(AttributeDefinition def, CancellationToken ct)
     {
         var rows = await _db.TagProjections
-            .Where(p => p.SourceAttributeId == def.AttributeId && !p.IsDeleted)
+            .Where(p => p.SourceAttributeId == def.AttributeId)
             .ToListAsync(ct);
         if (rows.Count == 0) return;
 
-        await TombstoneAndPublishAsync(def.AttributeId, rows, ct);
+        await DeleteAndPublishAsync(def.AttributeId, rows, ct);
     }
 
     /// <summary>
@@ -194,7 +171,7 @@ public sealed class TagProjectionService
         foreach (var attr in attrs)
         {
             var rows = await _db.TagProjections
-                .Where(p => p.SourceAttributeId == attr.AttributeId && !p.IsDeleted)
+                .Where(p => p.SourceAttributeId == attr.AttributeId)
                 .ToListAsync(ct);
             if (rows.Count == 0)
             {
@@ -226,7 +203,7 @@ public sealed class TagProjectionService
     // 投影计划（UI「未投影」标记；账本懒物化，状态动态计算）
     // ============================================================
 
-    /// <summary>全部组合属性的投影计划：已投影 / 未投影（系统 Tag 冲突、零列等）/ 墓碑清理中。</summary>
+    /// <summary>全部组合属性的投影计划：已投影 / 未投影（系统 Tag 冲突、零列等）。</summary>
     public async Task<List<TagProjectionPlanItemDto>> GetProjectionPlanAsync(CancellationToken ct)
     {
         var attrs = await _db.AttributeCatalog.AsNoTracking()
@@ -239,12 +216,6 @@ public sealed class TagProjectionService
         foreach (var attr in attrs)
         {
             var own = rows.Where(r => r.SourceAttributeId == attr.AttributeId).ToList();
-            if (own.Any(r => r.IsDeleted))
-            {
-                plan.Add(new(attr.AttributeId, attr.EntityType, attr.AttributeName,
-                    own[0].TagName, "tombstoned", "图侧删除收敛中", own.Count));
-                continue;
-            }
             if (own.Count > 0)
             {
                 plan.Add(new(attr.AttributeId, attr.EntityType, attr.AttributeName,
@@ -284,7 +255,7 @@ public sealed class TagProjectionService
         if (spaceIds.Count == 0) return 0;
 
         var rows = await _db.TagProjections.AsNoTracking().ToListAsync(ct);
-        var activeSources = rows.Where(r => !r.IsDeleted)
+        var activeSources = rows
             .GroupBy(r => r.SourceAttributeId)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var now = DateTimeOffset.UtcNow;
@@ -325,7 +296,7 @@ public sealed class TagProjectionService
     // 内部
     // ============================================================
 
-    /// <summary>已被其他来源占用的 Tag 名全集（含墓碑行：同名重建在创建流中单独判 409）。</summary>
+    /// <summary>已被其他来源占用的 Tag 名全集。</summary>
     private async Task<HashSet<string>> AllTakenTagNamesAsync(string excludeSourceAttributeId, CancellationToken ct)
         => (await _db.TagProjections.AsNoTracking()
                 .Where(p => p.SourceAttributeId != excludeSourceAttributeId)
@@ -344,35 +315,32 @@ public sealed class TagProjectionService
         return SpaceNodeTagProjector.ProjectSchema(fields);
     }
 
-    /// <summary>全部活动行置墓碑（Version 全量递增）并发 Deleted 事件。</summary>
-    private async Task TombstoneAndPublishAsync(
+    /// <summary>物理删除全部账本行（Version 全量递增）并发携带删除目标清单的 Deleted 事件。</summary>
+    private async Task DeleteAndPublishAsync(
         string sourceAttributeId, List<TagProjection> rows, CancellationToken ct)
     {
         var version = rows.Max(r => r.Version) + 1;
-        var now = DateTimeOffset.UtcNow;
-        foreach (var row in rows)
-        {
-            row.IsDeleted = true;
-            row.DeletedAt = now;
-            row.Version = version;
-            row.UpdatedAt = now;
-        }
+        var targets = rows.Select(r => new TagProjectionDeletionTarget(r.SpaceId, r.TagName)).ToList();
+
+        _db.TagProjections.RemoveRange(rows);
         await _db.SaveChangesAsync(ct);
 
         await PublishAsync(null, sourceAttributeId,
-            SpaceNodeTagProjectionChangeKind.Deleted, version, ct);
+            SpaceNodeTagProjectionChangeKind.Deleted, version, ct, targets);
     }
 
     private async Task PublishAsync(
         string? spaceId, string sourceAttributeId,
-        SpaceNodeTagProjectionChangeKind kind, int version, CancellationToken ct)
+        SpaceNodeTagProjectionChangeKind kind, int version, CancellationToken ct,
+        IReadOnlyList<TagProjectionDeletionTarget>? deletedTargets = null)
     {
         await _publisher.Publish(new SpaceNodeTagProjectionChangedEvent
         {
             SpaceId = spaceId,
             SourceAttributeId = sourceAttributeId,
             Kind = kind,
-            Version = version
+            Version = version,
+            DeletedTargets = deletedTargets
         }, ct);
         _logger.LogInformation(
             "Tag 投影事件已发布：{Kind} 来源={SourceAttributeId} 版本={Version}",
