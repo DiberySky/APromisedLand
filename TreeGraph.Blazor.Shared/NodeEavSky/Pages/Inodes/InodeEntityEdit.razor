@@ -112,20 +112,6 @@ else
             }
         </MudPaper>
 
-        @if (_tableAttributes.Count > 0)
-        {
-            <MudPaper Class="pa-4 mb-4">
-                <MudText Typo="Typo.h6" Class="mb-3">子表数据</MudText>
-                @foreach (var attr in _tableAttributes)
-                {
-                    <TableField Attr="attr"
-                                EntityType="@_entity.EntityType"
-                                EntityId="@_entity.EntityId"
-                                RecordMode="@attr.IsRecordMode" />
-                }
-            </MudPaper>
-        }
-
         <div class="d-flex align-center" style="gap: 8px;">
             <MudButton Variant="Variant.Filled"
                        Color="@(TotalErrorCount > 0 ? Color.Default : Color.Primary)"
@@ -176,7 +162,7 @@ else
     private readonly Dictionary<string, object?> _values = new();
     private readonly Dictionary<string, IReadOnlyList<FieldValidationError>> _errors = new();
     private List<AttributeSchemaDto> _regularAttributes = new();
-    private List<AttributeSchemaDto> _tableAttributes = new();
+
 
     private InodeBindingDetailDto? _entity;
     private string _displayTitle = "";
@@ -221,7 +207,6 @@ else
             {
                 _schema = [];
                 _regularAttributes = [];
-                _tableAttributes = [];
                 _displayTitle = "绑定不存在";
                 return;
             }
@@ -233,7 +218,6 @@ else
             _schema = schema ?? Array.Empty<AttributeSchemaDto>();
 
             _regularAttributes = _schema.Where(a => a.DataType != "table").ToList();
-            _tableAttributes = _schema.Where(a => a.DataType == "table").ToList();
 
             _values.Clear();
             foreach (var attr in _regularAttributes)
@@ -454,9 +438,6 @@ else
                   && sc.ValueKind == JsonValueKind.String ? sc.GetString()
                 : elem.ToString(),
             "json" or "file" => elem.Clone(),
-            "composite" => schema.CompositeType is not null
-                ? JsonToComposite(elem, schema.CompositeType)
-                : null,
             _ => elem.Clone()
         };
     }
@@ -477,54 +458,4 @@ else
         return null;
     }
 
-    private Dictionary<string, object?> JsonToComposite(
-        JsonElement elem, CompositeTypeSchemaDto typeSchema)
-    {
-        var dict = new Dictionary<string, object?>();
-        foreach (var field in typeSchema.Fields)
-        {
-            if (!elem.TryGetProperty(field.FieldName, out var fv)) continue;
-            if (fv.ValueKind == JsonValueKind.Null) continue;
-
-            if (field.IsArray)
-            {
-                var list = new List<object?>();
-                foreach (var item in fv.EnumerateArray())
-                {
-                    list.Add(field.DataType == "composite" && field.NestedType is not null
-                        ? JsonToComposite(item, field.NestedType)
-                        : JsonToFieldValue(item, field));
-                }
-                dict[field.FieldName] = list;
-            }
-            else
-            {
-                dict[field.FieldName] = JsonToFieldValue(fv, field);
-            }
-        }
-        return dict;
-    }
-
-    private object? JsonToFieldValue(JsonElement elem, CompositeFieldSchemaDto field)
-    {
-        if (elem.ValueKind == JsonValueKind.Null) return null;
-        if (field.DataType == "composite" && field.NestedType is not null)
-            return JsonToComposite(elem, field.NestedType);
-
-        return field.DataType switch
-        {
-            "string" => elem.ValueKind == JsonValueKind.String
-                ? elem.GetString() : elem.ToString(),
-            "int" => elem.ValueKind == JsonValueKind.Number
-                ? elem.GetInt64() : (object?)null,
-            "decimal" => elem.ValueKind == JsonValueKind.Number
-                ? elem.GetDecimal() : (object?)null,
-            "bool" => elem.ValueKind is JsonValueKind.True or JsonValueKind.False
-                ? elem.GetBoolean() : (object?)null,
-            "datetime" => elem.GetDateTimeOffset(),
-            "date" or "time" or "single_choice" => elem.GetString(),
-            "json" or "file" => elem.Clone(),
-            _ => elem.Clone()
-        };
-    }
 }

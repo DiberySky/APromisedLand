@@ -18,13 +18,6 @@
             <MudTextField @bind-Value="_entityType" Label="属性定义"
                           Variant="Variant.Outlined" />
         </MudItem>
-        <MudItem xs="12" md="4">
-            <MudSelect @bind-Value="_queryMode" Label="查询方式"
-                       Variant="Variant.Outlined">
-                <MudSelectItem Value="@("filter")">属性过滤</MudSelectItem>
-                <MudSelectItem Value="@("by-table")">表格行查询</MudSelectItem>
-            </MudSelect>
-        </MudItem>
         <MudItem xs="12" md="4" Class="d-flex align-center">
             <MudButton Variant="Variant.Filled" Color="Color.Primary"
                        OnClick="LoadSchemaAsync"
@@ -34,24 +27,7 @@
         </MudItem>
     </MudGrid>
 
-    @if (_queryMode == "by-table")
-    {
-        <MudGrid Class="mt-4">
-            <MudItem xs="12" md="6">
-                <MudTextField @bind-Value="_tableAttributeName"
-                              Label="表格属性名"
-                              Variant="Variant.Outlined" />
-            </MudItem>
-            <MudItem xs="12" md="6">
-                <MudTextField @bind-Value="_rowConditionsJson"
-                              Label="行条件 (JSON 数组)"
-                              Lines="3"
-                              Variant="Variant.Outlined"
-                              HelperText="示例: [{&quot;name&quot;:&quot;重量&quot;,&quot;value&quot;:&quot;1.8&quot;}]" />
-            </MudItem>
-        </MudGrid>
-    }
-    else if (_schema is not null)
+    @if (_schema is not null)
     {
         <MudDivider Class="my-4" />
         @* ★ 修复：用 QueryFilterBuilder 替换硬编码运算符列表。
@@ -69,30 +45,7 @@
     </MudButton>
 </MudPaper>
 
-@if (_ids is not null)
-{
-    <MudPaper Class="@(Platform.IsCompact ? "pa-2" : "pa-4")">
-        <MudText Typo="Typo.h6" Class="mb-2">
-            结果（@_ids.Count 个）
-        </MudText>
-        @if (_ids.Count == 0)
-        {
-            <EmptyStateSky Icon="@Icons.Material.Outlined.SearchOff" Title="无结果" />
-        }
-        else
-        {
-            <MudChipSet T="string">
-                @foreach (var id in _ids)
-                {
-                    <MudChip T="string" Value="@id" Color="Color.Primary">
-                        #@id
-                    </MudChip>
-                }
-            </MudChipSet>
-        }
-    </MudPaper>
-}
-else if (_entities is not null)
+@if (_entities is not null)
 {
     <MudPaper Class="@(Platform.IsCompact ? "pa-2" : "pa-4")">
         <MudText Typo="Typo.h6" Class="mb-2">
@@ -145,9 +98,7 @@ else if (_entities is not null)
 
 @code {
     private string _entityType = "";
-    private string _queryMode = "filter";
-    private string _tableAttributeName = "specs";
-    private string _rowConditionsJson = "[]";
+
 
     private IReadOnlyList<AttributeSchemaDto>? _schema;
     private IReadOnlyList<AttributeSchemaDto> _searchableAttributes
@@ -163,7 +114,7 @@ else if (_entities is not null)
     private static IReadOnlyList<(string Label, string Value)> BuildDetailRows(
         DynamicEntityDto item)
         => item.Properties.Select(kv => (kv.Key, kv.Value.ToString())).ToList();
-    private IReadOnlyList<string>? _ids;
+
     private bool _loading;
 
     private readonly List<AttributeFilter> _filters = new();
@@ -190,31 +141,15 @@ else if (_entities is not null)
     {
         _loading = true;
         _entities = null;
-        _ids = null;
         try
         {
-            if (_queryMode == "by-table")
+            _entities = await Api.QueryAsync(_entityType, new EavQueryRequest
             {
-                var conditions = System.Text.Json.JsonSerializer
-                    .Deserialize<List<Dictionary<string, object?>>>(_rowConditionsJson)
-                    ?? new();
-
-                _ids = await Api.QueryByTableAsync(_entityType, new QueryByTableRequest
-                {
-                    AttributeName = _tableAttributeName,
-                    RowConditions = conditions
-                });
-            }
-            else
-            {
-                _entities = await Api.QueryAsync(_entityType, new EavQueryRequest
-                {
-                    EntityType = _entityType,
-                    Filters = _filters,
-                    Page = 1,
-                    PageSize = 50
-                });
-            }
+                EntityType = _entityType,
+                Filters = _filters,
+                Page = 1,
+                PageSize = 50
+            });
         }
         finally
         {

@@ -189,14 +189,6 @@ public class EavApiClient
         => await PostAsync<PagedResult<DynamicEntityDto>>(
             $"api/eav/{entityType}/entities/query", request, ct);
 
-    public async Task<IReadOnlyList<string>?> QueryByTableAsync(
-        string entityType, QueryByTableRequest request, CancellationToken ct = default)
-    {
-        var resp = await PostAsync<QueryByTableResponse>(
-            $"api/eav/{entityType}/entities/query-by-table", request, ct);
-        return resp?.EntityIds;
-    }
-
     public async Task<IReadOnlyList<EntityHistoryDto>?> GetHistoryAsync(
         string entityType, string entityId,
         DateTimeOffset? from = null, CancellationToken ct = default)
@@ -208,142 +200,16 @@ public class EavApiClient
     }
 
     // ============================================================
-    // CustomTableDataController
-    // ============================================================
-
-    public async Task<CustomTableValue?> LoadCustomTableAsync(
-        string entityType, string entityId, string tableName, CancellationToken ct = default)
-        => await GetAsync<CustomTableValue>(
-            $"api/eav/{entityType}/entities/{entityId}/tables/{tableName}", ct);
-
-    /// <summary>加载表格数据；失败时附带后端给出的原因（供 UI 直接展示）。</summary>
-    public async Task<(CustomTableValue? Value, string? Error)> LoadCustomTableWithErrorAsync(
-        string entityType, string entityId, string tableName, CancellationToken ct = default)
-        => await GetWithErrorAsync<CustomTableValue>(
-            $"api/eav/{entityType}/entities/{entityId}/tables/{tableName}", ct);
-
-    public async Task<(bool Ok, string? Error)> ReplaceCustomTableAsync(
-        string entityType, string entityId, string tableName,
-        CustomTableValue value, CancellationToken ct = default)
-        => await PutAsync(
-            $"api/eav/{entityType}/entities/{entityId}/tables/{tableName}", value, ct);
-
-    public async Task<(bool Ok, string? Error)> UpsertCustomTableRowAsync(
-        string entityType, string entityId, string tableName,
-        CustomTableRowValue rowValue, CancellationToken ct = default)
-        => await PutAsync(
-            $"api/eav/{entityType}/entities/{entityId}/tables/{tableName}/rows", rowValue, ct);
-
-    public async Task<(bool Ok, string? Error)> DeleteCustomTableRowAsync(
-        string entityType, string entityId, string tableName, string rowId,
-        CancellationToken ct = default)
-        => await DeleteWithErrorAsync(
-            $"api/eav/{entityType}/entities/{entityId}/tables/{tableName}/rows/{rowId}", ct);
-
-    // ============================================================
-    // EavMetadataController - 创建
+    // EavMetadataController - 属性
     // ============================================================
 
     public Task<(string? AttributeId, string? Error)> CreateAttributeAsync(
         CreateAttributeRequest request, CancellationToken ct = default)
         => PostForIdWithErrorAsync("api/eav/metadata/attributes", request, "attributeId", ct);
 
-    public Task<string?> CreateCompositeTypeAsync(
-        CreateCompositeTypeRequest request, CancellationToken ct = default)
-        => PostForIdAsync("api/eav/metadata/composite-types", request, "compositeTypeId", ct);
-
-    public Task<string?> AddCompositeFieldAsync(
-        string compositeTypeId, CreateCompositeFieldRequest request,
-        CancellationToken ct = default)
-        => PostForIdAsync(
-            $"api/eav/metadata/composite-types/{compositeTypeId}/fields",
-            request, "fieldId", ct);
-
-    public Task<string?> CreateCustomTableAsync(
-        CreateCustomTableRequest request, CancellationToken ct = default)
-        => PostForIdAsync("api/eav/metadata/custom-tables", request, "tableDefinitionId", ct);
-
-    public Task<string?> AddCustomTableColumnAsync(
-        string tableDefinitionId, CreateTableColumnRequest request,
-        CancellationToken ct = default)
-        => PostForIdAsync(
-            $"api/eav/metadata/custom-tables/{tableDefinitionId}/columns",
-            request, "columnId", ct);
-
     public Task<(bool Ok, string? Error)> DeleteAttributeAsync(
         string attributeId, CancellationToken ct = default)
         => DeleteWithErrorAsync($"api/eav/metadata/attributes/{attributeId}", ct);
-
-    // ============================================================
-    // 组合类型
-    // ============================================================
-
-    public Task<IReadOnlyList<CompositeTypeDetailDto>?> ListCompositeTypesAsync(
-        CancellationToken ct = default)
-        => GetAsync<IReadOnlyList<CompositeTypeDetailDto>>(
-            "api/eav/metadata/composite-types", ct);
-
-    public Task<CompositeTypeDetailDto?> GetCompositeTypeAsync(
-        string id, CancellationToken ct = default)
-        => GetAsync<CompositeTypeDetailDto>($"api/eav/metadata/composite-types/{id}", ct);
-
-    public Task<(bool Ok, string? Error)> UpdateCompositeTypeAsync(
-        string id, UpdateCompositeTypeRequest request, CancellationToken ct = default)
-        => PutAsync($"api/eav/metadata/composite-types/{id}", request, ct);
-
-    public Task<(bool Ok, string? Error)> DeleteCompositeTypeAsync(
-        string id, CancellationToken ct = default)
-        => DeleteWithErrorAsync($"api/eav/metadata/composite-types/{id}", ct);
-
-    public Task<(bool Ok, string? Error)> UpdateCompositeFieldAsync(
-        string compositeTypeId, string fieldId,
-        UpdateCompositeFieldRequest request, CancellationToken ct = default)
-        => PutAsync(
-            $"api/eav/metadata/composite-types/{compositeTypeId}/fields/{fieldId}",
-            request, ct);
-
-    public Task<(bool Ok, string? Error)> DeleteCompositeFieldAsync(
-        string compositeTypeId, string fieldId, CancellationToken ct = default)
-        => DeleteWithErrorAsync(
-            $"api/eav/metadata/composite-types/{compositeTypeId}/fields/{fieldId}", ct);
-
-    // ============================================================
-    // 表格
-    // ============================================================
-
-    public Task<IReadOnlyList<CustomTableDetailDto>?> ListCustomTablesAsync(
-        CancellationToken ct = default)
-        => GetAsync<IReadOnlyList<CustomTableDetailDto>>(
-            "api/eav/metadata/custom-tables", ct);
-
-    public Task<CustomTableDetailDto?> GetCustomTableAsync(
-        string id, CancellationToken ct = default)
-        => GetAsync<CustomTableDetailDto>($"api/eav/metadata/custom-tables/{id}", ct);
-
-    /// <summary>加载表格结构；失败时附带后端给出的原因（供 UI 直接展示）。</summary>
-    public Task<(CustomTableDetailDto? Value, string? Error)> GetCustomTableWithErrorAsync(
-        string id, CancellationToken ct = default)
-        => GetWithErrorAsync<CustomTableDetailDto>($"api/eav/metadata/custom-tables/{id}", ct);
-
-    public Task<(bool Ok, string? Error)> UpdateCustomTableAsync(
-        string id, UpdateCustomTableRequest request, CancellationToken ct = default)
-        => PutAsync($"api/eav/metadata/custom-tables/{id}", request, ct);
-
-    public Task<(bool Ok, string? Error)> DeleteCustomTableAsync(
-        string id, CancellationToken ct = default)
-        => DeleteWithErrorAsync($"api/eav/metadata/custom-tables/{id}", ct);
-
-    public Task<(bool Ok, string? Error)> UpdateTableColumnAsync(
-        string tableId, string columnId,
-        UpdateTableColumnRequest request, CancellationToken ct = default)
-        => PutAsync(
-            $"api/eav/metadata/custom-tables/{tableId}/columns/{columnId}",
-            request, ct);
-
-    public Task<(bool Ok, string? Error)> DeleteTableColumnAsync(
-        string tableId, string columnId, CancellationToken ct = default)
-        => DeleteWithErrorAsync(
-            $"api/eav/metadata/custom-tables/{tableId}/columns/{columnId}", ct);
 
     // ============================================================
     // 属性查询/更新

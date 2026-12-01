@@ -84,24 +84,6 @@
                                            ValueChanged="v => SetValue(attr.AttributeName, v)" />
                         break;
 
-                    case EavDataTypes.Composite:
-                        <CompositeField Attr="attr"
-                                        ReadOnly="@ReadOnly"
-                                        Value="GetJson(attr.AttributeName)"
-                                        ValueChanged="v => SetValue(attr.AttributeName, v)" />
-                        break;
-
-                    case EavDataTypes.Table:
-                        @* 表数据由 TableField 通过行级端点独立加载/保存，不参与本表单提交 *@
-                        <TableField Attr="attr"
-                                    EntityType="@EntityType"
-                                    EntityId="@EntityId"
-                                    ReadOnly="ReadOnly"
-                                    RecordMode="@attr.IsRecordMode"
-                                    Value="GetJson(attr.AttributeName)"
-                                    ValueChanged="v => SetValue(attr.AttributeName, v)" />
-                        break;
-
                     case EavDataTypes.File:
                         <FileField Attr="attr"
                                    ReadOnly="@ReadOnly"
@@ -281,8 +263,8 @@
                 && elem.TryGetProperty("value", out var v)
                 ? v.GetString()
                 : elem.ValueKind == JsonValueKind.String ? elem.GetString() : null,
-            // composite/file：保留原始 JSON（克隆避免节点归属冲突），由对应组件自行解析
-            EavDataTypes.Composite or EavDataTypes.File => elem.Clone(),
+            // file：保留原始 JSON（克隆避免节点归属冲突），由对应组件自行解析
+            EavDataTypes.File => elem.Clone(),
             EavDataTypes.Location => ConvertLocation(elem),
             // json：以原文本编辑，提交时再尝试解析回 JSON
             EavDataTypes.Json => elem.GetRawText(),
@@ -335,9 +317,6 @@
         var result = new Dictionary<string, object?>();
         foreach (var attr in Schema)
         {
-            if (attr.DataType == EavDataTypes.Table)
-                continue;   // 表数据由 TableField 独立保存，不随表单提交
-
             if (!_values.TryGetValue(attr.AttributeName, out var v) || v is null)
             {
                 result[attr.AttributeName] = null;

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using TreeGraph.Persistence.Data;
 using TreeGraph.Persistence.NodeEavSky.Entities;
+using TreeGraph.Shared.NodeEavSky;
 
 namespace TreeGraph.Api.NodeEavSky.Services;
 
@@ -120,18 +121,46 @@ public class InodeEntityService : IInodeEntityService
             throw new ArgumentException("inodeId 不能为空", nameof(inodeId));
         if (string.IsNullOrWhiteSpace(entityType))
             throw new ArgumentException("entityType 不能为空", nameof(entityType));
-        if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("绑定名不能为空", nameof(name));
-
-        var trimmed = name.Trim();
 
         // 宿主存在性：inodeId 必须是真实节点（树节点守卫等）
         await _ownerGuards.EnsureNodeExistsAsync(inodeId, ct);
 
+        var typeDef = await _db.EntityTypes.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.EntityType == entityType, ct);
+        var kind = typeDef?.Kind ?? EntityTypeKinds.Manual;
+
+        // 同一 iNode 同一类型仅一份（表格按行多份）
+        var existingNames = await _db.InodeEntities
+            .Where(x => x.InodeId == inodeId && x.EntityType == entityType)
+            .Select(x => x.Name)
+            .ToListAsync(ct);
+
+        if (!EntityTypeKinds.AllowsMultipleInstances(kind) && existingNames.Count > 0)
+            throw new InvalidOperationException(
+                $"节点上已存在类型「{entityType}」的实例，该类型只能有一份");
+
+        string trimmed;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            // 表格行：自动编号「行 1」「行 2」…；普通/组合：用类型显示名
+            if (EntityTypeKinds.AllowsMultipleInstances(kind))
+            {
+                var n = existingNames.Count + 1;
+                do { trimmed = $"行 {n++}"; }
+                while (existingNames.Contains(trimmed));
+            }
+            else
+            {
+                trimmed = typeDef?.DisplayName is { Length: > 0 } dn ? dn : entityType;
+            }
+        }
+        else
+        {
+            trimmed = name.Trim();
+        }
+
         // 同一 iNode 同一类型下绑定名唯一
-        var duplicated = await _db.InodeEntities.AnyAsync(
-            x => x.InodeId == inodeId && x.EntityType == entityType && x.Name == trimmed, ct);
-        if (duplicated)
+        if (existingNames.Contains(trimmed))
             throw new InvalidOperationException(
                 $"类型「{entityType}」下已存在名为「{trimmed}」的绑定，请换一个名称");
 

@@ -105,18 +105,7 @@ public class OptionSetsController : ControllerBase
             .AsNoTracking()
             .ToListAsync(ct);
 
-        // 表格列引用
-        var columnRefs = await _db.CustomTableColumns
-            .Where(c => c.RefOptionSetId == setId)
-            .Select(c => new OptionSetReferenceDto(
-                c.ColumnId,
-                "表格:" + c.Table.TableName,
-                c.ColumnName,
-                c.DisplayName))
-            .AsNoTracking()
-            .ToListAsync(ct);
-
-        return Ok(refs.Concat(columnRefs).ToList());
+        return Ok(refs);
     }
 
     /// <summary>
@@ -134,15 +123,13 @@ public class OptionSetsController : ControllerBase
             .FirstOrDefaultAsync(s => s.OptionSetId == setId, ct);
         if (set is null) return NotFound();
 
-        // 检查是否被属性或表格列引用（保持保守策略）
+        // 检查是否被属性引用（保持保守策略）
         var referenced = await _db.AttributeCatalog
-            .AnyAsync(a => a.RefOptionSetId == setId, ct)
-            || await _db.CustomTableColumns
-                .AnyAsync(c => c.RefOptionSetId == setId, ct);
+            .AnyAsync(a => a.RefOptionSetId == setId, ct);
         if (referenced)
             return BadRequest(new
             {
-                error = "该选项集仍被属性或表格列引用，无法删除。请先解除引用。"
+                error = "该选项集仍被属性引用，无法删除。请先解除引用。"
             });
 
         // 子项为空方可删除本集合：仍有活动选项时拒绝

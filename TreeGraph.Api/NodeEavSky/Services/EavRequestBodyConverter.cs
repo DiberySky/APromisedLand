@@ -15,11 +15,9 @@ public static class EavRequestBodyConverter
 {
     public static Dictionary<string, object?> Convert(
         Dictionary<string, JsonElement> values,
-        IReadOnlyDictionary<string, AttributeDefinition> defs,
-        CompositeValueService compositeService)
+        IReadOnlyDictionary<string, AttributeDefinition> defs)
     {
         var result = new Dictionary<string, object?>();
-        var tableAttrs = new List<string>();
 
         // 未知属性检查
         var unknownKeys = values.Keys.Where(k => !defs.ContainsKey(k)).ToList();
@@ -32,30 +30,13 @@ public static class EavRequestBodyConverter
 
         foreach (var (name, elem) in values)
         {
-            var def = defs[name];
-
-            if (def.DataType == EavDataTypes.Table)
-            {
-                tableAttrs.Add(name);
-                continue;
-            }
-
-            result[name] = ConvertElement(elem, def, compositeService);
-        }
-
-        if (tableAttrs.Count > 0)
-        {
-            throw new ArgumentException(
-                $"table 类型属性不能通过此端点写入，请使用子表端点。" +
-                $"涉及属性: {string.Join(", ", tableAttrs)}");
+            result[name] = ConvertElement(elem, defs[name]);
         }
 
         return result;
     }
 
-    private static object? ConvertElement(
-        JsonElement elem, AttributeDefinition def,
-        CompositeValueService compositeService)
+    private static object? ConvertElement(JsonElement elem, AttributeDefinition def)
     {
         if (elem.ValueKind == JsonValueKind.Null) return null;
 
@@ -71,7 +52,6 @@ public static class EavRequestBodyConverter
             EavDataTypes.SingleChoice => ParseSingleChoice(elem),
             EavDataTypes.Json => JsonDocument.Parse(elem.GetRawText()),
             EavDataTypes.File => JsonDocument.Parse(elem.GetRawText()),
-            EavDataTypes.Composite => ParseComposite(elem, def, compositeService),
             EavDataTypes.Location => ParseLocation(elem),
             _ => elem.GetString()
         };
@@ -135,17 +115,5 @@ public static class EavRequestBodyConverter
             && v.ValueKind == JsonValueKind.String)
             return v.GetString();
         return elem.ToString();
-    }
-
-    private static DynamicCompositeValue ParseComposite(
-        JsonElement elem, AttributeDefinition def,
-        CompositeValueService compositeService)
-    {
-        if (def.RefCompositeTypeId is null)
-            throw new ArgumentException(
-                $"属性 {def.AttributeName} 是 composite 但未配置 RefCompositeTypeId");
-
-        using var doc = JsonDocument.Parse(elem.GetRawText());
-        return compositeService.Deserialize(doc, def.RefCompositeTypeId);
     }
 }

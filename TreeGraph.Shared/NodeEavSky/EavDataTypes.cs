@@ -1,18 +1,40 @@
 namespace TreeGraph.Shared.NodeEavSky;
 
+/// <summary>
+/// 实体类型种类（entity_type_catalog.kind）。
+/// 表格 / 组合不再是属性数据类型，而是「实体类型」自身的一种形态：
+///   - manual    普通实体类型：宿主节点上最多一份实例
+///   - table     表格类型：宿主节点上每行一份实例（行 = 一条绑定）
+///   - composite 组合类型：宿主节点上最多一份实例（1:1）
+/// 字段/列就是该实体类型的属性定义，统一存 attribute_catalog。
+/// </summary>
+public static class EntityTypeKinds
+{
+    public const string Manual = "manual";
+    public const string Table = "table";
+    public const string Composite = "composite";
+
+    public static readonly HashSet<string> All =
+        new(StringComparer.Ordinal) { Manual, Table, Composite };
+
+    public static bool IsValid(string? kind)
+        => !string.IsNullOrWhiteSpace(kind) && All.Contains(kind);
+
+    /// <summary>表格类型可有多行实例；普通/组合最多一份。</summary>
+    public static bool AllowsMultipleInstances(string? kind)
+        => string.Equals(kind, Table, StringComparison.Ordinal);
+}
+
 /// <summary>EAV 类型层级。</summary>
 public enum EavTypeLayer
 {
-    /// <summary>标量叶子：值直接存 attribute_values 各类型列，可放任何宿主。</summary>
+    /// <summary>标量叶子：值直接存 attribute_values 各类型列。</summary>
     Scalar,
 
     /// <summary>引用叶子：叶子值，但依赖外部定义（选项集）。</summary>
     RefLeaf,
 
-    /// <summary>容器类型：自身不存值，引用外部类型定义（字段集/列集）装其他类型。仅顶层。</summary>
-    Container,
-
-    /// <summary>特殊叶子：值走独立存储通道（文件/坐标表），仅顶层。</summary>
+    /// <summary>特殊叶子：值走独立存储通道（文件/坐标表/属性树）。</summary>
     SpecialLeaf,
 }
 
@@ -21,29 +43,14 @@ public enum EavRefKind
 {
     None,
     OptionSet,
-    CompositeType,
-    TableDefinition,
 }
 
-/// <summary>类型允许出现的宿主位置。</summary>
-[Flags]
-public enum EavHost
-{
-    TopLevel = 1,
-    CompositeField = 2,
-    TableColumn = 4,
-}
-
-/// <summary>单个 dataType 的元数据：层级 / 引用需求 / 可用宿主。</summary>
-public record EavDataTypeInfo(string Value, EavTypeLayer Layer, EavRefKind Ref, EavHost Hosts);
+/// <summary>单个 dataType 的元数据：层级 / 引用需求。</summary>
+public record EavDataTypeInfo(string Value, EavTypeLayer Layer, EavRefKind Ref);
 
 /// <summary>
-/// EAV 数据类型目录：15 个类型的唯一权威定义，前后端规则全部由此派生。
-/// 核心规则：
-///   - 容器不进容器：composite / table / property_tree 仅顶层属性可用，禁止嵌套（无递归、无环）
-///   - 容器分两种引用对象：composite / table 引用类型定义，property_tree 引用运行时实例（专属 eav_trees rootNode）
-///   - file / location 走独立存储通道，仅顶层
-///   - single_choice 在表列中以内联可选项（column.AllowedValues）表达，不引用选项集
+/// EAV 数据类型目录：属性只能是「值类型」。
+/// 表格（多行）与组合（1:1 结构）改由实体类型 Kind 表达，见 <see cref="EntityTypeKinds"/>。
 /// </summary>
 public static class EavDataTypes
 {
@@ -56,13 +63,11 @@ public static class EavDataTypes
     public const string Time = "time";
     public const string File = "file";
     public const string Json = "json";
-    public const string Composite = "composite";
-    public const string Table = "table";
     public const string SingleChoice = "single_choice";
 
     /// <summary>
-    /// 位置（经纬度坐标）：用于给节点设置地理位置，供地图导航软件定位。
-    /// 值存独立表 location_attribute_values，单属性单坐标点，坐标系统一 GCJ-02。
+    /// 位置（经纬度坐标）：值存独立表 location_attribute_values，
+    /// 单属性单坐标点，坐标系统一 GCJ-02。
     /// </summary>
     public const string Location = "location";
 
@@ -75,50 +80,37 @@ public static class EavDataTypes
 
     /// <summary>
     /// 组织架构：引用部门树（dept_trees）中的某个节点。
-    /// 值（ValueString）存该节点 Id；前端以部门树选择器录入并展示节点名称，仅顶层属性可用。
+    /// 值（ValueString）存该节点 Id；前端以部门树选择器录入并展示节点名称。
     /// </summary>
     public const string OrgArchitecture = "org_architecture";
 
-    private const EavHost Everywhere = EavHost.TopLevel | EavHost.CompositeField | EavHost.TableColumn;
-    private const EavHost TopOnly = EavHost.TopLevel;
-
-    /// <summary>15 个类型的元数据目录；插入顺序即前端下拉展示顺序。</summary>
+    /// <summary>全部 13 个值类型；插入顺序即前端下拉展示顺序。</summary>
     public static readonly IReadOnlyDictionary<string, EavDataTypeInfo> Catalog =
         new Dictionary<string, EavDataTypeInfo>(StringComparer.Ordinal)
         {
-            [String]       = new(String,       EavTypeLayer.Scalar,      EavRefKind.None,            Everywhere),
-            [Int]          = new(Int,          EavTypeLayer.Scalar,      EavRefKind.None,            Everywhere),
-            [Decimal]      = new(Decimal,      EavTypeLayer.Scalar,      EavRefKind.None,            Everywhere),
-            [Bool]         = new(Bool,         EavTypeLayer.Scalar,      EavRefKind.None,            Everywhere),
-            [Datetime]     = new(Datetime,     EavTypeLayer.Scalar,      EavRefKind.None,            Everywhere),
-            [Date]         = new(Date,         EavTypeLayer.Scalar,      EavRefKind.None,            Everywhere),
-            [Time]         = new(Time,         EavTypeLayer.Scalar,      EavRefKind.None,            Everywhere),
-            [SingleChoice] = new(SingleChoice, EavTypeLayer.RefLeaf,     EavRefKind.OptionSet,       Everywhere),
-            [Location]     = new(Location,     EavTypeLayer.SpecialLeaf, EavRefKind.None,            TopOnly),
-            [File]         = new(File,         EavTypeLayer.SpecialLeaf, EavRefKind.None,            TopOnly),
-            [PropertyTree] = new(PropertyTree, EavTypeLayer.Container,   EavRefKind.None,            TopOnly),
-            [Composite]    = new(Composite,    EavTypeLayer.Container,   EavRefKind.CompositeType,   TopOnly),
-            [Table]        = new(Table,        EavTypeLayer.Container,   EavRefKind.TableDefinition, TopOnly),
-            [Json]         = new(Json,         EavTypeLayer.Scalar,      EavRefKind.None,            Everywhere),
-            [OrgArchitecture] = new(OrgArchitecture, EavTypeLayer.Scalar, EavRefKind.None,          TopOnly),
+            [String]       = new(String,       EavTypeLayer.Scalar,      EavRefKind.None),
+            [Int]          = new(Int,          EavTypeLayer.Scalar,      EavRefKind.None),
+            [Decimal]      = new(Decimal,      EavTypeLayer.Scalar,      EavRefKind.None),
+            [Bool]         = new(Bool,         EavTypeLayer.Scalar,      EavRefKind.None),
+            [Datetime]     = new(Datetime,     EavTypeLayer.Scalar,      EavRefKind.None),
+            [Date]         = new(Date,         EavTypeLayer.Scalar,      EavRefKind.None),
+            [Time]         = new(Time,         EavTypeLayer.Scalar,      EavRefKind.None),
+            [SingleChoice] = new(SingleChoice, EavTypeLayer.RefLeaf,     EavRefKind.OptionSet),
+            [Location]     = new(Location,     EavTypeLayer.SpecialLeaf, EavRefKind.None),
+            [File]         = new(File,         EavTypeLayer.SpecialLeaf, EavRefKind.None),
+            [PropertyTree] = new(PropertyTree, EavTypeLayer.SpecialLeaf, EavRefKind.None),
+            [Json]         = new(Json,         EavTypeLayer.Scalar,      EavRefKind.None),
+            [OrgArchitecture] = new(OrgArchitecture, EavTypeLayer.Scalar, EavRefKind.None),
         };
 
     /// <summary>全部类型（由目录派生）。</summary>
     public static readonly HashSet<string> All = [.. Catalog.Keys];
 
-    /// <summary>组合字段可用类型（8 标量 + single_choice）。</summary>
-    public static readonly HashSet<string> CompositeFieldAllowed = ForHost(EavHost.CompositeField);
-
-    /// <summary>表列可用类型（8 标量 + single_choice）。</summary>
-    public static readonly HashSet<string> TableColumnAllowed = ForHost(EavHost.TableColumn);
-
     /// <summary>取类型元数据；未知类型抛 KeyNotFoundException（调用方先用 All/Catalog 校验）。</summary>
     public static EavDataTypeInfo InfoOf(string dataType) => Catalog[dataType];
 
     public static bool IsContainer(string dataType)
-        => Catalog.TryGetValue(dataType, out var info) && info.Layer == EavTypeLayer.Container;
-
-    /// <summary>按宿主位置过滤出可用类型集合。</summary>
-    public static HashSet<string> ForHost(EavHost host)
-        => Catalog.Values.Where(t => t.Hosts.HasFlag(host)).Select(t => t.Value).ToHashSet();
+        => Catalog.TryGetValue(dataType, out var info)
+           && info.Layer == EavTypeLayer.SpecialLeaf
+           && dataType == PropertyTree;
 }

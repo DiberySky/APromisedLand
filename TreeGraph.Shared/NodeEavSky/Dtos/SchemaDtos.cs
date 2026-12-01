@@ -2,24 +2,6 @@ using System.Text.Json;
 
 namespace TreeGraph.Shared.NodeEavSky.Dtos;
 
-public sealed record CompositeFieldSchemaDto(
-    string FieldName,
-    string DisplayName,
-    string DataType,
-    bool IsArray,
-    bool IsRequired,
-    bool IsSearchable,
-    int DisplayOrder,
-    string? RefCompositeTypeId = null,
-    CompositeTypeSchemaDto? NestedType = null,
-    JsonElement? ValidationRule = null,
-    JsonElement? AllowedValues = null,
-    OptionSetSchemaDto? OptionSet = null);
-
-public sealed record CompositeTypeSchemaDto(
-    string TypeName,
-    IReadOnlyList<CompositeFieldSchemaDto> Fields);
-
 public sealed record OptionItemSchemaDto(
     string OptionItemId,
     string Value,
@@ -43,10 +25,8 @@ public sealed record AttributeSchemaDto(
     int DisplayOrder,
     JsonElement? AllowedValues,
     JsonElement? ValidationRule,
-    CompositeTypeSchemaDto? CompositeType,
     OptionSetSchemaDto? OptionSet = null,
-    string? RefTableDefinitionId = null,
-    /// <summary>时序记录模式（table 属性）：行列表屏蔽序号列。</summary>
-    bool IsRecordMode = false,
     /// <summary>是否在列表表格默认展示该列（管理级配置）。</summary>
-    bool IsListVisible = true);
+    bool IsListVisible = true,
+    /// <summary>所属实体类型的种类（manual / table / composite），供宿主表单渲染。</summary>
+    string EntityKind = "manual");

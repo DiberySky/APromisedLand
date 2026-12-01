@@ -16,16 +16,11 @@ public class TreeGraphDbContext : DbContext
     public DbSet<AttributeValue> AttributeValues => Set<AttributeValue>();
     /// <summary>位置属性值（location 类型，独立坐标表）。</summary>
     public DbSet<LocationAttributeValue> LocationAttributeValues => Set<LocationAttributeValue>();
-    public DbSet<CompositeTypeDefinition> CompositeTypes => Set<CompositeTypeDefinition>();
-    public DbSet<CompositeFieldDefinition> CompositeFields => Set<CompositeFieldDefinition>();
     public DbSet<AttributeAuditLog> AttributeAuditLogs => Set<AttributeAuditLog>();
     /// <summary>通用删除审计（所有被跟踪的删除实体在提交前补写）。</summary>
     public DbSet<DeleteAuditLog> DeleteAuditLogs => Set<DeleteAuditLog>();
     public DbSet<OptionSet> OptionSets => Set<OptionSet>();
     public DbSet<OptionItem> OptionItems => Set<OptionItem>();
-    public DbSet<CustomTableDefinition> CustomTables => Set<CustomTableDefinition>();
-    public DbSet<CustomTableColumn> CustomTableColumns => Set<CustomTableColumn>();
-    public DbSet<CustomTableRow> CustomTableRows => Set<CustomTableRow>();
 
     // iNode 关联（外挂表，不改动现有 EAV 表）
     public DbSet<InodeEntityType> InodeEntityTypes => Set<InodeEntityType>();

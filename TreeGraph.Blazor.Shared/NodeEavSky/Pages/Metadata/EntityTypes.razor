@@ -45,6 +45,7 @@ else
     <HeaderContent>
         <MudTh Style="width: 1%; white-space: nowrap; text-align: center;">排序</MudTh>
         <MudTh>名称</MudTh>
+        <MudTh Style="width: 1%; white-space: nowrap;">种类</MudTh>
         <MudTh>说明</MudTh>
         <MudTh Style="width: 1%; white-space: nowrap; text-align: center;">属性</MudTh>
         <MudTh Style="width: 1%; white-space: nowrap; text-align: right;">
@@ -81,6 +82,11 @@ else
         <MudTd DataLabel="名称">
             @* 只显示 DisplayName（中文），不显示 et_xxx 内部标识 *@
             <MudText Typo="Typo.body1">@context.DisplayName</MudText>
+        </MudTd>
+        <MudTd DataLabel="种类">
+            <MudChip T="string" Size="Size.Small" Color="@KindColor(context.Kind)">
+                @KindLabel(context.Kind)
+            </MudChip>
         </MudTd>
         <MudTd DataLabel="说明">
             <MudText Typo="Typo.caption" Color="Color.Secondary">
@@ -121,7 +127,7 @@ else
         @if (IsExpanded(context.EntityTypeId))
         {
             <MudTr>
-                <td colspan="5" style="padding: 0;">
+                <td colspan="6" style="padding: 0;">
                     <MudPaper Elevation="0" Class="pa-3"
                               Style="background: var(--mud-palette-background-grey);">
                         @if (_attrsLoading)
@@ -162,14 +168,6 @@ else
                                                     @if (a.RefOptionSetId is not null)
                                                     {
                                                         <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Class="mr-1">选项: @(a.OptionSetDisplayName ?? a.OptionSetName)</MudChip>
-                                                    }
-                                                    @if (a.RefCompositeTypeId is not null)
-                                                    {
-                                                        <MudChip T="string" Size="Size.Small" Color="Color.Dark" Class="mr-1">组合: @(a.CompositeTypeDisplayName ?? a.CompositeTypeName)</MudChip>
-                                                    }
-                                                    @if (a.RefTableDefinitionId is not null)
-                                                    {
-                                                        <MudChip T="string" Size="Size.Small" Color="Color.Info">表: @(a.TableDisplayName ?? a.TableName)</MudChip>
                                                     }
                                                 </td>
                                             </tr>
@@ -452,6 +450,20 @@ else
             _attrsLoading = false;
         }
     }
+
+    private static string KindLabel(string kind) => kind switch
+    {
+        "table" => "表格",
+        "composite" => "组合",
+        _ => "普通"
+    };
+
+    private static Color KindColor(string kind) => kind switch
+    {
+        "table" => Color.Info,
+        "composite" => Color.Tertiary,
+        _ => Color.Default
+    };
 
     private static Color GetDataTypeColor(string dataType) => dataType switch
     {

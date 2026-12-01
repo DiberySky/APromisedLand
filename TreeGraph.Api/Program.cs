@@ -117,7 +117,6 @@ builder.Services.AddScoped<EavWriteService>();
 builder.Services.AddScoped<EavReadService>();
 builder.Services.AddScoped<EavQueryService>();
 builder.Services.AddScoped<EavValidationService>();
-builder.Services.AddScoped<CompositeValueService>();
 
 // ★ 文件存储级联删除客户端：EavWriteService 注入 IFileStorageDeleter，
 //   在 SaveChanges 成功后通知 FileStorageApi 删除孤儿文件对象。
@@ -150,17 +149,10 @@ builder.Services.AddHostedService<OrphanedFileCleanupService>();
 builder.Services.AddScoped<IInodeEntityService, InodeEntityService>();
 builder.Services.AddScoped<InodeEavFacade>();
 builder.Services.AddSingleton<IAttributeCache, AttributeCache>();
-builder.Services.AddSingleton<ICompositeTypeCache, CompositeTypeCache>();
-builder.Services.AddSingleton<ICustomTableCache, CustomTableCache>();
 builder.Services.AddSingleton<IOptionSetCache, OptionSetCache>();
 
 // ★ 子树加载服务（供 MafWfApi NodeExpandService 调用）
 builder.Services.AddScoped<SubtreeService>();
-
-builder.Services.AddScoped<CustomTableValidationService>();
-builder.Services.AddScoped<CustomTableWriteService>();
-builder.Services.AddScoped<CustomTableReadService>();
-builder.Services.AddScoped<CustomTableQueryService>();
 
 // 核心只发布业务变更并接收反向清理命令；投影消费者全部位于 SyncServices。
 var isTesting = builder.Environment.IsEnvironment("Testing");
@@ -182,8 +174,6 @@ builder.Services.AddScoped<TreeGraph.Api.AdminSky.Services.OrganizationService>(
 
 // SpaceNodeSky 服务（空间节点：归属空间的通用节点，PG-only，图侧经总线收敛）
 builder.Services.AddScoped<TreeGraph.Api.SpaceNodeSky.Services.SpaceNodeService>();
-// 组合属性 → 图 Tag 投影账本（PG-only；Version++ + 事件发布，图侧消费者异步收敛）
-builder.Services.AddScoped<TreeGraph.Api.SpaceNodeSky.Services.TagProjectionService>();
 // Nebula DDL 同步网关：Testing 环境（EavApiFactory 集成测试）无 NebulaGraph，注 Noop 空桩
 if (isTesting)
     builder.Services.AddScoped<TreeGraph.Api.EdgeSky.Services.IEdgeSchemaGateway,
@@ -255,9 +245,6 @@ if (!EF.IsDesignTime)
     var db = scope.ServiceProvider.GetRequiredService<TreeGraphDbContext>();
     await db.Database.MigrateAsync();
     await EavSeeder.SeedAsync(db);
-    var tagProjections = scope.ServiceProvider
-        .GetRequiredService<TreeGraph.Api.SpaceNodeSky.Services.TagProjectionService>();
-    await tagProjections.BackfillAsync(null);
     // 内置边类型不再自动播种：由「空间维护 → 关系设置 → 创建默认边（预置关系）」按需创建
     // 存量树节点 parent_of 派生边回填（幂等补插缺失行；仅对已存在 parent_of 边类型的空间生效）
     var backfilled = await ParentEdgeBackfill.BackfillAsync(db);

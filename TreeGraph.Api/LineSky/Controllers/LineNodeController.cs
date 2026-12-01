@@ -339,8 +339,7 @@ public class LineNodeController : ControllerBase
 
         // 自身 EAV 值
         var hasValues = await _db.AttributeValues.AnyAsync(v => v.EntityId == id, ct)
-            || await _db.LocationAttributeValues.AnyAsync(l => l.EntityId == id, ct)
-            || await _db.CustomTableRows.AnyAsync(r => r.ParentEntityId == id, ct);
+            || await _db.LocationAttributeValues.AnyAsync(l => l.EntityId == id, ct);
         if (hasValues)
             return Conflict(new { error = "该节点仍有属性数据，无法删除。请先清空其全部属性数据。" });
 

@@ -1,586 +1,124 @@
 @* TableRowEditDialog.razor — 表格单行编辑（二级弹窗）
-   按列定义渲染类型化表单，保存走行级增量端点 PUT .../tables/{t}/rows（新增/更新同一端点）。
-   必填/类型/规则由本弹窗前端校验；跨行唯一性由后端校验，400 错误回填到字段或顶部 Alert。 *@
+   新增：先在宿主节点上创建该表格类型的绑定（名称留空，服务端编号「行 N」），
+         再 PATCH 属性值；PATCH 失败时补偿删除刚建的空行。
+   编辑：PATCH 已有绑定，携带 UpdatedAt 做并发控制。
+   字段渲染与校验复用 DynamicForm（与节点属性绑定表单一致）。 *@
 @namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
-@using System.Text.Json
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components
+@using TreeGraph.Blazor.Shared.NodeEavSky.Services
+@using TreeGraph.Shared.NodeEavSky.Dtos
 @inject EavApiClient Api
-@inject ISnackbar Snackbar
+@inject MessageService Message
 
 <DialogSky Title="@(_isEdit ? "编辑行" : "新增行")"
-           ContentClass="mud-theme-dark px-8"
            SubmitButtonVisible="true"
            SubmitButtonText="@(_saving ? "保存中..." : "保存")"
            SubmitButtonDisabled="@_saving"
            OnSubmitClick="SaveAsync">
     <DialogContent>
-        @if (_serverError is not null)
+        @if (_error is not null)
         {
-            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">
-                @_serverError
-            </MudAlert>
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@_error</MudAlert>
         }
 
-        <MudGrid Spacing="1">
-            @foreach (var col in _activeColumns)
-            {
-                var colCaptured = col;
-                var errorText = _errors.TryGetValue(col.ColumnName, out var list)
-                    ? string.Join("；", list) : null;
-
-                <MudItem xs="12">
-                    @switch (col.DataType)
-                    {
-                        case EavDataTypes.Int:
-                            <NumberInputField T="long?"
-                                              Value="@GetLong(col.ColumnName)"
-                                              ValueChanged="@(v => SetField(col, v))"
-                                              Label="@ColLabel(col)"
-                                              Margin="Margin.Dense"
-                                              Error="@(errorText is not null)"
-                                              ErrorText="@errorText" />
-                            break;
-
-                        case EavDataTypes.Decimal:
-                            <NumberInputField T="decimal?"
-                                              Value="@GetDecimal(col.ColumnName)"
-                                              ValueChanged="@(v => SetField(col, v))"
-                                              Label="@ColLabel(col)"
-                                              Margin="Margin.Dense"
-                                              Error="@(errorText is not null)"
-                                              ErrorText="@errorText" />
-                            break;
-
-                        case EavDataTypes.Bool:
-                            <MudSelect T="bool?"
-                                       Value="@GetBoolNullable(col.ColumnName)"
-                                       ValueChanged="@(v => SetField(col, v ?? false))"
-                                       Label="@col.DisplayName"
-                                       Variant="Variant.Outlined"
-                                       Margin="Margin.Dense"
-                                       AnchorOrigin="Origin.BottomRight"
-                                       TransformOrigin="Origin.TopRight"
-                                       Clearable="!col.IsRequired"
-                                       FullWidth="@true">
-                                <MudSelectItem T="bool?" Value="true">是</MudSelectItem>
-                                <MudSelectItem T="bool?" Value="false">否</MudSelectItem>
-                            </MudSelect>
-                            break;
-
-                        case EavDataTypes.Date:
-                            <MudDatePicker Date="@GetDate(col.ColumnName)"
-                                           DateChanged="@((DateTime? v) => OnDateChanged(col, v))"
-                                           Label="@ColLabel(col)"
-                                           Variant="Variant.Outlined"
-                                           Margin="Margin.Dense"
-                                           Error="@(errorText is not null)"
-                                           ErrorText="@errorText"
-                                           FullWidth="@true" />
-                            break;
-
-                        case EavDataTypes.Time:
-                            <MudTimePicker Time="@GetTime(col.ColumnName)"
-                                           TimeChanged="@((TimeSpan? v) => OnTimeChanged(col, v))"
-                                           Label="@ColLabel(col)"
-                                           Variant="Variant.Outlined"
-                                           Margin="Margin.Dense"
-                                           Error="@(errorText is not null)"
-                                           ErrorText="@errorText"
-                                           FullWidth="@true" />
-                            break;
-
-                        case EavDataTypes.Datetime:
-                            <MudTextField T="string"
-                                          Value="@GetString(col.ColumnName)"
-                                          ValueChanged="@(v => SetField(col, v))"
-                                          Label="@(ColLabel(col) + "（ISO 8601）")"
-                                          Variant="Variant.Outlined"
-                                          Margin="Margin.Dense"
-                                          Error="@(errorText is not null)"
-                                          ErrorText="@errorText"
-                                          Immediate="true"
-                                          FullWidth="@true" />
-                            break;
-
-                        case EavDataTypes.SingleChoice when OptionsFor(col).Count > 0:
-                            <MudSelect T="string"
-                                       Value="@GetString(col.ColumnName)"
-                                       ValueChanged="@(v => SetField(col, v))"
-                                       Label="@ColLabel(col)"
-                                       Variant="Variant.Outlined"
-                                       Margin="Margin.Dense"
-                                       Error="@(errorText is not null)"
-                                       ErrorText="@errorText"
-                                       FullWidth="@true">
-                                @if (!col.IsRequired)
-                                {
-                                    <MudSelectItem T="string" Value="@("")">（未选择）</MudSelectItem>
-                                }
-                                @foreach (var opt in OptionsFor(col))
-                                {
-                                    <MudSelectItem T="string" Value="@opt.Value">@opt.Label</MudSelectItem>
-                                }
-                            </MudSelect>
-                            break;
-
-                        case EavDataTypes.Composite:
-                        case EavDataTypes.Json:
-                        case EavDataTypes.File:
-                            <MudTextField T="string"
-                                          Value="@GetJsonText(col.ColumnName)"
-                                          ValueChanged="@((string? v) => OnJsonChanged(col, v))"
-                                          Label="@(ColLabel(col) + "（JSON）")"
-                                          Variant="Variant.Outlined"
-                                          Margin="Margin.Dense"
-                                          Lines="4"
-                                          Error="@(errorText is not null)"
-                                          ErrorText="@errorText"
-                                          Immediate="true"
-                                          FullWidth="@true" />
-                            break;
-
-                        default:
-                            <MudTextField T="string"
-                                          Value="@GetString(col.ColumnName)"
-                                          ValueChanged="@(v => SetField(col, v))"
-                                          Label="@ColLabel(col)"
-                                          Variant="Variant.Outlined"
-                                          Margin="Margin.Dense"
-                                          Error="@(errorText is not null)"
-                                          ErrorText="@errorText"
-                                          Immediate="true"
-                                          FullWidth="@true" />
-                            break;
-                    }
-                </MudItem>
-            }
-        </MudGrid>
+        <DynamicForm @ref="_form"
+                     EntityType="@EntityType"
+                     EntityId="@(Edit?.EntityId ?? "")"
+                     Schema="@Schema"
+                     InitialValues="@Edit?.Properties"
+                     CompactLayout="true"
+                     HideSubmitButton="true"
+                     OnSubmit="HandleSubmitAsync" />
     </DialogContent>
 </DialogSky>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
 
-    [Parameter, EditorRequired] public string EntityType { get; set; } = "";
-    [Parameter, EditorRequired] public string EntityId { get; set; } = "";
-    [Parameter, EditorRequired] public string TableName { get; set; } = "";
-    [Parameter, EditorRequired] public CustomTableDetailDto TableDef { get; set; } = null!;
+    /// <summary>宿主节点 ID（= iNode Id）。</summary>
+    [Parameter, EditorRequired] public string InodeId { get; set; } = default!;
+
+    /// <summary>表格类型名。</summary>
+    [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
+
+    /// <summary>该类型的属性定义（列）。</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<AttributeSchemaDto> Schema { get; set; } = [];
 
     /// <summary>编辑的行；null 表示新增。</summary>
-    [Parameter] public CustomTableRowValue? EditRow { get; set; }
+    [Parameter] public InodeBindingDetailDto? Edit { get; set; }
 
-    /// <summary>新增行的初始排序号（通常为当前行数）。</summary>
-    [Parameter] public int NextRowOrder { get; set; }
-
-    private readonly Dictionary<string, object?> _fields = new();
-    private readonly Dictionary<string, List<string>> _errors = new();
-    private string? _serverError;
+    private DynamicForm? _form;
     private bool _saving;
+    private bool _submittedOk;
+    private string? _error;
 
-    private bool _isEdit => EditRow is not null;
-    private List<CustomTableColumnDto> _activeColumns = new();
+    private bool _isEdit => Edit is not null;
 
-    /// <summary>选项集 Id → [(Value, Label)]，供 single_choice 列引用选项集时使用。</summary>
-    private readonly Dictionary<string, List<(string Value, string Label)>> _optionSetOptions = new();
-
-    /// <summary>选项集 Id → 默认值（IsDefault 项的 Value）。</summary>
-    private readonly Dictionary<string, string> _optionSetDefaults = new();
-
-    protected override async Task OnInitializedAsync()
-    {
-        _activeColumns = TableDef.Columns
-            .OrderBy(c => c.DisplayOrder)
-            .ToList();
-
-        // 预载单选列引用的选项集（值 → 展示名）
-        foreach (var setId in _activeColumns
-            .Where(c => !string.IsNullOrEmpty(c.RefOptionSetId))
-            .Select(c => c.RefOptionSetId!)
-            .Distinct(StringComparer.Ordinal))
-        {
-            var detail = await Api.GetOptionSetAsync(setId);
-            if (detail is not null)
-            {
-                _optionSetOptions[setId] = detail.Items
-                    .OrderBy(i => i.DisplayOrder)
-                    .Select(i => (i.Value, i.Label))
-                    .ToList();
-
-                var defaultValue = detail.Items.FirstOrDefault(i => i.IsDefault)?.Value;
-                if (!string.IsNullOrEmpty(defaultValue))
-                    _optionSetDefaults[setId] = defaultValue;
-            }
-        }
-
-        if (EditRow?.Fields is not null)
-        {
-            var activeNames = _activeColumns.Select(c => c.ColumnName).ToHashSet();
-            // 只回显活动列：已删除列既不渲染也不能回传（后端按未知列拒绝）
-            foreach (var kv in EditRow.Fields.Where(kv => activeNames.Contains(kv.Key)))
-            {
-                _fields[kv.Key] = UnwrapValue(kv.Value);
-            }
-        }
-        else
-        {
-            // 新增行：日期 / 时间列默认取当前值，省去手工输入
-            var now = DateTime.Now;
-            foreach (var col in _activeColumns)
-            {
-                // 显式默认值优先；单选列退回选项集默认项
-                if (!string.IsNullOrWhiteSpace(col.DefaultValue))
-                {
-                    _fields[col.ColumnName] = col.DefaultValue;
-                    continue;
-                }
-                if (col.DataType == EavDataTypes.SingleChoice
-                    && col.RefOptionSetId is not null
-                    && _optionSetDefaults.TryGetValue(col.RefOptionSetId, out var setDefault))
-                {
-                    _fields[col.ColumnName] = setDefault;
-                    continue;
-                }
-
-                switch (col.DataType)
-                {
-                    case EavDataTypes.Date:
-                        _fields[col.ColumnName] = now.ToString("yyyy-MM-dd");
-                        break;
-
-                    case EavDataTypes.Time:
-                        _fields[col.ColumnName] =
-                            new TimeOnly(now.Hour, now.Minute, now.Second).ToString("HH:mm:ss");
-                        break;
-
-                    case EavDataTypes.Datetime:
-                        // 后端按 DateTimeOffset 解析，须带时区偏移
-                        _fields[col.ColumnName] =
-                            DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:sszzz");
-                        break;
-                }
-            }
-        }
-    }
-
-    // ============================================================
-    // 控件取值
-    // ============================================================
-
-    private string? GetString(string key)
-        => _fields.TryGetValue(key, out var v) ? v as string : null;
-
-    private long? GetLong(string key) => UnwrapValue(_fields.GetValueOrDefault(key)) switch
-    {
-        long l => l,
-        int i => i,
-        _ => null
-    };
-
-    private decimal? GetDecimal(string key) => UnwrapValue(_fields.GetValueOrDefault(key)) switch
-    {
-        decimal d => d,
-        double db => (decimal)db,
-        long l => l,
-        int i => i,
-        _ => null
-    };
-
-    private bool GetBool(string key)
-        => UnwrapValue(_fields.GetValueOrDefault(key)) is bool b && b;
-
-    // 可空版本：区分「已填 false（否）」与「未填写」
-    private bool? GetBoolNullable(string key)
-        => UnwrapValue(_fields.GetValueOrDefault(key)) is bool b ? b : null;
-
-    private DateTime? GetDate(string key)
-        => GetString(key) is { } s && DateOnly.TryParse(s, out var d)
-            ? d.ToDateTime(TimeOnly.MinValue)
-            : null;
-
-    private TimeSpan? GetTime(string key)
-        => GetString(key) is { } ts && TimeOnly.TryParse(ts, out var t)
-            ? t.ToTimeSpan()
-            : null;
-
-    private string GetJsonText(string key) => UnwrapValue(_fields.GetValueOrDefault(key)) switch
-    {
-        null => "",
-        JsonElement je => je.GetRawText(),
-        string s => s,
-        var other => JsonSerializer.Serialize(other)
-    };
-
-    // ============================================================
-    // 控件赋值
-    // ============================================================
-
-    private void SetField(CustomTableColumnDto col, object? value)
-    {
-        if (value is null || (value is string s && string.IsNullOrEmpty(s)))
-            _fields.Remove(col.ColumnName);
-        else
-            _fields[col.ColumnName] = value;
-
-        _serverError = null;
-        ValidateColumn(col);
-    }
-
-    private void OnDateChanged(CustomTableColumnDto col, DateTime? dt)
-        => SetField(col, dt.HasValue ? dt.Value.ToString("yyyy-MM-dd") : null);
-
-    private void OnTimeChanged(CustomTableColumnDto col, TimeSpan? ts)
-        => SetField(col, ts.HasValue
-            ? new TimeOnly(ts.Value.Hours, ts.Value.Minutes, ts.Value.Seconds).ToString("HH:mm:ss")
-            : null);
-
-    private void OnJsonChanged(CustomTableColumnDto col, string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            _fields.Remove(col.ColumnName);
-            _errors.Remove(col.ColumnName);
-            _serverError = null;
-            return;
-        }
-
-        try
-        {
-            using var doc = JsonDocument.Parse(text);
-            _fields[col.ColumnName] = doc.RootElement.Clone();
-            _errors.Remove(col.ColumnName);
-            _serverError = null;
-        }
-        catch (JsonException ex)
-        {
-            // 解析失败：报错但不污染已保存的值
-            _errors[col.ColumnName] = new List<string> { $"JSON 格式错误：{ex.Message}" };
-        }
-    }
-
-    // ============================================================
-    // 校验
-    // ============================================================
-
-    private void ValidateColumn(CustomTableColumnDto col)
-    {
-        _errors.Remove(col.ColumnName);
-        var value = _fields.GetValueOrDefault(col.ColumnName);
-        var errors = new List<string>();
-
-        var isNull = value is null;
-        var isEmptyString = value is string s && string.IsNullOrWhiteSpace(s);
-
-        if (col.IsRequired && col.DataType != EavDataTypes.Bool && (isNull || isEmptyString))
-        {
-            errors.Add("必填字段");
-        }
-        else if (!isNull && !isEmptyString)
-        {
-            errors.AddRange(ValidateByType(col, value!));
-
-            if (col.DataType == EavDataTypes.SingleChoice)
-            {
-                var options = OptionsFor(col);
-                var choiceText = value!.ToString() ?? "";
-                if (options.Count > 0 && options.All(o => o.Value != choiceText))
-                    errors.Add($"值必须是以下之一：" +
-                        string.Join("、", options.Select(o => o.Label)));
-            }
-        }
-
-        if (errors.Count > 0)
-            _errors[col.ColumnName] = errors;
-    }
-
-    private static IEnumerable<string> ValidateByType(CustomTableColumnDto col, object value)
-    {
-        switch (col.DataType)
-        {
-            case EavDataTypes.String:
-                foreach (var msg in FieldValidationRules.ValidateString(
-                    value.ToString() ?? "", col.ValidationRule, allowedValues: null))
-                    yield return msg;
-                break;
-
-            case EavDataTypes.Int:
-            case EavDataTypes.Decimal:
-                if (TryGetDecimal(value, out var d))
-                {
-                    if (col.DataType == EavDataTypes.Int && d != Math.Truncate(d))
-                        yield return "int 类型不接受小数";
-                    else
-                        foreach (var msg in FieldValidationRules.ValidateNumeric(d, col.ValidationRule))
-                            yield return msg;
-                }
-                else
-                {
-                    yield return "数值格式错误";
-                }
-                break;
-
-            case EavDataTypes.Date:
-                if (value is string ds && DateOnly.TryParse(ds, out var dt))
-                    foreach (var msg in FieldValidationRules.ValidateDate(dt, col.ValidationRule))
-                        yield return msg;
-                else
-                    yield return "日期格式错误（应为 yyyy-MM-dd）";
-                break;
-
-            case EavDataTypes.Time:
-                if (value is string ts && TimeOnly.TryParse(ts, out var t))
-                    foreach (var msg in FieldValidationRules.ValidateTime(t, col.ValidationRule))
-                        yield return msg;
-                else
-                    yield return "时间格式错误（应为 HH:mm:ss）";
-                break;
-
-            case EavDataTypes.Datetime:
-                if (!DateTimeOffset.TryParse(value.ToString(), out _))
-                    yield return "日期时间格式错误（应为 ISO 8601，如 2026-10-12T08:30:00+08:00）";
-                break;
-
-            // bool / single_choice / composite / json / file：控件或 JSON 解析已保证格式
-            default:
-                yield break;
-        }
-    }
-
-    private bool ValidateAll()
-    {
-        _errors.Clear();
-        foreach (var col in _activeColumns)
-            ValidateColumn(col);
-        return _errors.Count == 0;
-    }
-
-    // ============================================================
-    // 保存（行级增量 Upsert）
-    // ============================================================
-
+    /// <summary>点击对话框「保存」：交给 DynamicForm 校验，通过后走 HandleSubmitAsync。</summary>
     private async Task SaveAsync()
     {
-        _serverError = null;
-        if (!ValidateAll())
-        {
-            Snackbar.Add("存在校验错误，请先修正", Severity.Warning);
-            return;
-        }
-
-        var row = new CustomTableRowValue
-        {
-            RowId = EditRow?.RowId,
-            RowOrder = _isEdit ? EditRow!.RowOrder : NextRowOrder,
-            Fields = new Dictionary<string, object?>(_fields)
-        };
+        if (_form is null || _saving) return;
 
         _saving = true;
+        _submittedOk = false;
         try
         {
-            var (ok, error) = await Api.UpsertCustomTableRowAsync(
-                EntityType, EntityId, TableName, row);
-
-            if (ok)
-            {
-                Snackbar.Add("保存成功", Severity.Success);
-                MudDialog?.Close(DialogResult.Ok(true));
-                return;
-            }
-
-            // 后端信封错误形如 "cert_name: 值 ... 已存在（跨行唯一）"，尝试回填到对应列
-            _serverError = ApplyServerErrors(error);
+            await _form.SubmitAsync();
         }
         finally
         {
             _saving = false;
         }
+
+        if (_submittedOk)
+            MudDialog?.Close(DialogResult.Ok(true));
     }
 
-    /// <summary>把 "field: message" 形式的后端错误映射到字段；无法映射的汇总为顶部错误。</summary>
-    private string? ApplyServerErrors(string? error)
+    private async Task HandleSubmitAsync(Dictionary<string, object?> values)
     {
-        if (string.IsNullOrWhiteSpace(error)) return "保存失败";
-
-        var leftovers = new List<string>();
-        foreach (var part in error.Split(';', StringSplitOptions.RemoveEmptyEntries)
-                                  .Select(p => p.Trim()))
+        _error = null;
+        try
         {
-            var sep = part.IndexOf(':');
-            if (sep > 0)
+            if (Edit is not null)
             {
-                var field = part[..sep].Trim();
-                var message = part[(sep + 1)..].Trim();
-                if (_activeColumns.Any(c => c.ColumnName == field))
+                var (ok, error, _) = await Api.PatchInodeBindingAsync(
+                    InodeId, Edit.BindingId, values, Edit.UpdatedAt);
+                if (!ok)
                 {
-                    if (!_errors.TryGetValue(field, out var list))
-                        _errors[field] = list = new List<string>();
-                    list.Add(message);
-                    continue;
+                    _error = error ?? "保存失败";
+                    return;
                 }
+
+                _submittedOk = true;
+                Message.Success("已保存");
+                return;
             }
-            leftovers.Add(part);
-        }
 
-        return leftovers.Count > 0 ? string.Join("；", leftovers) : null;
-    }
-
-    // ============================================================
-    // 辅助
-    // ============================================================
-
-    /// <summary>加载数据为 JsonElement 时归一化为 CLR 类型，与校验/比较路径对齐。</summary>
-    private static object? UnwrapValue(object? value)
-    {
-        if (value is not JsonElement je) return value;
-        return je.ValueKind switch
-        {
-            JsonValueKind.Null => null,
-            JsonValueKind.String => je.GetString(),
-            // 任一分支显式转 object：否则条件运算符把 long 统一成 decimal，
-            // GetLong 的 long/int 模式匹配不上，int 字段回显为空
-            JsonValueKind.Number => je.TryGetInt64(out var l) ? (object)l : je.GetDecimal(),
-            JsonValueKind.True => true,
-            JsonValueKind.False => false,
-            _ => value   // Object / Array 保持 JsonElement
-        };
-    }
-
-    private static string ColLabel(CustomTableColumnDto col)
-        => col.IsRequired ? $"{col.DisplayName} *" : col.DisplayName;
-
-    private static bool TryGetDecimal(object? v, out decimal d)
-    {
-        switch (v)
-        {
-            case decimal dd: d = dd; return true;
-            case double db: d = (decimal)db; return true;
-            case int i: d = i; return true;
-            case long l: d = l; return true;
-            default: d = 0; return false;
-        }
-    }
-
-    /// <summary>单选列候选项：引用选项集优先，否则退回内联 AllowedValues。</summary>
-    private List<(string Value, string Label)> OptionsFor(CustomTableColumnDto col)
-    {
-        if (!string.IsNullOrEmpty(col.RefOptionSetId)
-            && _optionSetOptions.TryGetValue(col.RefOptionSetId, out var opts)
-            && opts.Count > 0)
-            return opts;
-
-        return ExtractAllowedValues(col.AllowedValues)
-            .Select(v => (v, v)).ToList();
-    }
-
-    private static List<string> ExtractAllowedValues(JsonElement? allowedValues)
-    {
-        var result = new List<string>();
-        if (allowedValues is JsonElement av && av.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var item in av.EnumerateArray())
+            // 新增：先建绑定（名称留空 → 服务端自动编号「行 N」），再写入属性值
+            var (bindingId, createError) = await Api.CreateInodeBindingAsync(
+                InodeId, EntityType, "");
+            if (bindingId is null)
             {
-                if (item.ValueKind == JsonValueKind.String)
-                    result.Add(item.GetString()!);
+                _error = createError ?? "新建行失败";
+                return;
             }
+
+            var (patched, patchError, _) = await Api.PatchInodeBindingAsync(
+                InodeId, bindingId, values);
+            if (!patched)
+            {
+                // 补偿：删除刚建的空行，避免留下无数据的残行
+                await Api.DeleteInodeBindingAsync(InodeId, bindingId);
+                _error = patchError ?? "保存失败";
+                return;
+            }
+
+            _submittedOk = true;
+            Message.Success("已新增一行");
         }
-        return result;
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
     }
 }

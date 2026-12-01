@@ -132,39 +132,6 @@ else if (Attribute.DataType is "json" or "file")
                   Immediate="true"
                   FullWidth="true" />
 }
-else if (Attribute.DataType == "composite")
-{
-    @if (Attribute.CompositeType is not null)
-    {
-        <MudText Typo="Typo.subtitle2" Class="mb-2">@DisplayLabel</MudText>
-
-        @if (HasSelfErrors)
-        {
-            <MudAlert Severity="Severity.Error" Class="mb-2">
-                <ul style="margin: 0; padding-left: 20px;">
-                    @foreach (var e in selfErrors)
-                    {
-                        <li>@e.Message</li>
-                    }
-                </ul>
-            </MudAlert>
-        }
-
-        <MudPaper Class="@CompositePaperClass" Outlined="true">
-            <CompositeFieldEditor TypeSchema="@Attribute.CompositeType"
-                                  BasePath=""
-                                  Value="@(Value as Dictionary<string, object?>)"
-                                  ValueChanged="@ValueChanged"
-                                  Errors="@NestedErrors" />
-        </MudPaper>
-    }
-}
-else if (Attribute.DataType == "table")
-{
-    <MudAlert Severity="Severity.Info">
-        @DisplayLabel 是表格——请使用下方的子表编辑区域
-    </MudAlert>
-}
 
 @code {
     [Parameter, EditorRequired] public AttributeSchemaDto Attribute { get; set; } = null!;

@@ -78,7 +78,7 @@ public static class NebulaGraphExtension
                 e.IsExternal = false;
             })
             .WithContainerRuntimeArgs("--hostname", "nebula-storaged0")
-            .WithContainerRuntimeArgs("--memory", "1g")
+            .WithContainerRuntimeArgs("--memory", "2g")
             // ★ 持久化卷：顶点/边数据的实际落盘位置，跨重启保留
             .WithVolume("nebula-storage-data", "/data/storage")
             .WaitFor(nebulaMetad0);
@@ -113,7 +113,7 @@ public static class NebulaGraphExtension
                 e.IsExternal = false;
             })
             .WithContainerRuntimeArgs("--hostname", "nebula-graphd")
-            .WithContainerRuntimeArgs("--memory", "1g")
+            .WithContainerRuntimeArgs("--memory", "2g")
             .WaitFor(nebulaStoraged0);
 
         // ========== Console ==========

@@ -12,7 +12,6 @@ namespace TreeGraph.Blazor.Tests;
 /// FieldValidationRulesTests 覆盖）：
 ///   - 必填检查 + single_choice 默认值放行
 ///   - int 拒绝小数（EavFieldValidator 独有）
-///   - 组合类型递归
 ///   - date / time / json 的解析失败
 ///   - IsEmpty 对空数组的处理
 /// </summary>
@@ -29,7 +28,6 @@ public class EavFieldValidatorTests
         bool isRequired = false,
         JsonElement? rule = null,
         JsonElement? allowedValues = null,
-        CompositeTypeSchemaDto? composite = null,
         OptionSetSchemaDto? optionSet = null)
         => new(
             AttributeName: "field",
@@ -41,31 +39,6 @@ public class EavFieldValidatorTests
             DisplayOrder: 0,
             AllowedValues: allowedValues,
             ValidationRule: rule,
-            CompositeType: composite,
-            OptionSet: optionSet);
-
-    private static CompositeTypeSchemaDto Composite(
-        params CompositeFieldSchemaDto[] fields)
-        => new("TestType", fields);
-
-    private static CompositeFieldSchemaDto Field(
-        string name,
-        string dataType,
-        bool isRequired = false,
-        bool isArray = false,
-        JsonElement? rule = null,
-        CompositeTypeSchemaDto? nested = null,
-        OptionSetSchemaDto? optionSet = null)
-        => new(
-            FieldName: name,
-            DisplayName: name,
-            DataType: dataType,
-            IsArray: isArray,
-            IsRequired: isRequired,
-            IsSearchable: true,
-            DisplayOrder: 0,
-            ValidationRule: rule,
-            NestedType: nested,
             OptionSet: optionSet);
 
     private static OptionSetSchemaDto OptionSet(
@@ -180,96 +153,6 @@ public class EavFieldValidatorTests
     public void NumericInput_BareDecimal_Passes()
     {
         var errors = _validator.Validate(Attr("decimal"), 5m);
-        Assert.Empty(errors);
-    }
-
-    // ============================================================
-    // 组合递归
-    // ============================================================
-
-    [Fact]
-    public void Composite_ValueNotDictionary_ReturnsError()
-    {
-        var composite = Composite(
-            Field("name", "string"));
-
-        var errors = _validator.Validate(
-            Attr("composite", composite: composite),
-            "not-a-dictionary");
-
-        Assert.Single(errors);
-        Assert.Contains("期望字典结构", errors[0].Message);
-    }
-
-    [Fact]
-    public void Composite_RequiredNestedField_Missing_ReturnsError()
-    {
-        var composite = Composite(
-            Field("name", "string", isRequired: true));
-
-        // ★ 修复：非空字典，仅缺目标字段
-        // （空字典会被 IsEmpty 判定为"整个 composite 未提供"，走顶层必填路径）
-        var dict = new Dictionary<string, object?> { ["unrelated"] = "x" };
-
-        var errors = _validator.Validate(
-            Attr("composite", composite: composite),
-            dict);
-
-        Assert.Single(errors);
-        Assert.Contains("name", errors[0].Path);
-        Assert.Contains("必填字段", errors[0].Message);
-    }
-
-    [Fact]
-    public void Composite_NestedSingleChoiceWithDefault_Missing_Passes()
-    {
-        var optionSet = OptionSet(("x", true));
-        var composite = Composite(
-            Field("choice", "single_choice",
-                isRequired: true, optionSet: optionSet));
-
-        // ★ 修复：非空字典，缺 choice 字段；因选项集有默认值 → 放行
-        var dict = new Dictionary<string, object?> { ["unrelated"] = "x" };
-
-        var errors = _validator.Validate(
-            Attr("composite", composite: composite),
-            dict);
-
-        Assert.Empty(errors);
-    }
-
-    [Fact]
-    public void Composite_ArrayFieldWithRequiredElements_Missing_ReturnsError()
-    {
-        var composite = Composite(
-            Field("items", "string", isRequired: true, isArray: true));
-
-        // ★ 修复：非空字典，缺 items 字段
-        var dict = new Dictionary<string, object?> { ["unrelated"] = "x" };
-
-        var errors = _validator.Validate(
-            Attr("composite", composite: composite),
-            dict);
-
-        Assert.Single(errors);
-        Assert.Contains("items", errors[0].Path);
-    }
-
-    [Fact]
-    public void Composite_ArrayFieldWithElements_ValidatesEach()
-    {
-        var composite = Composite(
-            Field("items", "string", isArray: true));
-
-        var dict = new Dictionary<string, object?>
-        {
-            ["items"] = new List<object?> { "a", "b", "c" }
-        };
-
-        var errors = _validator.Validate(
-            Attr("composite", composite: composite),
-            dict);
-
         Assert.Empty(errors);
     }
 

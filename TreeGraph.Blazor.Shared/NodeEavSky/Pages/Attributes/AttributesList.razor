@@ -149,20 +149,6 @@ else
                     </MudChip>
                 </MudTd>
                 <MudTd>
-                    @if (context.RefCompositeTypeId is not null)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Dark"
-                                 Class="mr-1">
-                            组合: @context.CompositeTypeName
-                        </MudChip>
-                    }
-                    @if (context.RefTableDefinitionId is not null)
-                    {
-                        <MudChip T="string" Size="Size.Small" Color="Color.Info"
-                                 Class="mr-1">
-                            表: @context.TableName
-                        </MudChip>
-                    }
                     @if (context.RefOptionSetId is not null)
                     {
                         <MudChip T="string" Size="Size.Small" Color="Color.Secondary">

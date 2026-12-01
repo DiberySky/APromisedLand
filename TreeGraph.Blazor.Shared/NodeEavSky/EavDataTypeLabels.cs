@@ -16,8 +16,6 @@ public static class EavDataTypeLabels
         EavDataTypes.Time => "时间",
         EavDataTypes.File => "文件",
         EavDataTypes.Json => "JSON",
-        EavDataTypes.Composite => "组合类型",
-        EavDataTypes.Table => "表格",
         EavDataTypes.SingleChoice => "单选",
         EavDataTypes.Location => "位置",
         EavDataTypes.PropertyTree => "属性树",
@@ -25,14 +23,9 @@ public static class EavDataTypeLabels
         _ => dataType ?? ""
     };
 
-    /// <summary>
-    /// 按宿主位置生成类型下拉选项（过滤与顺序均派生自 EavDataTypes.Catalog）。
-    /// 容器不进容器：composite / table 仅 TopLevel；file / location 仅 TopLevel；
-    /// single_choice 不进 TableColumn。
-    /// </summary>
-    public static IReadOnlyList<(string Value, string Label)> OptionsFor(EavHost host)
+    /// <summary>属性可用类型下拉选项（顺序派生自 EavDataTypes.Catalog）。</summary>
+    public static IReadOnlyList<(string Value, string Label)> Options
         => EavDataTypes.Catalog.Values
-            .Where(t => t.Hosts.HasFlag(host))
             .Select(t => (t.Value, GetLabel(t.Value)))
             .ToArray();
 }

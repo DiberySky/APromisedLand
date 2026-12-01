@@ -73,12 +73,6 @@
                     选项: @context.OptionSet.Items.Count 项
                 </MudChip>
             }
-            @if (context.CompositeType is not null)
-            {
-                <MudChip T="string" Size="Size.Small" Color="Color.Tertiary">
-                    组合: @context.CompositeType.Fields.Count 字段
-                </MudChip>
-            }
         </MudTd>
     </RowTemplate>
     <NoRecordsContent>

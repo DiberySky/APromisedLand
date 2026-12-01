@@ -465,35 +465,6 @@ public sealed class SourceTextBuilder
         return new EntitySourceText(entityId, entityType, text, hash, attrPayload, attrNums);
     }
 
-    /// <summary>
-    /// 构造单个表格行的独立向量文本（v4，键值行统一 name = value）。
-    /// hostNodeText 非空时前置宿主 path_view（等号格式）；row 所属属性定义反查显示名作为表格标题。
-    /// 仅当行有实际内容（FormatTableRow 非空）时返回文本，否则返回 null。
-    /// （internal：行同步与单元测试直接调用）
-    /// </summary>
-    internal async Task<EntitySourceText?> BuildRowTextAsync(
-        CustomTableRow row, string? hostNodeText, CancellationToken ct = default)
-    {
-        var def = await _db.AttributeCatalog
-            .AsNoTracking()
-            .FirstOrDefaultAsync(a => a.AttributeId == row.AttributeId, ct);
-        var tableName = def?.DisplayName ?? row.AttributeId;
-
-        var rowContent = FormatTableRow(row.RowData);
-        if (string.IsNullOrWhiteSpace(rowContent)) return null;
-
-        var lines = new List<string>();
-        if (!string.IsNullOrWhiteSpace(hostNodeText))
-            lines.Add(hostNodeText);
-        lines.Add($"类型{EavSeparator}{row.ParentEntityType}");
-        lines.Add($"表格{EavSeparator}{tableName}");
-        lines.Add($"行{EavSeparator}{rowContent}");
-
-        var text = string.Join("；", lines);
-        var hash = ComputeHash(text);
-        return new EntitySourceText(row.RowId, row.ParentEntityType, text, hash);
-    }
-
     private static string? FormatValue(AttributeValue v)
     {
         if (!string.IsNullOrWhiteSpace(v.ValueString)) return v.ValueString;
@@ -503,25 +474,6 @@ public sealed class SourceTextBuilder
         if (v.ValueDatetime.HasValue) return v.ValueDatetime.Value.ToString("yyyy-MM-dd HH:mm");
         if (v.ValueJsonb is not null) return v.ValueJsonb.RootElement.GetRawText();
         return null;
-    }
-
-    private static string FormatTableRow(System.Text.Json.JsonDocument rowData)
-    {
-        var parts = new List<string>();
-        foreach (var prop in rowData.RootElement.EnumerateObject())
-        {
-            var val = prop.Value.ValueKind switch
-            {
-                System.Text.Json.JsonValueKind.String => prop.Value.GetString(),
-                System.Text.Json.JsonValueKind.Number => prop.Value.GetRawText(),
-                System.Text.Json.JsonValueKind.True => "是",
-                System.Text.Json.JsonValueKind.False => "否",
-                _ => null
-            };
-            if (!string.IsNullOrWhiteSpace(val))
-                parts.Add($"{prop.Name}={val}");
-        }
-        return string.Join("，", parts);
     }
 
     /// <summary>SHA256 内容指纹（十六进制小写）。</summary>

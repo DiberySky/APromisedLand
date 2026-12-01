@@ -9,5 +9,6 @@ public record EntityTypeSummaryDto(
     int AttributeCount,
     int SearchableAttributeCount,
     string? FirstDisplayName,
-    string? EntityTypeId = null,     // 新增
-    string? DisplayName = null);     // 新增
+    string? EntityTypeId = null,
+    string? DisplayName = null,
+    string Kind = "manual");

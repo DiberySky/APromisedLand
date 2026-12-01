@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using TreeGraph.Persistence.NodeEavSky.Entities;
 using TreeGraph.Shared.NodeEavSky;
 
 namespace TreeGraph.GraphSync.SpaceNode;
@@ -49,31 +48,6 @@ public static class SpaceNodeTagProjector
     /// <summary>Tag 名最大长度（超限截断 + "_" + 8 位 hash）。</summary>
     public const int MaxTagNameLength = 96;
 
-    /// <summary>列名最大长度（同套规则）。</summary>
-    public const int MaxColumnNameLength = 64;
-
-    /// <summary>系统列（派生 Tag 列名与之冲突时跳过该列）。</summary>
-    public static readonly HashSet<string> SystemColumns =
-        new(StringComparer.Ordinal) { "name", "node_type", "is_archived" };
-
-    /// <summary>字段类型 → Nebula 列类型；不在表内的类型（json 及任何未知类型）不投影。</summary>
-    private static readonly IReadOnlyDictionary<string, string> TypeMap =
-        new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            [EavDataTypes.String] = "string",
-            [EavDataTypes.SingleChoice] = "string",
-            [EavDataTypes.Int] = "int64",
-            [EavDataTypes.Decimal] = "double",
-            [EavDataTypes.Bool] = "bool",
-            [EavDataTypes.Date] = "date",
-            [EavDataTypes.Time] = "time",
-            [EavDataTypes.Datetime] = "timestamp"
-        };
-
-    /// <summary>组合字段可投影性：类型在映射表内、非数组。</summary>
-    public static bool IsProjectable(CompositeFieldDefinition field)
-        => !field.IsArray && TypeMap.ContainsKey(field.DataType);
-
     /// <summary>规范化后的 Tag 名是否命中系统 Tag（命中 → 拒绝投影）。</summary>
     public static bool IsSystemTag(string normalizedTagName)
         => GraphNaming.AllNodeTags.Contains(normalizedTagName, StringComparer.Ordinal);
@@ -92,49 +66,6 @@ public static class SpaceNodeTagProjector
 
         var hashed = $"{baseName}_{Hash8(sourceAttributeId)}";
         return isTaken(hashed) ? null : hashed;
-    }
-
-    /// <summary>
-    /// 投影组合类型字段 → Tag schema 快照。
-    /// 顶层字段级筛选：仅 <see cref="IsProjectable"/> 的字段入列；
-    /// 系统列冲突跳过该列并记入 Skipped；列名互相冲突后到列加 "_" + 8 位 hash（FieldId）。
-    /// </summary>
-    public static TagProjectionSchema ProjectSchema(IEnumerable<CompositeFieldDefinition> fields)
-    {
-        var columns = new List<ProjectedColumn>();
-        var skipped = new List<SkippedColumn>();
-        var taken = new HashSet<string>(StringComparer.Ordinal);
-
-        foreach (var field in fields.OrderBy(f => f.DisplayOrder).ThenBy(f => f.FieldId))
-        {
-            if (!IsProjectable(field))
-            {
-                skipped.Add(new SkippedColumn(field.FieldName, "unsupported_type"));
-                continue;
-            }
-
-            var name = Normalize(field.FieldName, MaxColumnNameLength - 9);
-            if (SystemColumns.Contains(name))
-            {
-                skipped.Add(new SkippedColumn(name, "system_column"));
-                continue;
-            }
-            if (taken.Contains(name))
-            {
-                var hashed = $"{name}_{Hash8(field.FieldId)}";
-                if (taken.Contains(hashed))
-                {
-                    skipped.Add(new SkippedColumn(name, "name_conflict"));
-                    continue;
-                }
-                name = hashed;
-            }
-
-            taken.Add(name);
-            columns.Add(new ProjectedColumn(name, TypeMap[field.DataType], field.FieldName));
-        }
-
-        return new TagProjectionSchema(columns, skipped);
     }
 
     /// <summary>规范化：小写；非 [a-z0-9_] → '_'；数字开头加 "t_"；超 maxLength 截断。</summary>

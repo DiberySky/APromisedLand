@@ -15,8 +15,7 @@ namespace TreeGraph.Api.SpaceSky.Controllers;
 [ApiController]
 [Route("[controller]")]
 public class SpaceController(
-    TreeGraphDbContext db, IEventPublisher publisher,
-    TagProjectionService tagProjections) : ControllerBase
+    TreeGraphDbContext db, IEventPublisher publisher) : ControllerBase
 {
     // GET /Space
     [HttpGet]
@@ -67,9 +66,6 @@ public class SpaceController(
         await db.SaveChangesAsync(cancellationToken);
 
         // 内置边类型不再随空间创建自动补种：由「关系设置 → 创建默认边（预置关系）」按需创建
-
-        // 核心补齐新空间的投影账本；图 schema 由 SyncServices 消费下方事件后幂等对齐。
-        await tagProjections.BackfillAsync(space.Id, cancellationToken);
 
         // ★ 语义搜索：空间根节点新增 → 即时同步向量（消费端幂等；根节点 isSpaceNode 无节点向量，仅占位）
         await publisher.Publish(new InodeChangedEvent

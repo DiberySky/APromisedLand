@@ -3,21 +3,6 @@ using TreeGraph.Api.NodeEavSky.Services;
 
 namespace TreeGraph.Api.Tests.Fixtures;
 
-public sealed class InMemoryCompositeTypeCache : ICompositeTypeCache
-{
-    private readonly Dictionary<string, CompositeTypeDefinition> _types = new();
-
-    public void Add(CompositeTypeDefinition type) => _types[type.CompositeTypeId] = type;
-    public void Clear() => _types.Clear();
-
-    public CompositeTypeDefinition GetType(string id)
-        => _types.TryGetValue(id, out var t)
-            ? t
-            : throw new KeyNotFoundException($"CompositeType {id} 不存在");
-
-    public void Invalidate(string id) => _types.Remove(id);
-}
-
 public sealed class InMemoryOptionSetCache : IOptionSetCache
 {
     private readonly Dictionary<string, OptionSet> _sets = new();

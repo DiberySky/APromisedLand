@@ -28,8 +28,7 @@ public class DynamicFormResponsiveTests : BunitTestBase {
             IsSortable: false,
             DisplayOrder: i,
             AllowedValues: null,
-            ValidationRule: null,
-            CompositeType: null)).ToList();
+            ValidationRule: null)).ToList();
     }
 
     [Fact]

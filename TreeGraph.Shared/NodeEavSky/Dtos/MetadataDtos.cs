@@ -24,166 +24,12 @@ public class CreateAttributeRequest
     /// <summary>是否在列表表格默认展示（管理级配置，默认显示）。</summary>
     public bool IsListVisible { get; set; } = true;
     public int DisplayOrder { get; set; }
-    public string? RefCompositeTypeId { get; set; }
-    public string? RefTableDefinitionId { get; set; }
 
     public string? RefOptionSetId { get; set; }
     public string? DefaultValue { get; set; }
 
     public JsonElement? AllowedValues { get; set; }
     public JsonElement? ValidationRule { get; set; }
-}
-
-public class CreateCompositeTypeRequest
-{
-    public string TypeName { get; set; } = "";
-    public string DisplayName { get; set; } = "";
-}
-
-public class CreateCompositeFieldRequest
-{
-    public string FieldName { get; set; } = "";
-    public string DisplayName { get; set; } = "";
-    public string DataType { get; set; } = "string";
-    public string? RefOptionSetId { get; set; }
-    public bool IsArray { get; set; }
-    public bool IsRequired { get; set; }
-    public bool IsSearchable { get; set; }
-    public bool IsSortable { get; set; }
-    public int DisplayOrder { get; set; }
-    public string? DefaultValue { get; set; }
-    public JsonElement? AllowedValues { get; set; }
-    public JsonElement? ValidationRule { get; set; }
-}
-
-public class CreateCustomTableRequest
-{
-    public string TableName { get; set; } = "";
-    public string DisplayName { get; set; } = "";
-    public int DisplayOrder { get; set; }
-
-    /// <summary>时序记录表：创建时服务端预置时间维度列（第 1 列日期、可选第 2 列时间），此后锁定。</summary>
-    public bool IsRecordTable { get; set; }
-
-    /// <summary>时序记录表是否包含时间列（仅 IsRecordTable = true 时生效，默认 true）。</summary>
-    public bool HasTimeColumn { get; set; } = true;
-}
-
-public class CreateTableColumnRequest
-{
-    public string ColumnName { get; set; } = "";
-    public string DisplayName { get; set; } = "";
-    public string DataType { get; set; } = "string";
-    /// <summary>single_choice 可选：引用选项集；为空则使用内联 AllowedValues。</summary>
-    public string? RefOptionSetId { get; set; }
-    public bool IsRequired { get; set; }
-    public bool IsSearchable { get; set; }
-    public bool IsSortable { get; set; }
-    public bool IsUnique { get; set; }
-    /// <summary>是否在行列表默认展示（管理级配置，默认显示）。</summary>
-    public bool IsListVisible { get; set; } = true;
-    public int DisplayOrder { get; set; }
-    public string? DefaultValue { get; set; }
-    public JsonElement? AllowedValues { get; set; }
-    public JsonElement? ValidationRule { get; set; }
-}
-
-public record CompositeTypeDetailDto(
-    string CompositeTypeId,
-    string TypeName,
-    string DisplayName,
-    int Version,
-    IReadOnlyList<CompositeFieldDetailDto> Fields,
-    int DisplayOrder = 0);
-
-public record CompositeFieldDetailDto(
-    string FieldId,
-    string FieldName,
-    string DisplayName,
-    string DataType,
-    string? RefCompositeTypeId,
-    bool IsArray,
-    bool IsRequired,
-    bool IsSearchable,
-    bool IsSortable,
-    int DisplayOrder,
-    string? DefaultValue,
-    JsonElement? AllowedValues,
-    JsonElement? ValidationRule,
-    string? RefOptionSetId = null,
-    string? OptionSetName = null,
-    string? OptionSetDisplayName = null);
-
-public class UpdateCompositeTypeRequest
-{
-    public string? DisplayName { get; set; }
-    public int? DisplayOrder { get; set; }
-}
-
-public class UpdateCompositeFieldRequest
-{
-    public string? DisplayName { get; set; }
-    public bool? IsRequired { get; set; }
-    public bool? IsSearchable { get; set; }
-    public bool? IsSortable { get; set; }
-    public int? DisplayOrder { get; set; }
-    public string? DefaultValue { get; set; }
-    public JsonElement? AllowedValues { get; set; }
-    public JsonElement? ValidationRule { get; set; }
-
-    public string? RefOptionSetId { get; set; }
-    public bool ClearRefOptionSetId { get; set; }
-}
-
-public record CustomTableDetailDto(
-    string TableDefinitionId,
-    string TableName,
-    string DisplayName,
-    int Version,
-    int DisplayOrder,
-    IReadOnlyList<CustomTableColumnDto> Columns,
-    bool IsRecordTable = false,
-    bool HasTimeColumn = false);
-
-public record CustomTableColumnDto(
-    string ColumnId,
-    string ColumnName,
-    string DisplayName,
-    string DataType,
-    string? RefCompositeTypeId,
-    bool IsRequired,
-    bool IsSearchable,
-    bool IsSortable,
-    bool IsUnique,
-    int DisplayOrder,
-    string? DefaultValue,
-    JsonElement? AllowedValues,
-    JsonElement? ValidationRule,
-    bool IsListVisible = true,
-    string? RefOptionSetId = null,
-    string? OptionSetName = null,
-    string? OptionSetDisplayName = null);
-
-public class UpdateCustomTableRequest
-{
-    public string? DisplayName { get; set; }
-    public int? DisplayOrder { get; set; }
-}
-
-public class UpdateTableColumnRequest
-{
-    public string? DisplayName { get; set; }
-    public bool? IsRequired { get; set; }
-    public bool? IsSearchable { get; set; }
-    public bool? IsSortable { get; set; }
-    public bool? IsUnique { get; set; }
-    public bool? IsListVisible { get; set; }
-    public int? DisplayOrder { get; set; }
-    public string? DefaultValue { get; set; }
-    public JsonElement? AllowedValues { get; set; }
-    public JsonElement? ValidationRule { get; set; }
-    /// <summary>single_choice 引用选项集；null=不修改，空串=清空（改用内联选项）。</summary>
-    public string? RefOptionSetId { get; set; }
 }
 
 public record AttributeDetailDto(
@@ -202,13 +48,6 @@ public record AttributeDetailDto(
     DateTimeOffset UpdatedAt,
     JsonElement? AllowedValues,
     JsonElement? ValidationRule,
-    string? RefCompositeTypeId,
-    string? CompositeTypeName,
-    string? CompositeTypeDisplayName,
-    string? RefTableDefinitionId,
-    string? TableName,
-    string? TableDisplayName,
-    bool IsRecordMode,
     string? RefOptionSetId,
     string? OptionSetName,
     string? OptionSetDisplayName,
@@ -226,11 +65,7 @@ public class UpdateAttributeRequest
     public JsonElement? AllowedValues { get; set; }
     public JsonElement? ValidationRule { get; set; }
 
-    public string? RefCompositeTypeId { get; set; }
-    public string? RefTableDefinitionId { get; set; }
     public string? RefOptionSetId { get; set; }
 
-    public bool ClearRefCompositeTypeId { get; set; }
-    public bool ClearRefTableDefinitionId { get; set; }
     public bool ClearRefOptionSetId { get; set; }
 }

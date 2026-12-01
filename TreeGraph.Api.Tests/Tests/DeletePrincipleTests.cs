@@ -34,41 +34,6 @@ public class DeletePrincipleTests : IntegrationTestBase
 
     // ---------- 元数据构造辅助 ----------
 
-    private async Task<string> CreateTableAsync(string tableName)
-    {
-        var resp = await Client.PostAsJsonAsync(
-            "/api/eav/metadata/custom-tables",
-            new { tableName, displayName = tableName });
-        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-        return (await resp.Content.ReadEavAsync<TableIdResponse>())!.TableDefinitionId;
-    }
-
-    private async Task<string> CreateTableColumnAsync(
-        string tableId, string columnName)
-    {
-        var resp = await Client.PostAsJsonAsync(
-            $"/api/eav/metadata/custom-tables/{tableId}/columns",
-            new { columnName, displayName = columnName, dataType = "string", displayOrder = 0 });
-        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-        return (await resp.Content.ReadEavAsync<ColumnIdResponse>())!.ColumnId;
-    }
-
-    private async Task<string> CreateTableAttributeAsync(string attributeName, string tableId)
-    {
-        var resp = await Client.PostAsJsonAsync(
-            "/api/eav/metadata/attributes",
-            new
-            {
-                entityType = EntityType,
-                attributeName,
-                displayName = attributeName,
-                dataType = "table",
-                refTableDefinitionId = tableId
-            });
-        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-        return (await resp.Content.ReadEavAsync<AttrIdResponse>())!.AttributeId;
-    }
-
     private async Task<string> CreateStringAttributeAsync(string attributeName)
     {
         var resp = await Client.PostAsJsonAsync(
@@ -82,122 +47,6 @@ public class DeletePrincipleTests : IntegrationTestBase
             });
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         return (await resp.Content.ReadEavAsync<AttrIdResponse>())!.AttributeId;
-    }
-
-    private async Task<string> CreateCompositeTypeAsync(string typeName)
-    {
-        var resp = await Client.PostAsJsonAsync(
-            "/api/eav/metadata/composite-types",
-            new { typeName, displayName = typeName });
-        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-        return (await resp.Content.ReadEavAsync<CompositeTypeIdResponse>())!.CompositeTypeId;
-    }
-
-    private async Task AddCompositeFieldAsync(string typeId, string fieldName)
-    {
-        var resp = await Client.PostAsJsonAsync(
-            $"/api/eav/metadata/composite-types/{typeId}/fields",
-            new { fieldName, displayName = fieldName, dataType = "string", displayOrder = 0 });
-        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-    }
-
-    private async Task<CustomTableDetailDto> GetTableAsync(string tableId)
-    {
-        var resp = await Client.GetAsync($"/api/eav/metadata/custom-tables/{tableId}");
-        resp.EnsureSuccessStatusCode();
-        return (await resp.Content.ReadEavAsync<CustomTableDetailDto>())!;
-    }
-
-    private async Task<CompositeTypeDetailDto> GetCompositeTypeAsync(string typeId)
-    {
-        var resp = await Client.GetAsync($"/api/eav/metadata/composite-types/{typeId}");
-        resp.EnsureSuccessStatusCode();
-        return (await resp.Content.ReadEavAsync<CompositeTypeDetailDto>())!;
-    }
-
-    // ============================================================
-    // 表格：列 / 行数据
-    // ============================================================
-
-    [Fact]
-    public async Task DeleteCustomTable_WhenColumnsRemain_Returns400()
-    {
-        await EnsureEntityTypeAsync();
-        var tableId = await CreateTableAsync("del_t_with_col");
-        await CreateTableColumnAsync(tableId, "note");
-
-        var resp = await Client.DeleteAsync(
-            $"/api/eav/metadata/custom-tables/{tableId}");
-        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
-        Assert.Contains("列", await resp.Content.ReadAsStringAsync());
-
-        // 表与列都还在（未级联删除）
-        var table = await GetTableAsync(tableId);
-        var col = table.Columns.Single();
-        Assert.Equal("note", col.ColumnName);
-
-        // 子项清空后即可删除本项
-        Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync(
-            $"/api/eav/metadata/custom-tables/{tableId}/columns/{col.ColumnId}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync(
-            $"/api/eav/metadata/custom-tables/{tableId}")).StatusCode);
-    }
-
-    [Fact]
-    public async Task DeleteTableColumn_WhenRowDataExists_Returns400()
-    {
-        await EnsureEntityTypeAsync();
-        const string tableName = "del_t_col_data";
-        var tableId = await CreateTableAsync(tableName);
-        var colId = await CreateTableColumnAsync(tableId, "note");
-        await CreateTableAttributeAsync(tableName, tableId);
-
-        // 写一行，使该列产生数据
-        var rowResp = await Client.PutAsJsonAsync(
-            $"/api/eav/{EntityType}/entities/{GuidFromInt(97401)}/tables/{tableName}/rows",
-            new
-            {
-                rowId = (string?)null,
-                rowOrder = 1,
-                fields = new Dictionary<string, object?> { ["note"] = "x" }
-            });
-        Assert.Equal(HttpStatusCode.NoContent, rowResp.StatusCode);
-
-        var resp = await Client.DeleteAsync(
-            $"/api/eav/metadata/custom-tables/{tableId}/columns/{colId}");
-        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
-        Assert.Contains("行数据", await resp.Content.ReadAsStringAsync());
-
-        // 列未被删除
-        var table = await GetTableAsync(tableId);
-        Assert.Contains(table.Columns, c => c.ColumnId == colId);
-    }
-
-    // ============================================================
-    // 组合类型：字段
-    // ============================================================
-
-    [Fact]
-    public async Task DeleteCompositeType_WhenFieldsRemain_Returns400()
-    {
-        await EnsureEntityTypeAsync();
-        var typeId = await CreateCompositeTypeAsync("del_ct_with_field");
-        await AddCompositeFieldAsync(typeId, "f1");
-
-        var resp = await Client.DeleteAsync(
-            $"/api/eav/metadata/composite-types/{typeId}");
-        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
-        Assert.Contains("字段", await resp.Content.ReadAsStringAsync());
-
-        // 类型与字段都还在
-        var type = await GetCompositeTypeAsync(typeId);
-        var field = type.Fields.Single();
-
-        // 子项清空后即可删除本项
-        Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync(
-            $"/api/eav/metadata/composite-types/{typeId}/fields/{field.FieldId}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync(
-            $"/api/eav/metadata/composite-types/{typeId}")).StatusCode);
     }
 
     // ============================================================
@@ -509,5 +358,5 @@ public class DeletePrincipleTests : IntegrationTestBase
     private sealed record TableIdResponse(string TableDefinitionId);
     private sealed record ColumnIdResponse(string ColumnId);
     private sealed record AttrIdResponse(string AttributeId);
-    private sealed record CompositeTypeIdResponse(string CompositeTypeId);
+
 }

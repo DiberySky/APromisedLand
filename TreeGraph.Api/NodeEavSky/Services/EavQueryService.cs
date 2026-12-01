@@ -13,19 +13,15 @@ public class EavQueryService
 {
     private readonly TreeGraphDbContext _db;
     private readonly IAttributeCache _attrCache;
-    private readonly ICompositeTypeCache _compositeCache;
     private readonly EavReadService _readService;
-    private readonly CompositeValueService _composite;
 
     public EavQueryService(
-        TreeGraphDbContext db, IAttributeCache attrCache, ICompositeTypeCache compositeCache,
-        EavReadService readService, CompositeValueService composite)
+        TreeGraphDbContext db, IAttributeCache attrCache,
+        EavReadService readService)
     {
         _db = db;
         _attrCache = attrCache;
-        _compositeCache = compositeCache;
         _readService = readService;
-        _composite = composite;
     }
 
     public async Task<PagedResult<string>> FilterEntityIdsAsync(
@@ -245,9 +241,6 @@ public class EavQueryService
     private IQueryable<string> BuildSingleFilterQuery(
         AttributeDefinition def, AttributeFilter filter)
     {
-        if (def.DataType == EavDataTypes.Composite)
-            return BuildCompositeFilterQuery(def, filter);
-
         if (def.DataType == EavDataTypes.Json)
             return BuildJsonFilterQuery(def, filter);
 
@@ -675,177 +668,6 @@ public class EavQueryService
                                    && x.ValueTime <= TimeOnly.Parse(f.Value2!.ToString()!)),
             _ => throw new NotSupportedException($"不支持的运算符: {f.Operator}")
         };
-    }
-
-    // ============================================================
-    // 组合类型查询
-    // ============================================================
-
-    private IQueryable<string> BuildCompositeFilterQuery(
-        AttributeDefinition def, AttributeFilter filter)
-    {
-        if (string.IsNullOrEmpty(filter.FieldPath))
-            throw new ArgumentException("组合类型查询必须指定 FieldPath");
-
-        var fieldPath = filter.FieldPath.Split('.');
-        var fieldDef = ResolveCompositeField(def, fieldPath)
-            ?? throw new ArgumentException($"未知字段: {filter.FieldPath}");
-
-        if (!fieldDef.IsSearchable)
-            throw new ArgumentException($"字段不可搜索: {filter.FieldPath}");
-
-        if (fieldPath.Length > 2)
-            throw new NotSupportedException("组合类型查询最多支持两层字段路径");
-
-        var query = _db.AttributeValues
-            .Where(v => v.AttributeId == def.AttributeId);
-
-        var fieldName = fieldPath[0];
-
-        if (fieldPath.Length == 1)
-        {
-            // ★ 方案A：组合内 decimal 恒为裸数值 JSONB
-            query = fieldDef.DataType switch
-            {
-                EavDataTypes.Int => filter.Operator switch
-                {
-                    "eq" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetInt64() == ToInt64(filter.Value)),
-                    "gt" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetInt64() > ToInt64(filter.Value)),
-                    "gte" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetInt64() >= ToInt64(filter.Value)),
-                    "lt" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetInt64() < ToInt64(filter.Value)),
-                    "lte" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetInt64() <= ToInt64(filter.Value)),
-                    _ => throw new NotSupportedException($"不支持的运算符: {filter.Operator}")
-                },
-                EavDataTypes.Decimal => filter.Operator switch
-                {
-                    "eq" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetDecimal() == ToDecimal(filter.Value)),
-                    "gt" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetDecimal() > ToDecimal(filter.Value)),
-                    "gte" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetDecimal() >= ToDecimal(filter.Value)),
-                    "lt" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetDecimal() < ToDecimal(filter.Value)),
-                    "lte" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetDecimal() <= ToDecimal(filter.Value)),
-                    _ => throw new NotSupportedException($"不支持的运算符: {filter.Operator}")
-                },
-                _ => ApplyJsonbStringFilter(query, fieldName, filter)
-            };
-        }
-        else
-        {
-            var nestedName = fieldPath[1];
-
-            query = fieldDef.DataType switch
-            {
-                EavDataTypes.Int => filter.Operator switch
-                {
-                    "eq" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetProperty(nestedName)
-                        .GetInt64() == ToInt64(filter.Value)),
-                    "gt" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetProperty(nestedName)
-                        .GetInt64() > ToInt64(filter.Value)),
-                    "gte" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetProperty(nestedName)
-                        .GetInt64() >= ToInt64(filter.Value)),
-                    "lt" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetProperty(nestedName)
-                        .GetInt64() < ToInt64(filter.Value)),
-                    "lte" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetProperty(nestedName)
-                        .GetInt64() <= ToInt64(filter.Value)),
-                    _ => throw new NotSupportedException($"不支持的运算符: {filter.Operator}")
-                },
-                EavDataTypes.Decimal => filter.Operator switch
-                {
-                    "eq" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetProperty(nestedName)
-                        .GetDecimal() == ToDecimal(filter.Value)),
-                    "gt" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetProperty(nestedName)
-                        .GetDecimal() > ToDecimal(filter.Value)),
-                    "gte" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetProperty(nestedName)
-                        .GetDecimal() >= ToDecimal(filter.Value)),
-                    "lt" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetProperty(nestedName)
-                        .GetDecimal() < ToDecimal(filter.Value)),
-                    "lte" => query.Where(v => v.ValueJsonb!.RootElement
-                        .GetProperty(fieldName).GetProperty(nestedName)
-                        .GetDecimal() <= ToDecimal(filter.Value)),
-                    _ => throw new NotSupportedException($"不支持的运算符: {filter.Operator}")
-                },
-                _ => ApplyJsonbStringFilterNested(query, fieldName, nestedName, filter)
-            };
-        }
-
-        return query.Select(v => v.EntityId).Distinct();
-    }
-
-    private static IQueryable<AttributeValue> ApplyJsonbStringFilter(
-        IQueryable<AttributeValue> query, string fieldName, AttributeFilter filter)
-    {
-        var strValue = filter.Value?.ToString() ?? "";
-        return filter.Operator switch
-        {
-            "eq" => query.Where(v => v.ValueJsonb!.RootElement
-                .GetProperty(fieldName).GetString() == strValue),
-            "like" => query.Where(v => v.ValueJsonb!.RootElement
-                .GetProperty(fieldName).GetString()!.Contains(strValue)),
-            "startswith" => query.Where(v => v.ValueJsonb!.RootElement
-                .GetProperty(fieldName).GetString()!.StartsWith(strValue)),
-            "endswith" => query.Where(v => v.ValueJsonb!.RootElement
-                .GetProperty(fieldName).GetString()!.EndsWith(strValue)),
-            _ => throw new NotSupportedException($"不支持的运算符: {filter.Operator}")
-        };
-    }
-
-    private static IQueryable<AttributeValue> ApplyJsonbStringFilterNested(
-        IQueryable<AttributeValue> query, string fieldName, string nestedName, AttributeFilter filter)
-    {
-        var strValue = filter.Value?.ToString() ?? "";
-        return filter.Operator switch
-        {
-            "eq" => query.Where(v => v.ValueJsonb!.RootElement
-                .GetProperty(fieldName).GetProperty(nestedName).GetString() == strValue),
-            "like" => query.Where(v => v.ValueJsonb!.RootElement
-                .GetProperty(fieldName).GetProperty(nestedName).GetString()!.Contains(strValue)),
-            "startswith" => query.Where(v => v.ValueJsonb!.RootElement
-                .GetProperty(fieldName).GetProperty(nestedName).GetString()!.StartsWith(strValue)),
-            "endswith" => query.Where(v => v.ValueJsonb!.RootElement
-                .GetProperty(fieldName).GetProperty(nestedName).GetString()!.EndsWith(strValue)),
-            _ => throw new NotSupportedException($"不支持的运算符: {filter.Operator}")
-        };
-    }
-
-    private CompositeFieldDefinition? ResolveCompositeField(
-        AttributeDefinition def, string[] path)
-    {
-        if (def.RefCompositeTypeId is null) return null;
-
-        CompositeFieldDefinition? current = null;
-        string typeId = def.RefCompositeTypeId;
-
-        foreach (var segment in path)
-        {
-            var typeDef = _compositeCache.GetType(typeId);
-            current = typeDef.Fields
-                .FirstOrDefault(f => f.FieldName == segment);
-            if (current is null) return null;
-
-            if (current.DataType == EavDataTypes.Composite
-                && current.RefCompositeTypeId is not null)
-                typeId = current.RefCompositeTypeId;
-        }
-
-        return current;
     }
 
     // ---------- 工具方法 ----------

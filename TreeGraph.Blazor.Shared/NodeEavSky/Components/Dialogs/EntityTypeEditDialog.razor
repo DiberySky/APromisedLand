@@ -41,6 +41,35 @@
                              HelperText="系统内部使用的英文标识" />
         }
 
+        @* 类型种类：新建时可选；编辑时只读 *@
+        <MudSelect T="string"
+                   Value="_form.Kind"
+                   ValueChanged="OnKindChanged"
+                   Label="类型种类"
+                   Variant="Variant.Outlined"
+                   Margin="Margin.Dense"
+                   Class="mt-3"
+                   Disabled="@(Editing is not null)"
+                   HelperText="普通实体最多一份；表格按行多份；组合 1:1">
+            <MudSelectItem T="string" Value="@("manual")">普通实体</MudSelectItem>
+            <MudSelectItem T="string" Value="@("table")">表格</MudSelectItem>
+            <MudSelectItem T="string" Value="@("composite")">组合</MudSelectItem>
+        </MudSelect>
+
+        @if (_form.Kind == "table")
+        {
+            <MudSwitch T="bool" @bind-Value="_form.IsRecordTable"
+                       Color="Color.Primary" Class="mt-2" Label="时序记录表" />
+            @if (_form.IsRecordTable)
+            {
+                <MudSwitch T="bool" @bind-Value="_form.HasTimeColumn"
+                           Color="Color.Primary" Label="包含时间列（第 2 列）" />
+                <MudAlert Severity="Severity.Info" Dense="true">
+                    创建后自动预置「日期」「时间」两列并锁定为时间维度列。
+                </MudAlert>
+            }
+        }
+
         <MudTextField @bind-Value="_form.Description"
                       Label="说明（可选）"
                       Variant="Variant.Outlined"
@@ -70,8 +99,21 @@
                 EntityType = Editing.EntityType,
                 DisplayName = Editing.DisplayName,
                 Description = Editing.Description ?? "",
-                DisplayOrder = Editing.DisplayOrder
+                DisplayOrder = Editing.DisplayOrder,
+                Kind = Editing.Kind,
+                IsRecordTable = Editing.IsRecordTable,
+                HasTimeColumn = Editing.HasTimeColumn
             };
+    }
+
+    private void OnKindChanged(string kind)
+    {
+        _form.Kind = kind;
+        if (kind != "table")
+        {
+            _form.IsRecordTable = false;
+            _form.HasTimeColumn = false;
+        }
     }
 
     private async Task SaveAsync()
@@ -101,7 +143,10 @@
                     DisplayName = _form.DisplayName.Trim(),
                     Description = string.IsNullOrWhiteSpace(_form.Description)
                         ? null : _form.Description,
-                    DisplayOrder = _form.DisplayOrder
+                    DisplayOrder = _form.DisplayOrder,
+                    Kind = _form.Kind,
+                    IsRecordTable = _form.Kind == "table" && _form.IsRecordTable,
+                    HasTimeColumn = _form.Kind == "table" && _form.IsRecordTable && _form.HasTimeColumn
                 });
 
                 if (id is null)
@@ -147,5 +192,8 @@
         public string EntityType { get; set; } = "";
         public string Description { get; set; } = "";
         public int DisplayOrder { get; set; }
+        public string Kind { get; set; } = "manual";
+        public bool IsRecordTable { get; set; }
+        public bool HasTimeColumn { get; set; } = true;
     }
 }

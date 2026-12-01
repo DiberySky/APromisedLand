@@ -40,7 +40,7 @@
                           Immediate="true"
                           MaxLength="200"
                           Class="mb-3"
-                          HelperText="同一节点同一实体类型下绑定名不可重复；不同类型可同名" />
+                          HelperText="@NameHelperText" />
 
             <MudSelect T="string"
                        @bind-Value="_entityType"
@@ -84,6 +84,12 @@
     private string? _entityType;
     private string? _name;
 
+    private bool IsTableType => _types.FirstOrDefault(t => t.EntityType == _entityType)?.Kind == "table";
+
+    private string NameHelperText => IsTableType
+        ? "表格行可留空：系统自动编号「行 1」「行 2」…"
+        : "同一节点同一实体类型只能有一份绑定；不同类型可同名";
+
     protected override async Task OnInitializedAsync()
     {
         try
@@ -107,22 +113,23 @@
     {
         if (_submitting) return;
         if (string.IsNullOrEmpty(_entityType)) return;
-        if (string.IsNullOrWhiteSpace(_name)) return;
+
+        var name = _name?.Trim() ?? "";
 
         _submitting = true;
         try
         {
             var (bindingId, error) = await EavApi.CreateInodeBindingAsync(
-                NodeId, _entityType, _name.Trim());
+                NodeId, _entityType, name);
             if (bindingId is null)
             {
                 Message.Details("新建绑定失败", error ?? "服务端未返回 bindingId");
                 return;
             }
 
-            Message.Success($"绑定「{_name.Trim()}」已创建");
+            Message.Success(IsTableType ? "已新增一行" : "绑定已创建");
             MudDialog?.Close(DialogResult.Ok(
-                new CreatedBinding(bindingId, _entityType, _name.Trim())));
+                new CreatedBinding(bindingId, _entityType, name)));
         }
         catch (Exception ex)
         {

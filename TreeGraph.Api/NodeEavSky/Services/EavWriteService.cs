@@ -18,7 +18,6 @@ public class EavWriteService
     private readonly TreeGraphDbContext _db;
     private readonly IAttributeCache _attrCache;
     private readonly EavValidationService _validator;
-    private readonly CompositeValueService _composite;
     private readonly IOptionSetCache _optionSetCache;
     private readonly IFileStorageDeleter _fileDeleter;
     private readonly IEventPublisher _publisher;
@@ -29,7 +28,6 @@ public class EavWriteService
         TreeGraphDbContext db,
         IAttributeCache attrCache,
         EavValidationService validator,
-        CompositeValueService composite,
         IOptionSetCache optionSetCache,
         IFileStorageDeleter fileDeleter,
         IEventPublisher publisher,
@@ -39,7 +37,6 @@ public class EavWriteService
         _db = db;
         _attrCache = attrCache;
         _validator = validator;
-        _composite = composite;
         _optionSetCache = optionSetCache;
         _fileDeleter = fileDeleter;
         _publisher = publisher;
@@ -179,16 +176,8 @@ public class EavWriteService
 
             if (rawValue is null) continue;
 
-            if (def.DataType == EavDataTypes.Composite && rawValue is DynamicCompositeValue cv)
-            {
-                var r = _composite.Validate(cv, def.RefCompositeTypeId!);
-                if (!r.IsValid) validationErrors.AddRange(r.Errors);
-            }
-            else
-            {
-                var r = _validator.ValidateBaseValue(def, rawValue);
-                if (!r.IsValid) validationErrors.AddRange(r.Errors);
-            }
+            var r = _validator.ValidateBaseValue(def, rawValue);
+            if (!r.IsValid) validationErrors.AddRange(r.Errors);
         }
         if (validationErrors.Count > 0)
             throw new EavValidationException(validationErrors);
@@ -704,11 +693,7 @@ public class EavWriteService
                     ? jd
                     : JsonDocument.Parse(JsonSerializer.Serialize(value));
                 break;
-            case EavDataTypes.Composite:
-                if (value is not DynamicCompositeValue cv)
-                    throw new InvalidOperationException("composite 值类型错误");
-                target.ValueJsonb = _composite.Serialize(cv, def.RefCompositeTypeId!);
-                break;
+
         }
     }
 
@@ -761,7 +746,6 @@ public class EavWriteService
             EavDataTypes.Time => v.ValueTime?.ToString("HH:mm:ss"),
             EavDataTypes.File => v.ValueFileMeta?.RootElement.GetRawText(),
             EavDataTypes.Json => v.ValueJsonb?.RootElement.GetRawText(),
-            EavDataTypes.Composite => v.ValueJsonb?.RootElement.GetRawText(),
             _ => null
         };
     }
@@ -815,14 +799,10 @@ public class EavWriteService
         var hasLocations = await _db.LocationAttributeValues
             .AnyAsync(l => l.EntityId == entityId, ct);
 
-        var hasRows = await _db.CustomTableRows
-            .AnyAsync(r => r.ParentEntityType == entityType
-                        && r.ParentEntityId == entityId, ct);
-
         var hasTreeRoots = await _db.EavTreeRoots
             .AnyAsync(x => x.EntityId == entityId, ct);
 
-        if (!hasValues && !hasLocations && !hasRows && !hasTreeRoots)
+        if (!hasValues && !hasLocations && !hasTreeRoots)
             return false;
 
         List<(string DocId, int? Version)> pendingFileDeletes = new();
@@ -946,12 +926,6 @@ public class EavWriteService
             }
             _db.LocationAttributeValues.RemoveRange(locations);
 
-            var rows = await _db.CustomTableRows
-                .Where(r => r.ParentEntityType == entityType
-                         && r.ParentEntityId == entityId)
-                .ToListAsync(ct);
-            _db.CustomTableRows.RemoveRange(rows);
-
             await _db.SaveChangesAsync(ct);
         }
 
@@ -1011,20 +985,13 @@ public class EavWriteService
             .Distinct()
             .ToListAsync(ct);
 
-        var hasRows = await _db.CustomTableRows
-            .Where(r => r.ParentEntityType == entityType
-                     && requested.Contains(r.ParentEntityId))
-            .Select(r => r.ParentEntityId)
-            .Distinct()
-            .ToListAsync(ct);
-
         var hasLocations = await _db.LocationAttributeValues
             .Where(l => requested.Contains(l.EntityId))
             .Select(l => l.EntityId)
             .Distinct()
             .ToListAsync(ct);
 
-        var existingSet = hasValues.Union(hasRows).Union(hasLocations)
+        var existingSet = hasValues.Union(hasLocations)
             .ToHashSet();
         var toDelete = requested.Where(id => existingSet.Contains(id)).ToList();
         var notFound = requested.Where(id => !existingSet.Contains(id)).ToList();
@@ -1113,13 +1080,6 @@ public class EavWriteService
                 _db.AttributeAuditLogs.AddRange(locAudits);
             }
             _db.LocationAttributeValues.RemoveRange(locations);
-
-            // 4. 删除表格行
-            var rows = await _db.CustomTableRows
-                .Where(r => r.ParentEntityType == entityType
-                         && toDelete.Contains(r.ParentEntityId))
-                .ToListAsync(ct);
-            _db.CustomTableRows.RemoveRange(rows);
 
             await _db.SaveChangesAsync(ct);
         }

@@ -1,10 +1,17 @@
 @* TableRowManageDialog.razor — 表格行管理（一级弹窗）
-   MudTable 行摘要 + 添加/编辑（二级弹窗 TableRowEditDialog，行级增量 Upsert）+ 删除（DELETE 行端点）。 *@
+   行 = 宿主节点上该表格类型（Kind=table）的一条命名绑定；
+   列 = 该类型的属性定义；
+   行数据 = 绑定私有的 EAV 属性值。
+   保留原交互：MudTable 行摘要 + 表头「+」新增 + 行内编辑/删除 + 列设置 + 展开明细。 *@
 @namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
+@using System.Globalization
 @using System.Text.Json
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
+@using TreeGraph.Blazor.Shared.NodeEavSky.Services
+@using TreeGraph.Shared.NodeEavSky
+@using TreeGraph.Shared.NodeEavSky.Dtos
 @inject EavApiClient Api
-@inject ISnackbar Snackbar
+@inject MessageService Message
 @inject IDialogService DialogService
 
 <DialogSky Title="@DisplayName"
@@ -12,21 +19,19 @@
            CancelButtonVisible="true"
            CancelButtonText="关闭">
     <ToolBarContent>
-        @* 表格定义名（表结构加载完成后显示） *@
-        @if (_tableDef is not null)
-        {
-            <MudText Typo="Typo.body2" Color="Color.Info">
-                @_tableDef.DisplayName (@_tableDef.TableName)
-            </MudText>
-        }
+        <MudText Typo="Typo.body2" Color="Color.Info">
+            表格 · @_rows.Count 行
+        </MudText>
     </ToolBarContent>
     <ToolBarRightContent>
-        <MudIconButton Icon="@Icons.Material.Outlined.ViewColumn"
-                       Size="Size.Small"
-                       Color="Color.Info"
-                       Title="列设置"
-                       OnClick="OpenColumnSettingsAsync"
-                       Disabled="@(_tableDef is null)" />
+        <MudButton Variant="Variant.Text"
+                   Size="Size.Small"
+                   Color="Color.Info"
+                   StartIcon="@Icons.Material.Outlined.ViewColumn"
+                   OnClick="OpenColumnSettingsAsync"
+                   Disabled="@(_columns.Count == 0)">
+            列设置
+        </MudButton>
     </ToolBarRightContent>
     <DialogContent>
         @if (_loading)
@@ -37,15 +42,15 @@
         {
             <MudAlert Severity="Severity.Warning">@_loadError</MudAlert>
         }
-        else if (_activeColumns.Count == 0)
+        else if (_columns.Count == 0)
         {
             <MudAlert Severity="Severity.Info">
-                该表没有定义任何活动列，无法录入数据。请先在「表格定义管理」中为该表添加列。
+                该表格类型没有定义任何属性列，无法录入数据。请先在「实体类型」中为它添加属性。
             </MudAlert>
         }
         else
         {
-            <MudTable T="CustomTableRowValue"
+            <MudTable T="RowVm"
                       Items="_rows"
                       Dense="true"
                       Hover="true"
@@ -53,35 +58,30 @@
                       FixedHeader="true"
                       Class="table-row-manage-table">
                 <HeaderContent>
-                    @if (!RecordMode)
-                    {
-                        <MudTh Style="width:56px">序号</MudTh>
-                    }
+                    <MudTh Style="width:56px">序号</MudTh>
                     @foreach (var col in _visibleColumns)
                     {
                         <MudTh>@col.DisplayName</MudTh>
                     }
                     @* 操作列：非只读含 delete/edit/展开，只读仅含展开 *@
-                    <MudTh Style="width:128px;text-align:right">
+                    <MudTh Style="white-space:nowrap;text-align:right">
                         @if (!ReadOnly)
                         {
-                            @* 列头 + 图标即「添加行」入口 *@
-                            <MudIconButton Icon="@Icons.Material.Outlined.Add"
-                                           Size="Size.Small"
-                                           Color="Color.Success"
-                                           Title="添加行"
-                                           OnClick="@(() => OpenEditDialogAsync(null))"
-                                           Disabled="@(_tableDef is null || _activeColumns.Count == 0)" />
+                            @* 表头按钮即「添加行」入口 *@
+                            <MudButton Variant="Variant.Text"
+                                       Size="Size.Small"
+                                       Color="Color.Success"
+                                       StartIcon="@Icons.Material.Outlined.Add"
+                                       OnClick="@(() => OpenEditDialogAsync(null))">
+                                添加行
+                            </MudButton>
                         }
                     </MudTh>
                 </HeaderContent>
                 <RowTemplate>
-                    @if (!RecordMode)
-                    {
-                        <MudTd DataLabel="序号" Class="mud-text-secondary">
-                            @(_rows.IndexOf(context) + 1)
-                        </MudTd>
-                    }
+                    <MudTd DataLabel="序号" Class="mud-text-secondary">
+                        @(_rows.IndexOf(context) + 1)
+                    </MudTd>
                     @foreach (var col in _visibleColumns)
                     {
                         <MudTd DataLabel="@col.DisplayName">
@@ -89,16 +89,19 @@
                         </MudTd>
                     }
                     @* 操作列：delete/edit 仅非只读；展开/收起明细始终可用 *@
-                    <MudTd DataLabel="操作" Style="text-align:right">
+                    <MudTd DataLabel="操作" Style="white-space:nowrap;text-align:right">
+                        @* 行内仅保留图标，避免挤压数据列宽度 *@
                         @if (!ReadOnly)
                         {
                             <MudIconButton Icon="@Icons.Material.Outlined.Delete"
                                            Size="Size.Small"
                                            Color="Color.Error"
+                                           Title="删除"
                                            OnClick="@(() => DeleteRowAsync(context))" />
                             <MudIconButton Icon="@Icons.Material.Outlined.Edit"
                                            Size="Size.Small"
                                            Color="Color.Primary"
+                                           Title="编辑"
                                            OnClick="@(() => OpenEditDialogAsync(context))" />
                         }
                         <MudIconButton Icon="@(_expandedRow == context
@@ -132,25 +135,28 @@
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
 
-    [Parameter, EditorRequired] public string EntityType { get; set; } = "";
-    [Parameter, EditorRequired] public string EntityId { get; set; } = "";
-    [Parameter, EditorRequired] public string TableName { get; set; } = "";
-    [Parameter, EditorRequired] public string DisplayName { get; set; } = "";
-    [Parameter, EditorRequired] public string RefTableDefinitionId { get; set; } = "";
+    /// <summary>宿主节点 ID（= iNode Id）。</summary>
+    [Parameter, EditorRequired] public string InodeId { get; set; } = default!;
+
+    /// <summary>表格类型的类型名（Kind=table）。</summary>
+    [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
+
+    /// <summary>类型显示名（对话框标题 / 工具栏）。</summary>
+    [Parameter] public string DisplayName { get; set; } = "";
+
+    /// <summary>只读模式：隐藏新增/编辑/删除与列设置。</summary>
     [Parameter] public bool ReadOnly { get; set; }
-    /// <summary>记录模式（record 类型）：屏蔽序号列。</summary>
-    [Parameter] public bool RecordMode { get; set; }
-    /// <summary>表格定义（可选）。打开方同步预载传入，保证工具栏首渲染即显示定义名
-    /// （DialogSky 工具栏动态内容冻结在初始渲染，异步加载的值到不了标题区）；
-    /// 未传入时由本组件按 <see cref="RefTableDefinitionId"/> 自载。</summary>
-    [Parameter] public CustomTableDetailDto? TableDefinition { get; set; }
 
-    private CustomTableDetailDto? _tableDef;
-    private List<CustomTableRowValue> _rows = new();
-    private List<CustomTableColumnDto> _activeColumns = new();
+    /// <summary>行视图：绑定概要 + 已加载的属性值。</summary>
+    private record RowVm(InodeBindingDto Binding, InodeBindingDetailDto? Detail);
 
-    /// <summary>选项集 Id → (存储值 → 展示名)，用于单选列展示名映射。</summary>
-    private readonly Dictionary<string, Dictionary<string, string>> _optionLabelMap = new();
+    /// <summary>该类型的全部属性列（含 IsListVisible / AttributeId）。</summary>
+    private List<AttributeDetailDto> _columns = [];
+
+    /// <summary>DynamicForm 所需的属性 Schema（含选项集等渲染信息）。</summary>
+    private IReadOnlyList<AttributeSchemaDto> _schema = [];
+
+    private List<RowVm> _rows = [];
     private bool _loading;
     private string? _loadError;
 
@@ -158,44 +164,38 @@
     private const int MaxGridColumns = 4;
 
     /// <summary>列表可见列 = 管理级勾选的列；都未勾选时兜底前 4 列。</summary>
-    private List<CustomTableColumnDto> _visibleColumns
+    private List<AttributeDetailDto> _visibleColumns
     {
         get
         {
-            var visible = _activeColumns.Where(c => c.IsListVisible).ToList();
-            return visible.Count > 0 ? visible : _activeColumns.Take(MaxGridColumns).ToList();
+            var visible = _columns.Where(c => c.IsListVisible).ToList();
+            return visible.Count > 0 ? visible : _columns.Take(MaxGridColumns).ToList();
         }
     }
 
     /// <summary>当前展开明细的行；null 表示全部收起。</summary>
-    private CustomTableRowValue? _expandedRow;
+    private RowVm? _expandedRow;
 
-    /// <summary>明细子行需横跨的列数（序号 + 数据列 + 操作列，操作列始终渲染）。</summary>
-    private int TotalColumnCount =>
-        (RecordMode ? 0 : 1) + _visibleColumns.Count + 1;
+    /// <summary>明细子行需横跨的列数（序号 + 数据列 + 操作列）。</summary>
+    private int TotalColumnCount => 1 + _visibleColumns.Count + 1;
 
     /// <summary>切换行明细展开/收起（同时只展开一行）。</summary>
-    private void ToggleExpand(CustomTableRowValue row)
+    private void ToggleExpand(RowVm row)
         => _expandedRow = _expandedRow == row ? null : row;
 
     /// <summary>行明细：全部列「标签, 值」，不受列设置限制。</summary>
-    private IReadOnlyList<(string Label, string Value)> BuildDetailRows(CustomTableRowValue row)
-        => _activeColumns
+    private IReadOnlyList<(string Label, string Value)> BuildDetailRows(RowVm row)
+        => _columns
             .Select(c => (c.DisplayName, FormatCell(row, c)))
             .ToList();
 
     /// <summary>打开管理级列设置，保存后逐列写回 IsListVisible（全局生效）。</summary>
     private async Task OpenColumnSettingsAsync()
     {
-        if (_tableDef is null)
+        if (ReadOnly) return;
+        if (_columns.Count == 0)
         {
-            Snackbar.Add("表结构尚未加载完成，请稍后再试", Severity.Info);
-            return;
-        }
-        if (_activeColumns.Count == 0)
-        {
-            Snackbar.Add("该表还没有定义任何列，请先在「表格定义管理」中添加列",
-                Severity.Warning);
+            Message.Warning("该表格类型还没有定义任何属性列");
             return;
         }
 
@@ -203,8 +203,8 @@
         {
             {
                 x => x.Columns,
-                _activeColumns.Select(c => new EavColumnOption(
-                    c.ColumnName, c.DisplayName, c.IsListVisible)).ToList()
+                _columns.Select(c => new EavColumnOption(
+                    c.AttributeName, c.DisplayName, c.IsListVisible)).ToList()
             }
         };
         var dialog = await DialogService.ShowAsync<EavColumnSettingsDialog>(
@@ -217,92 +217,65 @@
 
         var visibleSet = visibleNames.ToHashSet(StringComparer.Ordinal);
         var failed = 0;
-        foreach (var col in _activeColumns)
+        foreach (var col in _columns)
         {
-            var target = visibleSet.Contains(col.ColumnName);
+            var target = visibleSet.Contains(col.AttributeName);
             if (target == col.IsListVisible) continue;
 
-            var (ok, error) = await Api.UpdateTableColumnAsync(
-                _tableDef.TableDefinitionId, col.ColumnId,
-                new UpdateTableColumnRequest { IsListVisible = target });
+            var (ok, error) = await Api.UpdateAttributeAsync(
+                col.AttributeId,
+                new UpdateAttributeRequest { IsListVisible = target });
             if (!ok)
             {
                 failed++;
-                Snackbar.Add($"「{col.DisplayName}」保存失败：{error ?? "未知错误"}",
-                    Severity.Error);
+                Message.Details($"「{col.DisplayName}」保存失败", error ?? "未知错误");
             }
         }
 
         if (failed == 0)
-            Snackbar.Add("列设置已保存", Severity.Success);
+            Message.Success("列设置已保存");
 
-        // 重新拉取表定义，刷新各列 IsListVisible
-        _tableDef = null;
-        await LoadAsync();
-        StateHasChanged();
-    }
-
-    protected override async Task OnInitializedAsync()
-    {
-        // 工具栏冻结在首渲染：同步消费打开方预传的定义，首帧即有内容
-        _tableDef = TableDefinition;
         await LoadAsync();
     }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
 
     private async Task LoadAsync()
     {
         _loading = true;
+        _loadError = null;
         try
         {
-            if (_tableDef is null)
-            {
-                var (tableDef, defError) = await Api.GetCustomTableWithErrorAsync(RefTableDefinitionId);
-                _tableDef = tableDef;
-                if (_tableDef is null)
-                {
-                    _loadError = BuildLoadError("表结构", defError);
-                    return;
-                }
-            }
+            var columnsTask = Api.ListAttributesAsync(EntityType);
+            var schemaTask = Api.GetSchemaAsync(EntityType);
+            var bindingsTask = Api.ListInodeBindingsAsync(InodeId);
+            await Task.WhenAll(columnsTask, schemaTask, bindingsTask);
 
-            _activeColumns = _tableDef.Columns
+            _columns = (columnsTask.Result ?? [])
                 .OrderBy(c => c.DisplayOrder)
                 .ToList();
-
-            // 预载单选列引用的选项集：存储值 → 展示名
-            _optionLabelMap.Clear();
-            foreach (var setId in _activeColumns
-                .Where(c => !string.IsNullOrEmpty(c.RefOptionSetId))
-                .Select(c => c.RefOptionSetId!)
-                .Distinct(StringComparer.Ordinal))
-            {
-                var detail = await Api.GetOptionSetAsync(setId);
-                if (detail is not null)
-                    _optionLabelMap[setId] = detail.Items
-                        .GroupBy(i => i.Value)
-                        .ToDictionary(g => g.Key, g => g.First().Label);
-            }
-
-            var (tableValue, rowError) = await Api
-                .LoadCustomTableWithErrorAsync(EntityType, EntityId, TableName);
-            if (tableValue is null)
-            {
-                _loadError = BuildLoadError("表数据", rowError);
-                return;
-            }
-
-            var activeNames = _activeColumns.Select(c => c.ColumnName).ToHashSet();
-            _rows = tableValue.Rows
-                .OrderBy(r => r.RowOrder)
-                .Select(r => new CustomTableRowValue
-                {
-                    RowId = r.RowId,
-                    RowOrder = r.RowOrder,
-                    Fields = r.Fields
-                        .Where(kv => activeNames.Contains(kv.Key))
-                        .ToDictionary(kv => kv.Key, kv => kv.Value)
-                })
+            _schema = (schemaTask.Result ?? [])
+                .OrderBy(a => a.DisplayOrder)
                 .ToList();
+
+            var mine = (bindingsTask.Result ?? [])
+                .Where(b => b.EntityType == EntityType)
+                .OrderBy(b => b.DisplayOrder)
+                .ToList();
+
+            var details = await Task.WhenAll(
+                mine.Select(b => Api.GetInodeBindingAsync(InodeId, b.BindingId)));
+
+            _rows = mine
+                .Select((b, i) => new RowVm(b, details[i]))
+                .ToList();
+
+            // 行对象重建后同步收起状态
+            _expandedRow = null;
+        }
+        catch (Exception ex)
+        {
+            _loadError = $"加载「{(string.IsNullOrWhiteSpace(DisplayName) ? EntityType : DisplayName)}」的表格数据失败：{ex.Message}";
         }
         finally
         {
@@ -310,110 +283,104 @@
         }
     }
 
-    /// <summary>加载失败文案：显示名 + 失败原因（后端未给出原因时只保留显示名）。</summary>
-    private string BuildLoadError(string what, string? reason)
+    /// <summary>打开二级弹窗：row 为 null 时新增行。保存成功后重新加载行列表。</summary>
+    private async Task OpenEditDialogAsync(RowVm? row)
     {
-        var name = string.IsNullOrWhiteSpace(DisplayName) ? TableName : DisplayName;
-        return string.IsNullOrWhiteSpace(reason)
-            ? $"加载「{name}」的{what}失败"
-            : $"加载「{name}」的{what}失败：{reason}";
-    }
+        if (ReadOnly) return;
 
-    /// <summary>打开二级弹窗：row 为 null 时新增。保存成功后重新加载行列表。</summary>
-    private async Task OpenEditDialogAsync(CustomTableRowValue? row)
-    {
-        if (_tableDef is null) return;
-
-        var parameters = new DialogParameters<TableRowEditDialog>
+        var parameters = new DialogParameters
         {
-            { x => x.EntityType, EntityType },
-            { x => x.EntityId, EntityId },
-            { x => x.TableName, TableName },
-            { x => x.TableDef, _tableDef },
-            { x => x.EditRow, row },
-            { x => x.NextRowOrder, _rows.Count }
+            { nameof(TableRowEditDialog.InodeId), InodeId },
+            { nameof(TableRowEditDialog.EntityType), EntityType },
+            { nameof(TableRowEditDialog.Schema), _schema },
+            { nameof(TableRowEditDialog.Edit), row?.Detail }
         };
 
-        var options = new DialogOptionsEx
-        {
-            MaxWidth = MaxWidth.Small,
-            FullWidth = true,
-            MaximizeButton = true,
-            BackdropClick = false
-        };
-
-        var dialog = await DialogService.ShowExAsync<TableRowEditDialog>(
-            row is null ? $"新增行 · {DisplayName}" : $"编辑行 · {DisplayName}",
-            parameters, options);
+        var dialog = await DialogService.ShowAsync<TableRowEditDialog>(
+            row is null ? "新增行" : "编辑行",
+            parameters,
+            new DialogOptions
+            {
+                Position = DialogPosition.TopCenter,
+                MaxWidth = MaxWidth.Small,
+                FullWidth = true
+            });
 
         var result = await dialog.Result;
         if (result is not null && !result.Canceled)
-        {
             await LoadAsync();
-        }
     }
 
-    private async Task DeleteRowAsync(CustomTableRowValue row)
+    private async Task DeleteRowAsync(RowVm row)
     {
         var index = _rows.IndexOf(row) + 1;
         var confirmed = await DialogService.ShowMessageBoxAsync(
             "确认删除",
-            $"确定删除第 {index} 行？此操作不可撤销。",
+            $"确定删除第 {index} 行？该行的属性数据会一并删除，此操作不可撤销。",
             yesText: "删除", cancelText: "取消");
 
         if (confirmed != true) return;
 
-        if (row.RowId is null)
-        {
-            // 理论上不会出现：新增行在二级弹窗保存时即落库
-            _rows.Remove(row);
-            return;
-        }
-
-        var (ok, error) = await Api.DeleteCustomTableRowAsync(
-            EntityType, EntityId, TableName, row.RowId);
+        var (ok, error) = await Api.DeleteInodeBindingAsync(
+            InodeId, row.Binding.BindingId);
 
         if (ok)
         {
-            Snackbar.Add("删除成功", Severity.Success);
+            Message.Success("删除成功");
             await LoadAsync();
         }
         else
         {
-            Snackbar.Add($"删除失败：{error}", Severity.Error);
+            Message.Details("删除失败", error ?? "未知错误");
         }
     }
 
-    /// <summary>行摘要单元格文本：空值占位、布尔中文化、单选映射展示名、JSON 压缩截断。</summary>
-    private string FormatCell(CustomTableRowValue row, CustomTableColumnDto col)
+    /// <summary>行摘要单元格文本：空值占位、布尔中文化、JSON 压缩截断。</summary>
+    private string FormatCell(RowVm row, AttributeDetailDto col)
     {
-        if (!row.Fields.TryGetValue(col.ColumnName, out var raw) || raw is null)
+        if (row.Detail is null
+            || !row.Detail.Properties.TryGetValue(col.AttributeName, out var raw))
             return "-";
 
-        var text = raw switch
+        var text = raw.ValueKind switch
         {
-            JsonElement je => je.ValueKind switch
-            {
-                JsonValueKind.Null => "-",
-                JsonValueKind.True => "是",
-                JsonValueKind.False => "否",
-                JsonValueKind.String => je.GetString() ?? "",
-                JsonValueKind.Object or JsonValueKind.Array => CompactJson(je.GetRawText()),
-                _ => je.ToString()
-            },
-            bool b => b ? "是" : "否",
-            _ => raw.ToString() ?? ""
+            JsonValueKind.Null or JsonValueKind.Undefined => "-",
+            JsonValueKind.True => "是",
+            JsonValueKind.False => "否",
+            JsonValueKind.String => raw.GetString() ?? "",
+            JsonValueKind.Object or JsonValueKind.Array => CompactJson(raw.GetRawText()),
+            // decimal 按属性设置的小数精度展示（未设置则去掉尾随零）
+            JsonValueKind.Number => FormatNumber(raw, PrecisionOf(col)),
+            _ => raw.ToString()
         };
-
-        // 单选列引用选项集时，把存储值映射为展示名
-        if (col.DataType == EavDataTypes.SingleChoice
-            && col.RefOptionSetId is not null
-            && _optionLabelMap.TryGetValue(col.RefOptionSetId, out var labels)
-            && labels.TryGetValue(text, out var label))
-            text = label;
 
         const int max = 40;
         return text.Length > max ? text[..max] + "…" : text;
+    }
+
+    /// <summary>读取 decimal 属性的小数精度（ValidationRule.precision，0–10）；未设置返回 null。</summary>
+    private static int? PrecisionOf(AttributeDetailDto col)
+    {
+        if (col.DataType != EavDataTypes.Decimal) return null;
+        if (col.ValidationRule is { ValueKind: JsonValueKind.Object } rule
+            && rule.TryGetProperty("precision", out var p)
+            && p.ValueKind == JsonValueKind.Number
+            && p.TryGetInt32(out var n)
+            && n is >= 0 and <= 10)
+            return n;
+
+        return null;
+    }
+
+    /// <summary>数值展示：有精度按精度补零（168 → 168.00），无精度去掉尾随零。</summary>
+    private static string FormatNumber(JsonElement raw, int? precision)
+    {
+        if (!raw.TryGetDecimal(out var d))
+            return raw.ToString();
+
+        return precision is int p
+            ? d.ToString("F" + p, CultureInfo.InvariantCulture)
+            : d.ToString("0.############", CultureInfo.InvariantCulture);
     }
 
     private static string CompactJson(string raw)

@@ -10,14 +10,10 @@ namespace TreeGraph.Api.NodeEavSky.Services;
 /// <summary>EAV 验证引擎：必填 -> 类型转换 -> 枚举约束 -> 规则校验</summary>
 public class EavValidationService
 {
-    private readonly ICompositeTypeCache _compositeCache;
     private readonly IOptionSetCache _optionSetCache;
 
-    public EavValidationService(
-        ICompositeTypeCache compositeCache,
-        IOptionSetCache optionSetCache)
+    public EavValidationService(IOptionSetCache optionSetCache)
     {
-        _compositeCache = compositeCache;
         _optionSetCache = optionSetCache;
     }
 

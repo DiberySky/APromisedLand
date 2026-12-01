@@ -70,9 +70,6 @@ public sealed class VectorSynchronizer
             await _store.UpsertEntityAsync(
                 inodeId, entity.EntityId, entity.EntityType, entityVector,
                 source.SpaceId, entity.Hash, entity.Text, entity.Attrs, entity.AttrNums, ct);
-            await SyncRowsForEntityAsync(
-                entity.EntityType, entity.EntityId,
-                source.EntityPrefix, inodeId, source.SpaceId, ct);
         }
 
         _logger.LogInformation(
@@ -128,47 +125,7 @@ public sealed class VectorSynchronizer
                 entityType, entityId, mountInodeId ?? "(独立)", source.Hash[..8]);
         }
 
-        // 行独立向量：实体已删除时 PG 行已被级联清空，此处仅清残留点
-        await SyncRowsForEntityAsync(
-            entityType, entityId, hostNodeText, mountInodeId ?? "", spaceId, ct);
-
         return source is not null;
-    }
-
-    /// <summary>
-    /// 同步某实体的全部表格行向量（先删后写，幂等）。
-    /// 行文本前置宿主 path_view（与实体文本共用 hostNodeText），inode/space 归属沿用宿主；
-    /// 已删行的残留点由 DeleteRowsByEntityAsync 统一清理。
-    /// </summary>
-    private async Task SyncRowsForEntityAsync(
-        string entityType, string entityId,
-        string? hostNodeText, string inodeId, string spaceId,
-        CancellationToken ct)
-    {
-        await _store.DeleteRowsByEntityAsync(entityId, ct);
-
-        var rows = await _db.CustomTableRows
-            .AsNoTracking()
-            .Where(r => r.ParentEntityType == entityType && r.ParentEntityId == entityId)
-            .OrderBy(r => r.AttributeId)
-            .ThenBy(r => r.RowOrder)
-            .ToListAsync(ct);
-
-        foreach (var row in rows)
-        {
-            var rowSource = await _builder.BuildRowTextAsync(row, hostNodeText, ct);
-            if (rowSource is null) continue;
-
-            var rowVector = await _embedding.EmbedAsync(rowSource.Text, ct);
-            await _store.UpsertRowAsync(
-                row.RowId, entityId, entityType, row.AttributeId,
-                rowVector, inodeId, spaceId,
-                rowSource.Hash, rowSource.Text, ct);
-        }
-
-        if (rows.Count > 0)
-            _logger.LogInformation("实体行向量已同步：{EntityType}/{EntityId} 行数={Count}",
-                entityType, entityId, rows.Count);
     }
 
     /// <summary>全量对账（不限定空间）。</summary>
@@ -292,34 +249,6 @@ public sealed class VectorSynchronizer
                 expectedKeys.Add("entity:" + id);
         }
 
-        // 行期望键 row:{rowId}：全量 = 全部表格行；范围 = 范围内挂载实体的行
-        // （独立实体的行与独立实体同规则：仅全量纳入；行点 payload 带 inode_id，existing 过滤口径一致）
-        var rowOwners = new Dictionary<string, (string EntityType, string EntityId)>(StringComparer.Ordinal);
-        if (scope is null)
-        {
-            foreach (var r in await _db.CustomTableRows.AsNoTracking()
-                         .Select(r => new { r.RowId, r.ParentEntityType, r.ParentEntityId })
-                         .ToListAsync(ct))
-            {
-                expectedKeys.Add("row:" + r.RowId);
-                rowOwners[r.RowId] = (r.ParentEntityType, r.ParentEntityId);
-            }
-        }
-        else
-        {
-            var mountedPairs = mounts
-                .Select(m => m.EntityType + "\n" + m.EntityId)
-                .ToHashSet(StringComparer.Ordinal);
-            foreach (var r in await _db.CustomTableRows.AsNoTracking()
-                         .Select(r => new { r.RowId, r.ParentEntityType, r.ParentEntityId })
-                         .ToListAsync(ct))
-            {
-                if (!mountedPairs.Contains(r.ParentEntityType + "\n" + r.ParentEntityId)) continue;
-                expectedKeys.Add("row:" + r.RowId);
-                rowOwners[r.RowId] = (r.ParentEntityType, r.ParentEntityId);
-            }
-        }
-
         // Qdrant 侧已存（按空间范围过滤，范围外的点本轮不处理）
         var existing = (await _store.ScrollAllPointsAsync(ct))
             .Where(p => scope is null || scope.Contains(p.InodeId))
@@ -350,12 +279,6 @@ public sealed class VectorSynchronizer
             {
                 // node:{inodeId}:{viewType}:{templateVersion}
                 affectedInodes.Add(rest[..rest.IndexOf(':')]);
-            }
-            else if (kind == "row")
-            {
-                // row:{rowId} → 路由到父实体整体重建
-                if (rowOwners.TryGetValue(rest, out var owner))
-                    missingRowOwners.Add(owner);
             }
             else if (entityToInode.TryGetValue(rest, out var inodeId))
                 affectedInodes.Add(inodeId);

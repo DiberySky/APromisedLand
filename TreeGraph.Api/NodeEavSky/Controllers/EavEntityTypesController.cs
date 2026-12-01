@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using TreeGraph.Persistence.Data;
 using TreeGraph.Persistence.NodeEavSky.Entities;
 using TreeGraph.Api.NodeEavSky.Services;
+using TreeGraph.Shared.NodeEavSky;
 using TreeGraph.Shared.NodeEavSky.Dtos;
 
 namespace TreeGraph.Api.NodeEavSky.Controllers;
@@ -74,7 +75,8 @@ public class EavEntityTypesController : ControllerBase
                 s?.Searchable ?? 0,
                 s?.FirstDisplay,
                 t.EntityTypeId,
-                t.DisplayName);
+                t.DisplayName,
+                t.Kind);
         });
 
         return Ok(result);
@@ -131,7 +133,10 @@ public class EavEntityTypesController : ControllerBase
             t.DisplayOrder,
             t.CreatedAt,
             t.UpdatedAt,
-            statsMap.GetValueOrDefault(t.EntityType, 0)));
+            statsMap.GetValueOrDefault(t.EntityType, 0),
+            t.Kind,
+            t.IsRecordTable,
+            t.HasTimeColumn));
 
         return Ok(result);
     }
@@ -153,7 +158,8 @@ public class EavEntityTypesController : ControllerBase
 
         return Ok(new EntityTypeDetailDto(
             t.EntityTypeId, t.EntityType, t.DisplayName, t.Description,
-            t.DisplayOrder, t.CreatedAt, t.UpdatedAt, attrCount));
+            t.DisplayOrder, t.CreatedAt, t.UpdatedAt, attrCount,
+            t.Kind, t.IsRecordTable, t.HasTimeColumn));
     }
 
     // ============================================================
@@ -200,14 +206,52 @@ public class EavEntityTypesController : ControllerBase
             entityType = GenerateEntityTypeId();
         }
 
+        var kind = string.IsNullOrWhiteSpace(req.Kind)
+            ? EntityTypeKinds.Manual : req.Kind.Trim();
+        if (!EntityTypeKinds.IsValid(kind))
+            return BadRequest(new { error = $"未知的类型种类: {kind}" });
+
+        var isRecordTable = kind == EntityTypeKinds.Table && req.IsRecordTable;
         var entity = new EntityTypeDefinition
         {
             EntityType = entityType,
             DisplayName = req.DisplayName.Trim(),
             Description = req.Description,
-            DisplayOrder = req.DisplayOrder
+            DisplayOrder = req.DisplayOrder,
+            Kind = kind,
+            IsRecordTable = isRecordTable,
+            HasTimeColumn = isRecordTable && req.HasTimeColumn
         };
         _db.EntityTypes.Add(entity);
+
+        // 时序记录表：创建时预置时间维度列（第 1 列日期、可选第 2 列时间），列顺序由锁定规则保护
+        if (isRecordTable)
+        {
+            _db.AttributeCatalog.Add(new AttributeDefinition
+            {
+                EntityType = entityType,
+                AttributeName = "date",
+                DisplayName = "日期",
+                DataType = EavDataTypes.Date,
+                IsRequired = true,
+                IsSortable = true,
+                DisplayOrder = 0
+            });
+            if (entity.HasTimeColumn)
+            {
+                _db.AttributeCatalog.Add(new AttributeDefinition
+                {
+                    EntityType = entityType,
+                    AttributeName = "time",
+                    DisplayName = "时间",
+                    DataType = EavDataTypes.Time,
+                    IsRequired = true,
+                    IsSortable = true,
+                    DisplayOrder = 1
+                });
+            }
+        }
+
         try
         {
             await _db.SaveChangesAsync(ct);
@@ -267,11 +311,9 @@ public class EavEntityTypesController : ControllerBase
             });
 
         // 子项为空方可删除本项（不采用级联删除）：该类型已产生实体实例时拒绝
-        // 属性值/审计已无类型列，实例归属以 inode_entity 映射与表格行为准
+        // 属性值/审计已无类型列，实例归属以 inode_entity 绑定为准
         var hasEntities = await _db.InodeEntities
-                .AnyAsync(m => m.EntityType == e.EntityType, ct)
-            || await _db.CustomTableRows
-                .AnyAsync(r => r.ParentEntityType == e.EntityType, ct);
+            .AnyAsync(m => m.EntityType == e.EntityType, ct);
         if (hasEntities)
             return BadRequest(new
             {

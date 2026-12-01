@@ -29,7 +29,6 @@ public class InodeController : ControllerBase
     private readonly InodeEavFacade _facade;
     private readonly IAttributeCache _attrCache;
     private readonly TreeGraphDbContext _db;
-    private readonly CompositeValueService _compositeService;
     private readonly JsonSerializerOptions _jsonOptions;
 
     public InodeController(
@@ -37,14 +36,12 @@ public class InodeController : ControllerBase
         InodeEavFacade facade,
         IAttributeCache attrCache,
         TreeGraphDbContext db,
-        CompositeValueService compositeService,
         IOptions<JsonOptions> jsonOptions)
     {
         _inodeEntities = inodeEntities;
         _facade = facade;
         _attrCache = attrCache;
         _db = db;
-        _compositeService = compositeService;
         _jsonOptions = jsonOptions.Value.JsonSerializerOptions;
     }
 
@@ -101,7 +98,8 @@ public class InodeController : ControllerBase
                 Declared: true,
                 HasEntity: bindingCount > 0,
                 EntityUpdatedAt: entityUpdatedAt,
-                BindingCount: bindingCount));
+                BindingCount: bindingCount,
+                Kind: gt?.Kind ?? EntityTypeKinds.Manual));
         }
 
         return Ok(cards);
@@ -182,7 +180,7 @@ public class InodeController : ControllerBase
         try
         {
             var (bindingId, entityId) = await _facade.CreateBindingAsync(
-                inodeId, request.EntityType, request.Name, ct);
+                inodeId, request.EntityType, request.Name ?? "", ct);
 
             return Created(
                 $"/api/inode/{inodeId}/bindings/{bindingId}",
@@ -208,6 +206,10 @@ public class InodeController : ControllerBase
         if (binding is null) return NotFound();
 
         var entity = await _facade.LoadAsync(inodeId, bindingId, ct);
+        var kind = await _db.EntityTypes
+            .Where(t => t.EntityType == binding.EntityType)
+            .Select(t => t.Kind)
+            .FirstOrDefaultAsync(ct) ?? EntityTypeKinds.Manual;
 
         return Ok(new InodeBindingDetailDto(
             binding.BindingId,
@@ -215,7 +217,8 @@ public class InodeController : ControllerBase
             binding.EntityType,
             binding.EntityId,
             entity is null ? new Dictionary<string, JsonElement>() : ToJsonDict(entity),
-            entity?.UpdatedAt));
+            entity?.UpdatedAt,
+            kind));
     }
 
     /// <summary>PUT 全量替换绑定数据。</summary>
@@ -400,7 +403,7 @@ public class InodeController : ControllerBase
         var defs = _attrCache.GetDefinitions(entityType)
             .ToDictionary(d => d.AttributeName);
 
-        return EavRequestBodyConverter.Convert(values, defs, _compositeService);
+        return EavRequestBodyConverter.Convert(values, defs);
     }
 
     private Dictionary<string, JsonElement> ToJsonDict(DynamicEntity e)

@@ -16,7 +16,6 @@ namespace TreeGraph.Api.NodeEavSky.Services;
 public sealed class SubtreeService
 {
     private const int MaxAttrValueLen = 200;
-    private const int MaxTableRows = 5;
     private const int MaxEdges = 50;
     private const int MaxChildEdges = 10;
 
@@ -24,8 +23,6 @@ public sealed class SubtreeService
     private readonly EdgeService _edgeService;
     private readonly IAttributeCache _attrCache;
     private readonly IOptionSetCache _optionSetCache;
-    private readonly ICompositeTypeCache _compositeCache;
-    private readonly ICustomTableCache _customTableCache;
     private readonly ILogger<SubtreeService> _logger;
 
     public SubtreeService(
@@ -33,16 +30,12 @@ public sealed class SubtreeService
         EdgeService edgeService,
         IAttributeCache attrCache,
         IOptionSetCache optionSetCache,
-        ICompositeTypeCache compositeCache,
-        ICustomTableCache customTableCache,
         ILogger<SubtreeService> logger)
     {
         _db = db;
         _edgeService = edgeService;
         _attrCache = attrCache;
         _optionSetCache = optionSetCache;
-        _compositeCache = compositeCache;
-        _customTableCache = customTableCache;
         _logger = logger;
     }
 
@@ -451,13 +444,6 @@ public sealed class SubtreeService
             return string.Join(" ", parts);
         }
 
-        // table：查子表
-        if (def.DataType == EavDataTypes.Table)
-        {
-            if (def.RefTableDefinitionId is null) return null;
-            return await FormatTableAsync(entityId, entityType, def, ct);
-        }
-
         // property_tree：映射表，已挂载则显示根节点名（截断）
         if (def.DataType == EavDataTypes.PropertyTree)
             return treeRoots.TryGetValue(def.AttributeId, out var rootName)
@@ -480,7 +466,6 @@ public sealed class SubtreeService
             EavDataTypes.Time => v.ValueTime?.ToString("HH:mm:ss"),
 
             EavDataTypes.Json => FormatJson(v.ValueJsonb, 300),
-            EavDataTypes.Composite => FormatComposite(v.ValueJsonb, def.RefCompositeTypeId),
             EavDataTypes.File => FormatFile(v.ValueFileMeta),
 
             _ => null
@@ -500,82 +485,6 @@ public sealed class SubtreeService
             return item?.Label ?? value;
         }
         catch (KeyNotFoundException) { return value; }
-    }
-
-    private string FormatComposite(JsonDocument? json, string? compositeTypeId)
-    {
-        if (json is null || compositeTypeId is null) return "";
-        try
-        {
-            var typeDef = _compositeCache.GetType(compositeTypeId);
-            var root = json.RootElement;
-            var parts = new List<string>();
-
-            foreach (var field in typeDef.Fields
-                .OrderBy(f => f.DisplayOrder))
-            {
-                if (!root.TryGetProperty(field.FieldName, out var el)) continue;
-                if (el.ValueKind == JsonValueKind.Null) continue;
-
-                var val = FormatJsonElement(el);
-                if (!string.IsNullOrEmpty(val))
-                    parts.Add($"{field.DisplayName}={val}");
-            }
-
-            return string.Join(", ", parts);
-        }
-        catch (KeyNotFoundException) { return ""; }
-    }
-
-    private async Task<string> FormatTableAsync(
-        string entityId, string entityType,
-        AttributeDefinition def, CancellationToken ct)
-    {
-        CustomTableDefinition table;
-        try { table = _customTableCache.GetTable(def.RefTableDefinitionId!); }
-        catch { return ""; }
-
-        var rows = await _db.CustomTableRows
-            .Where(r => r.ParentEntityId == entityId
-                     && r.ParentEntityType == entityType
-                     && r.AttributeId == def.AttributeId)
-            .OrderBy(r => r.RowOrder)
-            .Take(MaxTableRows)
-            .AsNoTracking()
-            .ToListAsync(ct);
-
-        if (rows.Count == 0) return "";
-
-        var colDefs = table.Columns
-            .OrderBy(c => c.DisplayOrder).ToList();
-
-        var lines = new List<string> { "" };
-
-        foreach (var row in rows)
-        {
-            var root = row.RowData.RootElement;
-            var cells = new List<string>();
-            foreach (var col in colDefs)
-            {
-                if (!root.TryGetProperty(col.ColumnName, out var el)) continue;
-                if (el.ValueKind == JsonValueKind.Null) continue;
-                var val = FormatJsonElement(el);
-                if (!string.IsNullOrEmpty(val))
-                    cells.Add($"{col.DisplayName}：{val}");
-            }
-            if (cells.Count > 0)
-                lines.Add("    - " + string.Join(" | ", cells));
-        }
-
-        var total = await _db.CustomTableRows.CountAsync(
-            r => r.ParentEntityId == entityId
-              && r.ParentEntityType == entityType
-              && r.AttributeId == def.AttributeId, ct);
-
-        if (total > MaxTableRows)
-            lines.Add($"    （共 {total} 行，仅展示前 {MaxTableRows} 行）");
-
-        return string.Join("\n", lines);
     }
 
     private static string FormatFile(JsonDocument? fileMeta)

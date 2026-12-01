@@ -13,8 +13,8 @@ using TreeGraph.Persistence.Data;
 namespace TreeGraph.Api.Migrations;
 
 [DbContext(typeof(TreeGraphDbContext))]
-[Migration("20261201005023_RemoveIsDeletedColumns")]
-partial class _20261201005023_RemoveIsDeletedColumns
+[Migration("20261201083958_InitialCreate")]
+partial class _20261201083958_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -25,6 +25,65 @@ partial class _20261201005023_RemoveIsDeletedColumns
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("TreeGraph.Persistence.Auditing.DeleteAuditLog", b =>
+            {
+                b.Property<string>("AuditId")
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(36)
+                    .HasColumnType("character varying(36)")
+                    .HasColumnName("audit_id")
+                    .HasDefaultValueSql("gen_random_uuid()::text");
+
+                b.Property<string>("ClientIp")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("client_ip");
+
+                b.Property<DateTimeOffset>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("deleted_by");
+
+                b.Property<string>("EntityKey")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("entity_key");
+
+                b.Property<string>("EntityType")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("entity_type");
+
+                b.Property<string>("RequestPath")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("request_path");
+
+                b.Property<string>("TraceId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("trace_id");
+
+                b.HasKey("AuditId");
+
+                b.HasIndex("DeletedAt")
+                    .IsDescending()
+                    .HasDatabaseName("ix_delete_audit_time");
+
+                b.HasIndex("EntityType", "DeletedAt")
+                    .IsDescending(false, true)
+                    .HasDatabaseName("ix_delete_audit_entity");
+
+                b.ToTable("delete_audit_log");
+            });
 
         modelBuilder.Entity("TreeGraph.Persistence.EdgeSky.Entities.Edge", b =>
             {
@@ -347,8 +406,11 @@ partial class _20261201005023_RemoveIsDeletedColumns
                     .HasColumnType("character varying(100)")
                     .HasColumnName("entity_type");
 
-                b.Property<bool>("IsRecordMode")
-                    .HasColumnType("boolean");
+                b.Property<bool>("IsListVisible")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("is_list_visible");
 
                 b.Property<bool>("IsRequired")
                     .HasColumnType("boolean")
@@ -362,20 +424,10 @@ partial class _20261201005023_RemoveIsDeletedColumns
                     .HasColumnType("boolean")
                     .HasColumnName("is_sortable");
 
-                b.Property<string>("RefCompositeTypeId")
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("ref_composite_type_id");
-
                 b.Property<string>("RefOptionSetId")
                     .HasMaxLength(36)
                     .HasColumnType("character varying(36)")
                     .HasColumnName("ref_option_set_id");
-
-                b.Property<string>("RefTableDefinitionId")
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("ref_table_definition_id");
 
                 b.Property<DateTimeOffset>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -394,11 +446,7 @@ partial class _20261201005023_RemoveIsDeletedColumns
                 b.HasIndex("EntityType")
                     .HasDatabaseName("ix_attr_catalog_entity");
 
-                b.HasIndex("RefCompositeTypeId");
-
                 b.HasIndex("RefOptionSetId");
-
-                b.HasIndex("RefTableDefinitionId");
 
                 b.HasIndex("EntityType", "AttributeName")
                     .IsUnique()
@@ -530,351 +578,6 @@ partial class _20261201005023_RemoveIsDeletedColumns
                 b.ToTable("attribute_values");
             });
 
-        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.CompositeFieldDefinition", b =>
-            {
-                b.Property<string>("FieldId")
-                    .ValueGeneratedOnAdd()
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("field_id")
-                    .HasDefaultValueSql("gen_random_uuid()::text");
-
-                b.Property<JsonDocument>("AllowedValues")
-                    .HasColumnType("jsonb")
-                    .HasColumnName("allowed_values");
-
-                b.Property<string>("CompositeTypeId")
-                    .IsRequired()
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("composite_type_id");
-
-                b.Property<string>("DataType")
-                    .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)")
-                    .HasColumnName("data_type");
-
-                b.Property<string>("DefaultValue")
-                    .HasMaxLength(500)
-                    .HasColumnType("character varying(500)")
-                    .HasColumnName("default_value");
-
-                b.Property<string>("DisplayName")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("display_name");
-
-                b.Property<int>("DisplayOrder")
-                    .HasColumnType("integer")
-                    .HasColumnName("display_order");
-
-                b.Property<string>("FieldName")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("field_name");
-
-                b.Property<bool>("IsArray")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_array");
-
-                b.Property<bool>("IsRequired")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_required");
-
-                b.Property<bool>("IsSearchable")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_searchable");
-
-                b.Property<bool>("IsSortable")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_sortable");
-
-                b.Property<string>("RefCompositeTypeId")
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("ref_composite_type_id");
-
-                b.Property<string>("RefOptionSetId")
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("ref_option_set_id");
-
-                b.Property<JsonDocument>("ValidationRule")
-                    .HasColumnType("jsonb")
-                    .HasColumnName("validation_rule");
-
-                b.HasKey("FieldId");
-
-                b.HasIndex("RefCompositeTypeId");
-
-                b.HasIndex("RefOptionSetId");
-
-                b.HasIndex("CompositeTypeId", "FieldName")
-                    .IsUnique()
-                    .HasDatabaseName("uq_composite_field");
-
-                b.ToTable("composite_field_definitions", t =>
-                    {
-                        t.HasCheckConstraint("ck_composite_field_single_choice_optionset", "data_type = 'single_choice' OR ref_option_set_id IS NULL");
-                    });
-            });
-
-        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.CompositeTypeDefinition", b =>
-            {
-                b.Property<string>("CompositeTypeId")
-                    .ValueGeneratedOnAdd()
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("composite_type_id")
-                    .HasDefaultValueSql("gen_random_uuid()::text");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("created_at");
-
-                b.Property<string>("DisplayName")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("display_name");
-
-                b.Property<int>("DisplayOrder")
-                    .HasColumnType("integer")
-                    .HasColumnName("display_order");
-
-                b.Property<string>("TypeName")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("type_name");
-
-                b.Property<DateTimeOffset>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("updated_at");
-
-                b.Property<int>("Version")
-                    .HasColumnType("integer")
-                    .HasColumnName("version");
-
-                b.HasKey("CompositeTypeId");
-
-                b.HasIndex("TypeName", "Version")
-                    .IsUnique()
-                    .HasDatabaseName("uq_composite_type");
-
-                b.ToTable("composite_type_definitions");
-            });
-
-        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.CustomTableColumn", b =>
-            {
-                b.Property<string>("ColumnId")
-                    .ValueGeneratedOnAdd()
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("column_id")
-                    .HasDefaultValueSql("gen_random_uuid()::text");
-
-                b.Property<JsonDocument>("AllowedValues")
-                    .HasColumnType("jsonb")
-                    .HasColumnName("allowed_values");
-
-                b.Property<string>("ColumnName")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("column_name");
-
-                b.Property<string>("DataType")
-                    .IsRequired()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)")
-                    .HasColumnName("data_type");
-
-                b.Property<string>("DefaultValue")
-                    .HasMaxLength(500)
-                    .HasColumnType("character varying(500)")
-                    .HasColumnName("default_value");
-
-                b.Property<string>("DisplayName")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("display_name");
-
-                b.Property<int>("DisplayOrder")
-                    .HasColumnType("integer")
-                    .HasColumnName("display_order");
-
-                b.Property<bool>("IsRequired")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_required");
-
-                b.Property<bool>("IsSearchable")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_searchable");
-
-                b.Property<bool>("IsSortable")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_sortable");
-
-                b.Property<bool>("IsUnique")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_unique");
-
-                b.Property<string>("RefCompositeTypeId")
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("ref_composite_type_id");
-
-                b.Property<string>("TableDefinitionId")
-                    .IsRequired()
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("table_definition_id");
-
-                b.Property<JsonDocument>("ValidationRule")
-                    .HasColumnType("jsonb")
-                    .HasColumnName("validation_rule");
-
-                b.HasKey("ColumnId");
-
-                b.HasIndex("RefCompositeTypeId");
-
-                b.HasIndex("TableDefinitionId", "ColumnName")
-                    .IsUnique()
-                    .HasDatabaseName("uq_custom_table_column");
-
-                b.ToTable("custom_table_columns");
-            });
-
-        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.CustomTableDefinition", b =>
-            {
-                b.Property<string>("TableDefinitionId")
-                    .ValueGeneratedOnAdd()
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("table_definition_id")
-                    .HasDefaultValueSql("gen_random_uuid()::text");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("created_at");
-
-                b.Property<string>("DisplayName")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("display_name");
-
-                b.Property<int>("DisplayOrder")
-                    .HasColumnType("integer")
-                    .HasColumnName("display_order");
-
-                b.Property<bool>("HasTimeColumn")
-                    .HasColumnType("boolean")
-                    .HasColumnName("has_time_column");
-
-                b.Property<bool>("IsRecordTable")
-                    .HasColumnType("boolean")
-                    .HasColumnName("is_record_table");
-
-                b.Property<string>("TableName")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("table_name");
-
-                b.Property<DateTimeOffset>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("updated_at");
-
-                b.Property<int>("Version")
-                    .HasColumnType("integer")
-                    .HasColumnName("version");
-
-                b.HasKey("TableDefinitionId");
-
-                b.HasIndex("TableName", "Version")
-                    .IsUnique()
-                    .HasDatabaseName("uq_custom_table");
-
-                b.ToTable("custom_table_definitions");
-            });
-
-        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.CustomTableRow", b =>
-            {
-                b.Property<string>("RowId")
-                    .ValueGeneratedOnAdd()
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("row_id")
-                    .HasDefaultValueSql("gen_random_uuid()::text");
-
-                b.Property<string>("AttributeId")
-                    .IsRequired()
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("attribute_id");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("created_at");
-
-                b.Property<string>("ParentEntityId")
-                    .IsRequired()
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("parent_entity_id");
-
-                b.Property<string>("ParentEntityType")
-                    .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)")
-                    .HasColumnName("parent_entity_type");
-
-                b.Property<JsonDocument>("RowData")
-                    .IsRequired()
-                    .HasColumnType("jsonb")
-                    .HasColumnName("row_data");
-
-                b.Property<int>("RowOrder")
-                    .HasColumnType("integer")
-                    .HasColumnName("row_order");
-
-                b.Property<string>("TableDefinitionId")
-                    .IsRequired()
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("table_definition_id");
-
-                b.Property<DateTimeOffset>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("updated_at");
-
-                b.HasKey("RowId");
-
-                b.HasIndex("AttributeId");
-
-                var index = b.HasIndex("RowData")
-                    .HasDatabaseName("ix_ctr_rowdata");
-
-                NpgsqlIndexBuilderExtensions.HasMethod(index, "GIN");
-
-                b.HasIndex("TableDefinitionId")
-                    .HasDatabaseName("ix_ctr_table");
-
-                b.HasIndex("ParentEntityId", "AttributeId", "RowOrder")
-                    .HasDatabaseName("ix_ctr_order");
-
-                b.HasIndex("ParentEntityType", "ParentEntityId", "AttributeId")
-                    .HasDatabaseName("ix_ctr_parent");
-
-                b.ToTable("custom_table_rows");
-            });
-
         modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.EavTreeRoot", b =>
             {
                 b.Property<string>("Id")
@@ -948,6 +651,22 @@ partial class _20261201005023_RemoveIsDeletedColumns
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)")
                     .HasColumnName("entity_type");
+
+                b.Property<bool>("HasTimeColumn")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_time_column");
+
+                b.Property<bool>("IsRecordTable")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_record_table");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasDefaultValue("manual")
+                    .HasColumnName("kind");
 
                 b.Property<DateTimeOffset>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -3001,14 +2720,14 @@ partial class _20261201005023_RemoveIsDeletedColumns
                 b.HasOne("TreeGraph.Shared.NodeSky.Entities.Node", null)
                     .WithMany()
                     .HasForeignKey("DstVid")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_edges_dst_node");
 
                 b.HasOne("TreeGraph.Shared.NodeSky.Entities.Node", null)
                     .WithMany()
                     .HasForeignKey("SrcVid")
-                    .OnDelete(DeleteBehavior.Cascade)
+                    .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_edges_src_node");
 
@@ -3059,26 +2778,12 @@ partial class _20261201005023_RemoveIsDeletedColumns
 
         modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.AttributeDefinition", b =>
             {
-                b.HasOne("TreeGraph.Persistence.NodeEavSky.Entities.CompositeTypeDefinition", "RefCompositeType")
-                    .WithMany()
-                    .HasForeignKey("RefCompositeTypeId")
-                    .OnDelete(DeleteBehavior.Restrict);
-
                 b.HasOne("TreeGraph.Persistence.NodeEavSky.Entities.OptionSet", "RefOptionSet")
                     .WithMany()
                     .HasForeignKey("RefOptionSetId")
                     .OnDelete(DeleteBehavior.Restrict);
 
-                b.HasOne("TreeGraph.Persistence.NodeEavSky.Entities.CustomTableDefinition", "RefTableDefinition")
-                    .WithMany()
-                    .HasForeignKey("RefTableDefinitionId")
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                b.Navigation("RefCompositeType");
-
                 b.Navigation("RefOptionSet");
-
-                b.Navigation("RefTableDefinition");
             });
 
         modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.AttributeValue", b =>
@@ -3090,68 +2795,6 @@ partial class _20261201005023_RemoveIsDeletedColumns
                     .IsRequired();
 
                 b.Navigation("Attribute");
-            });
-
-        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.CompositeFieldDefinition", b =>
-            {
-                b.HasOne("TreeGraph.Persistence.NodeEavSky.Entities.CompositeTypeDefinition", "CompositeType")
-                    .WithMany("Fields")
-                    .HasForeignKey("CompositeTypeId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-
-                b.HasOne("TreeGraph.Persistence.NodeEavSky.Entities.CompositeTypeDefinition", "RefCompositeType")
-                    .WithMany()
-                    .HasForeignKey("RefCompositeTypeId")
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                b.HasOne("TreeGraph.Persistence.NodeEavSky.Entities.OptionSet", "RefOptionSet")
-                    .WithMany()
-                    .HasForeignKey("RefOptionSetId")
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                b.Navigation("CompositeType");
-
-                b.Navigation("RefCompositeType");
-
-                b.Navigation("RefOptionSet");
-            });
-
-        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.CustomTableColumn", b =>
-            {
-                b.HasOne("TreeGraph.Persistence.NodeEavSky.Entities.CompositeTypeDefinition", "RefCompositeType")
-                    .WithMany()
-                    .HasForeignKey("RefCompositeTypeId")
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                b.HasOne("TreeGraph.Persistence.NodeEavSky.Entities.CustomTableDefinition", "Table")
-                    .WithMany("Columns")
-                    .HasForeignKey("TableDefinitionId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-
-                b.Navigation("RefCompositeType");
-
-                b.Navigation("Table");
-            });
-
-        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.CustomTableRow", b =>
-            {
-                b.HasOne("TreeGraph.Persistence.NodeEavSky.Entities.AttributeDefinition", "Attribute")
-                    .WithMany()
-                    .HasForeignKey("AttributeId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-
-                b.HasOne("TreeGraph.Persistence.NodeEavSky.Entities.CustomTableDefinition", "Table")
-                    .WithMany()
-                    .HasForeignKey("TableDefinitionId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-
-                b.Navigation("Attribute");
-
-                b.Navigation("Table");
             });
 
         modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.EavTreeRoot", b =>
@@ -3331,16 +2974,6 @@ partial class _20261201005023_RemoveIsDeletedColumns
         modelBuilder.Entity("TreeGraph.Persistence.EdgeSky.Entities.EdgeType", b =>
             {
                 b.Navigation("Props");
-            });
-
-        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.CompositeTypeDefinition", b =>
-            {
-                b.Navigation("Fields");
-            });
-
-        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.CustomTableDefinition", b =>
-            {
-                b.Navigation("Columns");
             });
 
         modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.OptionSet", b =>

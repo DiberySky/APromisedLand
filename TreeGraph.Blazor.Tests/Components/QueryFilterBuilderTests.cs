@@ -35,8 +35,7 @@ public class QueryFilterBuilderTests : BunitTestBase
             IsSortable: false,
             DisplayOrder: 0,
             AllowedValues: null,
-            ValidationRule: null,
-            CompositeType: null);
+            ValidationRule: null);
 
     // ============================================================
     // 空状态

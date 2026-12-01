@@ -56,20 +56,6 @@ else
         }
     </MudPaper>
 
-    @if (_tableAttributes.Count > 0)
-    {
-        <MudPaper Class="pa-4 mb-4">
-            <MudText Typo="Typo.h6" Class="mb-3">子表数据</MudText>
-            @foreach (var attr in _tableAttributes)
-            {
-                <TableField Attr="attr"
-                            EntityType="@EntityType"
-                            EntityId="@EntityId"
-                            RecordMode="@attr.IsRecordMode" />
-            }
-        </MudPaper>
-    }
-
     @* ★ 审计历史面板 *@
     <EntityHistoryPanel EntityType="@EntityType"
                         EntityId="@EntityId"
@@ -141,7 +127,7 @@ else
     private readonly Dictionary<string, object?> _values = new();
     private readonly Dictionary<string, IReadOnlyList<FieldValidationError>> _errors = new();
     private List<AttributeSchemaDto> _regularAttributes = new();
-    private List<AttributeSchemaDto> _tableAttributes = new();
+
 
     private bool _loading;
     private bool _saving;
@@ -183,7 +169,6 @@ else
             _schema = schema ?? Array.Empty<AttributeSchemaDto>();
 
             _regularAttributes = _schema.Where(a => a.DataType != "table").ToList();
-            _tableAttributes = _schema.Where(a => a.DataType == "table").ToList();
 
             _values.Clear();
             var entity = await Api.GetEntityAsync(EntityType, EntityId);
@@ -445,10 +430,6 @@ else
 
             "json" or "file" => elem.Clone(),
 
-            "composite" => schema.CompositeType is not null
-                ? JsonToComposite(elem, schema.CompositeType)
-                : null,
-
             _ => elem.Clone()
         };
     }
@@ -467,55 +448,6 @@ else
             return d;
         }
         return null;
-    }
-
-    private Dictionary<string, object?> JsonToComposite(
-        JsonElement elem, CompositeTypeSchemaDto typeSchema)
-    {
-        var dict = new Dictionary<string, object?>();
-        foreach (var field in typeSchema.Fields)
-        {
-            if (!elem.TryGetProperty(field.FieldName, out var fv)) continue;
-            if (fv.ValueKind == JsonValueKind.Null) continue;
-
-            if (field.IsArray)
-            {
-                var list = new List<object?>();
-                foreach (var item in fv.EnumerateArray())
-                {
-                    list.Add(field.DataType == "composite" && field.NestedType is not null
-                        ? JsonToComposite(item, field.NestedType)
-                        : JsonToFieldValue(item, field));
-                }
-                dict[field.FieldName] = list;
-            }
-            else
-            {
-                dict[field.FieldName] = JsonToFieldValue(fv, field);
-            }
-        }
-        return dict;
-    }
-
-    private object? JsonToFieldValue(JsonElement elem, CompositeFieldSchemaDto field)
-    {
-        if (elem.ValueKind == JsonValueKind.Null) return null;
-
-        if (field.DataType == "composite" && field.NestedType is not null)
-            return JsonToComposite(elem, field.NestedType);
-
-        return field.DataType switch
-        {
-            "string" => elem.ValueKind == JsonValueKind.String ? elem.GetString() : elem.ToString(),
-            "int" => elem.ValueKind == JsonValueKind.Number ? elem.GetInt64() : (object?)null,
-            "decimal" => elem.ValueKind == JsonValueKind.Number ? elem.GetDecimal() : (object?)null,
-            "bool" => elem.ValueKind is JsonValueKind.True or JsonValueKind.False
-                      ? elem.GetBoolean() : (object?)null,
-            "datetime" => elem.GetDateTimeOffset(),
-            "date" or "time" or "single_choice" => elem.GetString(),
-            "json" or "file" => elem.Clone(),
-            _ => elem.Clone()
-        };
     }
 
     // ---------- 删除属性数据 ----------

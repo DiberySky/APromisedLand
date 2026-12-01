@@ -4,31 +4,28 @@ using Microsoft.EntityFrameworkCore;
 using TreeGraph.Persistence.Data;
 using TreeGraph.Persistence.NodeEavSky.Entities;
 using TreeGraph.Api.NodeEavSky.Services;
-using TreeGraph.Api.SpaceNodeSky.Services;
 using TreeGraph.Shared.NodeEavSky;
 using TreeGraph.Shared.NodeEavSky.Dtos;
 
 namespace TreeGraph.Api.NodeEavSky.Controllers;
 
+/// <summary>
+/// EAV 元数据端点（属性定义）。
+///
+/// ★ 实体类型是唯一容器：表格列 / 组合字段就是所属实体类型的属性，
+///   因此这里只维护 attribute_catalog，不再有表格/组合定义端点。
+/// </summary>
 [ApiController]
 [Route("api/eav/metadata")]
 public class EavMetadataController : ControllerBase
 {
     private readonly TreeGraphDbContext _db;
     private readonly IAttributeCache _attrCache;
-    private readonly ICompositeTypeCache _compositeCache;
-    private readonly ICustomTableCache _customTableCache;
-    private readonly TagProjectionService _tagProjections;
 
-    public EavMetadataController(
-        TreeGraphDbContext db, IAttributeCache attrCache, ICompositeTypeCache compositeCache,
-        ICustomTableCache customTableCache, TagProjectionService tagProjections)
+    public EavMetadataController(TreeGraphDbContext db, IAttributeCache attrCache)
     {
         _db = db;
         _attrCache = attrCache;
-        _compositeCache = compositeCache;
-        _customTableCache = customTableCache;
-        _tagProjections = tagProjections;
     }
 
     // ============================================================
@@ -36,13 +33,11 @@ public class EavMetadataController : ControllerBase
     // ============================================================
 
     /// <summary>
-    /// 创建属性定义。
+    /// 创建属性定义（也是表格列 / 组合字段的创建入口）。
     ///
     /// AttributeName 可选：
     ///   - null / 空：自动生成 `attr_` + 12 位 hex
     ///   - 非空：必须字母开头，字母/数字/下划线，且同一 EntityType 下唯一
-    ///
-    /// int / decimal 均可绑定单位（原 int 拒绝逻辑已移除）。
     /// </summary>
     [HttpPost("attributes")]
     public async Task<IActionResult> CreateAttribute(
@@ -58,45 +53,42 @@ public class EavMetadataController : ControllerBase
 
         // ---- 实体类型登记 ----
         // 用户自建类型须已登记在 entity_type_catalog；内置宿主类型（四棵树 + 通用节点）免登记。
-        var entityTypeExists = HostTypeCatalog.Contains(req.EntityType)
-            || await _db.EntityTypes
-                .AnyAsync(t => t.EntityType == req.EntityType, ct);
-        if (!entityTypeExists)
+        var entityTypeDef = await _db.EntityTypes
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.EntityType == req.EntityType, ct);
+        if (entityTypeDef is null && !HostTypeCatalog.Contains(req.EntityType))
             return BadRequest(new
             {
                 error = $"实体类型不存在: {req.EntityType}。请先在「实体类型管理」中创建"
             });
 
-        // ---- 类型与引用匹配（目录驱动：含宿主白名单 / 引用必需 / 引用互斥） ----
-        if (ValidateDataTypeAndRefs(req.DataType, EavHost.TopLevel,
-                req.RefCompositeTypeId, req.RefTableDefinitionId, req.RefOptionSetId)
-            is { } typeError)
-            return typeError;
+        // ---- 引用匹配（只有 single_choice 可以引用选项集）----
+        if (req.DataType == EavDataTypes.SingleChoice)
+        {
+            if (req.RefOptionSetId is { } sid
+                && !await _db.OptionSets.AnyAsync(s => s.OptionSetId == sid, ct))
+                return BadRequest(new { error = $"选项集不存在: {sid}" });
+        }
+        else if (req.RefOptionSetId is not null)
+        {
+            return BadRequest(new { error = "只有 single_choice 类型可以引用选项集" });
+        }
 
         // ---- property_tree 禁挂树节点（避免「树节点的属性又是一棵树」套娃） ----
         if (req.DataType == EavDataTypes.PropertyTree
             && HostTypeCatalog.IsTreeHost(req.EntityType))
             return BadRequest(new { error = "属性树（property_tree）不能应用到树节点" });
 
-        // ---- 引用存在性 ----
-        if (req.RefCompositeTypeId is { } cid
-            && !await _db.CompositeTypes.AnyAsync(
-                t => t.CompositeTypeId == cid, ct))
-            return BadRequest(new { error = $"组合类型不存在: {cid}" });
-        // 所引表的时序标记：record 属性由此推导（时序表 → 行列表屏蔽序号）
-        bool refTableIsRecord = false;
-        if (req.RefTableDefinitionId is { } tid)
+        // ---- 时序表：时间维度列锁定（前 N 列）----
+        if (entityTypeDef is { IsRecordTable: true })
         {
-            var refTable = await _db.CustomTables
-                .Where(t => t.TableDefinitionId == tid)
-                .Select(t => new { t.IsRecordTable })
-                .FirstOrDefaultAsync(ct);
-            if (refTable is null) return BadRequest(new { error = $"表格不存在: {tid}" });
-            refTableIsRecord = refTable.IsRecordTable;
+            var lockedCount = entityTypeDef.HasTimeColumn ? 2 : 1;
+            if (req.DisplayOrder < lockedCount)
+                return BadRequest(new
+                {
+                    error = $"时序记录表前 {lockedCount} 列为时间维度列（锁定），新列显示顺序须 ≥ {lockedCount}"
+                });
         }
-        if (req.RefOptionSetId is { } sid
-            && !await _db.OptionSets.AnyAsync(s => s.OptionSetId == sid, ct))
-            return BadRequest(new { error = $"选项集不存在: {sid}" });
 
         // ---- AttributeName 生成 / 校验 ----
         string attributeName;
@@ -135,7 +127,6 @@ public class EavMetadataController : ControllerBase
                     error = $"属性名已存在: {req.EntityType}.{attributeName}"
                 });
 
-            // 自动生成的碰撞：重新生成
             attributeName = GenerateAttributeName();
         }
 
@@ -151,9 +142,6 @@ public class EavMetadataController : ControllerBase
             IsSortable = req.IsSortable,
             IsListVisible = req.IsListVisible,
             DisplayOrder = req.DisplayOrder,
-            RefCompositeTypeId = req.RefCompositeTypeId,
-            RefTableDefinitionId = req.RefTableDefinitionId,
-            IsRecordMode = refTableIsRecord,
             RefOptionSetId = req.RefOptionSetId,
             DefaultValue = req.DefaultValue,
             AllowedValues = req.AllowedValues is null
@@ -166,596 +154,14 @@ public class EavMetadataController : ControllerBase
         await _db.SaveChangesAsync(ct);
         _attrCache.Invalidate(req.EntityType);
 
-        // 组合属性 → 建全空间 Tag 投影账本行并发事件（命中系统 Tag/零列 → 跳过投影，不报错）
-        if (def.DataType == EavDataTypes.Composite)
-        {
-            var projection = await _tagProjections.OnAttributeCreatedAsync(def, ct);
-            if (projection.Conflict is { } conflict)
-            {
-                // 后置竞态冲突（极罕见）：补偿删除属性，保持 409 语义
-                _db.AttributeCatalog.Remove(def);
-                await _db.SaveChangesAsync(ct);
-                _attrCache.Invalidate(req.EntityType);
-                return Conflict(new { error = conflict });
-            }
-        }
-
         return Ok(new { def.AttributeId, def.AttributeName });
     }
 
     /// <summary>
     /// 生成属性内部标识：`attr_` + 12 位随机 hex（如 attr_3f9a2b1c8d4e）。
-    /// 48 bit 随机，同 EntityType 下碰撞概率可忽略；有重试保护。
     /// </summary>
     private static string GenerateAttributeName()
         => "attr_" + Guid.NewGuid().ToString("N")[..12];
-
-    /// <summary>
-    /// 取 record 专属表的锁定时间维度列：活动列按 DisplayOrder 排序后前 N 列
-    /// （N = HasTimeColumn ? 2 : 1，即第 1 列日期、可选第 2 列时间）。
-    /// 非 record 表返回 (0, 空集合)。
-    /// </summary>
-    private async Task<(int LockedCount, HashSet<string> LockedColumnIds)>
-        GetRecordLockedColumnsAsync(string tableDefinitionId, CancellationToken ct)
-    {
-        var flags = await _db.CustomTables
-            .Where(t => t.TableDefinitionId == tableDefinitionId)
-            .Select(t => new { t.IsRecordTable, t.HasTimeColumn })
-            .FirstOrDefaultAsync(ct);
-        if (flags is null || !flags.IsRecordTable)
-            return (0, new HashSet<string>());
-
-        var lockedCount = flags.HasTimeColumn ? 2 : 1;
-        var ids = await _db.CustomTableColumns
-            .Where(c => c.TableDefinitionId == tableDefinitionId)
-            .OrderBy(c => c.DisplayOrder)
-            .Take(lockedCount)
-            .Select(c => c.ColumnId)
-            .ToListAsync(ct);
-        return (lockedCount, ids.ToHashSet());
-    }
-
-    [HttpPost("composite-types")]
-    public async Task<IActionResult> CreateCompositeType(
-        [FromBody] CreateCompositeTypeRequest req, CancellationToken ct)
-    {
-        var type = new CompositeTypeDefinition
-        {
-            TypeName = req.TypeName,
-            DisplayName = req.DisplayName,
-            Version = 1,
-            DisplayOrder = await _db.CompositeTypes
-                .Select(t => (int?)t.DisplayOrder)
-                .MaxAsync(ct) is { } max ? max + 1 : 1
-        };
-        _db.CompositeTypes.Add(type);
-        await _db.SaveChangesAsync(ct);
-        return Ok(new { type.CompositeTypeId });
-    }
-
-    [HttpPost("custom-tables")]
-    public async Task<IActionResult> CreateCustomTable(
-        [FromBody] CreateCustomTableRequest req, CancellationToken ct)
-    {
-        var table = new CustomTableDefinition
-        {
-            TableName = req.TableName,
-            DisplayName = req.DisplayName,
-            DisplayOrder = req.DisplayOrder,
-            Version = 1,
-            IsRecordTable = req.IsRecordTable,
-            HasTimeColumn = req.IsRecordTable && req.HasTimeColumn
-        };
-
-        // 时序记录表：服务端预置时间维度列（第 1 列日期、勾选时第 2 列时间），创建后锁定
-        if (table.IsRecordTable)
-        {
-            table.Columns.Add(new CustomTableColumn
-            {
-                ColumnName = "date",
-                DisplayName = "日期",
-                DataType = EavDataTypes.Date,
-                IsRequired = true,
-                IsSortable = true,
-                DisplayOrder = 0
-            });
-            if (table.HasTimeColumn)
-            {
-                table.Columns.Add(new CustomTableColumn
-                {
-                    ColumnName = "time",
-                    DisplayName = "时间",
-                    DataType = EavDataTypes.Time,
-                    IsRequired = true,
-                    IsSortable = true,
-                    DisplayOrder = 1
-                });
-            }
-        }
-
-        _db.CustomTables.Add(table);
-        await _db.SaveChangesAsync(ct);
-        // ★ 清除 name 缓存中可能存在的"不存在"哨兵，使新表按名立即可见
-        _customTableCache.InvalidateByName(table.TableName);
-        return Ok(new { table.TableDefinitionId });
-    }
-
-    /// <summary>
-    /// 添加表格列。
-    ///
-    /// ★ 校验：composite 类型必须指定 refCompositeTypeId，非 composite 不允许引用。
-    /// </summary>
-    [HttpPost("custom-tables/{id}/columns")]
-    public async Task<IActionResult> AddTableColumn(
-        string id, [FromBody] CreateTableColumnRequest req, CancellationToken ct)
-    {
-        // 表存在性 + 时序记录标记
-        var tableFlags = await _db.CustomTables
-            .Where(t => t.TableDefinitionId == id)
-            .Select(t => new { t.IsRecordTable, t.HasTimeColumn })
-            .FirstOrDefaultAsync(ct);
-        if (tableFlags is null) return NotFound(new { error = $"表格不存在: {id}" });
-
-        // 时序记录表：前 N 列为锁定时间维度列，新业务列顺序须 ≥ N
-        if (tableFlags.IsRecordTable)
-        {
-            var lockedCount = tableFlags.HasTimeColumn ? 2 : 1;
-            if (req.DisplayOrder < lockedCount)
-                return BadRequest(new
-                {
-                    error = $"时序记录表前 {lockedCount} 列为时间维度列（锁定），新列显示顺序须 ≥ {lockedCount}"
-                });
-        }
-
-        // ★ 类型与宿主匹配（目录驱动）：表列允许标量 + single_choice
-        if (ValidateDataTypeAndRefs(req.DataType, EavHost.TableColumn, null, null, req.RefOptionSetId)
-            is { } typeError)
-            return typeError;
-
-        var optionSetId = string.IsNullOrWhiteSpace(req.RefOptionSetId)
-            ? null : req.RefOptionSetId;
-
-        // single_choice：引用选项集或内联可选项，二者至少一项
-        if (req.DataType == EavDataTypes.SingleChoice)
-        {
-            if (optionSetId is null && req.AllowedValues is null)
-                return BadRequest(new
-                {
-                    error = "single_choice 列必须提供选项集（refOptionSetId）或内联可选项（allowedValues）"
-                });
-            if (optionSetId is not null
-                && !await _db.OptionSets.AnyAsync(s => s.OptionSetId == optionSetId, ct))
-                return BadRequest(new { error = $"选项集不存在: {optionSetId}" });
-        }
-
-        var col = new CustomTableColumn
-        {
-            TableDefinitionId = id,
-            ColumnName = req.ColumnName,
-            DisplayName = req.DisplayName,
-            DataType = req.DataType,
-            RefOptionSetId = optionSetId,
-            IsRequired = req.IsRequired,
-            IsSearchable = req.IsSearchable,
-            IsSortable = req.IsSortable,
-            IsUnique = req.IsUnique,
-            IsListVisible = req.IsListVisible,
-            DisplayOrder = req.DisplayOrder,
-            DefaultValue = string.IsNullOrWhiteSpace(req.DefaultValue)
-                ? null : req.DefaultValue,
-            ValidationRule = req.ValidationRule is null
-                ? null : JsonDocument.Parse(req.ValidationRule.Value.GetRawText()),
-            AllowedValues = req.AllowedValues is null
-                ? null : JsonDocument.Parse(req.AllowedValues.Value.GetRawText())
-        };
-        _db.CustomTableColumns.Add(col);
-        await _db.SaveChangesAsync(ct);
-        _customTableCache.Invalidate(id);
-        return Ok(new { col.ColumnId });
-    }
-
-    /// <summary>
-    /// 添加组合字段。
-    ///
-    /// ★ 校验（目录驱动）：
-    ///   - 组合字段仅允许标量 + single_choice（容器/特殊叶子由宿主白名单拦截）
-    ///   - 只有 single_choice 类型可以引用选项集
-    /// </summary>
-    [HttpPost("composite-types/{id}/fields")]
-    public async Task<IActionResult> AddCompositeField(
-        string id, [FromBody] CreateCompositeFieldRequest req, CancellationToken ct)
-    {
-        // 组合类型存在性
-        var typeExists = await _db.CompositeTypes
-            .AnyAsync(t => t.CompositeTypeId == id, ct);
-        if (!typeExists) return NotFound(new { error = $"组合类型不存在: {id}" });
-
-        // ★ 类型与宿主匹配（目录驱动）
-        if (ValidateDataTypeAndRefs(req.DataType, EavHost.CompositeField, null, null, req.RefOptionSetId)
-            is { } typeError)
-            return typeError;
-
-        // 选项集存在性（类型形状已由 ValidateDataTypeAndRefs 保证）
-        if (req.RefOptionSetId is { } sid
-            && !await _db.OptionSets.AnyAsync(s => s.OptionSetId == sid, ct))
-            return BadRequest(new { error = $"选项集不存在: {sid}" });
-
-        var field = new CompositeFieldDefinition
-        {
-            CompositeTypeId = id,
-            FieldName = req.FieldName,
-            DisplayName = req.DisplayName,
-            DataType = req.DataType,
-            RefOptionSetId = req.RefOptionSetId,
-            IsArray = req.IsArray,
-            IsRequired = req.IsRequired,
-            IsSearchable = req.IsSearchable,
-            IsSortable = req.IsSortable,
-            DisplayOrder = req.DisplayOrder,
-            DefaultValue = req.DefaultValue,
-            AllowedValues = req.AllowedValues is null
-                ? null : JsonDocument.Parse(req.AllowedValues.Value.GetRawText()),
-            ValidationRule = req.ValidationRule is null
-                ? null : JsonDocument.Parse(req.ValidationRule.Value.GetRawText())
-        };
-        _db.CompositeFields.Add(field);
-        await _db.SaveChangesAsync(ct);
-        _compositeCache.Invalidate(id);
-        // 组合字段新增 → 重算全部引用属性的 Tag 投影快照（账本 Version++ + Altered 事件）
-        await _tagProjections.OnCompositeFieldsChangedAsync(id, ct);
-        return Ok(new { field.FieldId });
-    }
-
-    /// <summary>
-    /// 类型与引用匹配校验（目录驱动，三个创建端点共用）：
-    ///   1. dataType 必须存在于目录
-    ///   2. dataType 必须允许出现在 host 宿主位置（容器/特殊叶子仅顶层、single_choice 不进表列）
-    ///   3. 目录要求的引用必须携带；目录未要求的引用禁止携带
-    /// 通过返回 null，失败返回 BadRequest。
-    /// </summary>
-    private IActionResult? ValidateDataTypeAndRefs(
-        string dataType, EavHost host,
-        string? refCompositeTypeId, string? refTableDefinitionId, string? refOptionSetId)
-    {
-        if (!EavDataTypes.Catalog.TryGetValue(dataType, out var info))
-            return BadRequest(new { error = $"未知的 dataType: {dataType}" });
-
-        if (!info.Hosts.HasFlag(host))
-            return BadRequest(new { error = $"当前位置不支持的 dataType: {dataType}" });
-
-        if (info.Ref == EavRefKind.CompositeType && refCompositeTypeId is null)
-            return BadRequest(new { error = "composite 必须指定 refCompositeTypeId" });
-        if (info.Ref == EavRefKind.TableDefinition && refTableDefinitionId is null)
-            return BadRequest(new { error = "table 必须指定 refTableDefinitionId" });
-        // 表列不支持引用选项集：单选用列改为内联可选项（allowedValues）
-        if (info.Ref == EavRefKind.OptionSet && refOptionSetId is null
-            && host != EavHost.TableColumn)
-            return BadRequest(new { error = "single_choice 必须指定 refOptionSetId" });
-
-        if (info.Ref != EavRefKind.CompositeType && refCompositeTypeId is not null)
-            return BadRequest(new { error = "只有 composite 类型可以引用组合类型" });
-        if (info.Ref != EavRefKind.TableDefinition && refTableDefinitionId is not null)
-            return BadRequest(new { error = "只有 table 类型可以引用表格" });
-        if (info.Ref != EavRefKind.OptionSet && refOptionSetId is not null)
-            return BadRequest(new { error = "只有 single_choice 类型可以引用选项集" });
-
-        return null;
-    }
-
-    // ============================================================
-    // 表格查询与删除
-    // ============================================================
-
-    [HttpGet("custom-tables")]
-    public async Task<IActionResult> ListCustomTables(
-        CancellationToken ct = default)
-    {
-        var query = _db.CustomTables
-            .Include(t => t.Columns).ThenInclude(c => c.RefOptionSet)
-            .AsQueryable();
-
-        var list = await query
-            .OrderBy(t => t.DisplayOrder)
-            .ThenBy(t => t.TableDefinitionId)
-            .AsNoTracking().ToListAsync(ct);
-
-        return Ok(list.Select(ToCustomTableDto));
-    }
-
-    [HttpGet("custom-tables/{id}")]
-    public async Task<IActionResult> GetCustomTable(string id, CancellationToken ct)
-    {
-        var table = await _db.CustomTables
-            .Include(t => t.Columns).ThenInclude(c => c.RefOptionSet)
-            .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.TableDefinitionId == id, ct);
-        if (table is null) return NotFound();
-        return Ok(ToCustomTableDto(table));
-    }
-
-    [HttpPut("custom-tables/{id}")]
-    public async Task<IActionResult> UpdateCustomTable(
-        string id, [FromBody] UpdateCustomTableRequest req, CancellationToken ct)
-    {
-        var table = await _db.CustomTables.FindAsync(new object[] { id }, ct);
-        if (table is null) return NotFound();
-
-        if (req.DisplayName is not null) table.DisplayName = req.DisplayName;
-        if (req.DisplayOrder is not null) table.DisplayOrder = req.DisplayOrder.Value;
-        table.UpdatedAt = DateTimeOffset.UtcNow;
-        await _db.SaveChangesAsync(ct);
-        return NoContent();
-    }
-
-    [HttpDelete("custom-tables/{id}")]
-    public async Task<IActionResult> DeleteCustomTable(string id, CancellationToken ct)
-    {
-        var table = await _db.CustomTables
-            .Include(t => t.Columns).ThenInclude(c => c.RefOptionSet)
-            .FirstOrDefaultAsync(t => t.TableDefinitionId == id, ct);
-        if (table is null) return NotFound();
-
-        var referenced = await _db.AttributeCatalog
-            .AnyAsync(a => a.RefTableDefinitionId == id, ct);
-        if (referenced)
-            return BadRequest(new { error = "该表格仍被属性引用，无法删除" });
-
-        // 子项为空方可删除本表（不采用级联删除）：仍有列时拒绝
-        if (table.Columns.Any())
-            return BadRequest(new { error = "该表格仍有列，无法删除。请先删除全部列。" });
-
-        if (await _db.CustomTableRows.AnyAsync(r => r.TableDefinitionId == id, ct))
-            return BadRequest(new { error = "该表格仍有行数据，无法删除。请先清空全部行。" });
-
-        // 硬删除：物理移除（遗留的软删除列行一并清掉）
-        _db.CustomTableColumns.RemoveRange(table.Columns);
-        _db.CustomTables.Remove(table);
-
-        await _db.SaveChangesAsync(ct);
-        _customTableCache.Invalidate(id);
-        // ★ 一并清 name 缓存，否则 10 分钟内按名查询仍会命中已删表
-        _customTableCache.InvalidateByName(table.TableName);
-        return NoContent();
-    }
-
-    [HttpPut("custom-tables/{id}/columns/{columnId}")]
-    public async Task<IActionResult> UpdateTableColumn(
-        string id, string columnId,
-        [FromBody] UpdateTableColumnRequest req, CancellationToken ct)
-    {
-        var col = await _db.CustomTableColumns
-            .FirstOrDefaultAsync(c => c.ColumnId == columnId && c.TableDefinitionId == id, ct);
-        if (col is null) return NotFound();
-
-        // 时序记录表列保护：时间维度列不可调顺序；业务列不可移入锁定区
-        if (req.DisplayOrder is not null)
-        {
-            var (lockedCount, lockedIds) = await GetRecordLockedColumnsAsync(id, ct);
-            if (lockedCount > 0)
-            {
-                if (lockedIds.Contains(col.ColumnId))
-                    return BadRequest(new { error = "时间维度列已锁定，不可调整顺序" });
-                if (req.DisplayOrder.Value < lockedCount)
-                    return BadRequest(new
-                    {
-                        error = $"业务列显示顺序须 ≥ {lockedCount}（前 {lockedCount} 列为锁定时间维度列）"
-                    });
-            }
-        }
-
-        if (req.DisplayName is not null) col.DisplayName = req.DisplayName;
-        if (req.IsRequired is not null) col.IsRequired = req.IsRequired.Value;
-        if (req.IsSearchable is not null) col.IsSearchable = req.IsSearchable.Value;
-        if (req.IsSortable is not null) col.IsSortable = req.IsSortable.Value;
-        if (req.IsUnique is not null) col.IsUnique = req.IsUnique.Value;
-        if (req.IsListVisible is not null) col.IsListVisible = req.IsListVisible.Value;
-        if (req.DisplayOrder is not null) col.DisplayOrder = req.DisplayOrder.Value;
-        if (req.DefaultValue is not null)
-            col.DefaultValue = string.IsNullOrWhiteSpace(req.DefaultValue)
-                ? null : req.DefaultValue;
-        if (req.AllowedValues is not null)
-            col.AllowedValues = JsonDocument.Parse(req.AllowedValues.Value.GetRawText());
-        if (req.ValidationRule is not null)
-            col.ValidationRule = JsonDocument.Parse(req.ValidationRule.Value.GetRawText());
-        if (req.RefOptionSetId is not null)
-        {
-            var optionSetId = string.IsNullOrWhiteSpace(req.RefOptionSetId)
-                ? null : req.RefOptionSetId;
-            if (optionSetId is not null
-                && !await _db.OptionSets.AnyAsync(s => s.OptionSetId == optionSetId, ct))
-                return BadRequest(new { error = $"选项集不存在: {optionSetId}" });
-            col.RefOptionSetId = optionSetId;
-        }
-
-        // 单选列必须仍有选项来源（选项集或内联可选项）
-        if (col.DataType == EavDataTypes.SingleChoice
-            && col.RefOptionSetId is null && col.AllowedValues is null)
-            return BadRequest(new
-            {
-                error = "single_choice 列必须提供选项集或内联可选项（allowedValues）"
-            });
-
-        await _db.SaveChangesAsync(ct);
-        _customTableCache.Invalidate(id);
-        return NoContent();
-    }
-
-    [HttpDelete("custom-tables/{id}/columns/{columnId}")]
-    public async Task<IActionResult> DeleteTableColumn(
-        string id, string columnId, CancellationToken ct)
-    {
-        var col = await _db.CustomTableColumns
-            .FirstOrDefaultAsync(c => c.ColumnId == columnId && c.TableDefinitionId == id, ct);
-        if (col is null) return NotFound();
-
-        // 时序记录表列保护：时间维度列不可删除（时序结构创建时定死）
-        var (_, lockedIds) = await GetRecordLockedColumnsAsync(id, ct);
-        if (lockedIds.Contains(col.ColumnId))
-            return BadRequest(new { error = "时间维度列已锁定，不可删除（时序结构在创建时定死）" });
-
-        // 子项为空方可删除本列：该列在行数据中已有值时拒绝（jsonb 键存在即视为有数据）
-        var columnName = col.ColumnName;
-        var hasData = await _db.CustomTableRows.AnyAsync(
-            r => r.TableDefinitionId == id
-              && EF.Functions.JsonTypeof(r.RowData.RootElement.GetProperty(columnName)) != null, ct);
-        if (hasData)
-            return BadRequest(new { error = $"列「{col.DisplayName}」已有行数据，无法删除。请先清空该列数据。" });
-
-        // 硬删除：物理移除
-        _db.CustomTableColumns.Remove(col);
-        await _db.SaveChangesAsync(ct);
-        _customTableCache.Invalidate(id);
-        return NoContent();
-    }
-
-    // ============================================================
-    // 组合类型查询与删除
-    // ============================================================
-
-    /// <summary>
-    /// 列出组合类型。
-    /// </summary>
-    [HttpGet("composite-types")]
-    public async Task<IActionResult> ListCompositeTypes(
-        CancellationToken ct = default)
-    {
-        var query = _db.CompositeTypes
-            .Include(t => t.Fields).ThenInclude(f => f.RefOptionSet)
-            .AsQueryable();
-
-        var list = await query
-            .OrderBy(t => t.DisplayOrder).ThenBy(t => t.TypeName).ThenBy(t => t.CompositeTypeId)
-            .AsNoTracking().ToListAsync(ct);
-
-        return Ok(list.Select(ToCompositeTypeDto));
-    }
-
-    /// <summary>
-    /// 按 ID 获取组合类型详情。
-    /// </summary>
-    [HttpGet("composite-types/{id}")]
-    public async Task<IActionResult> GetCompositeType(string id, CancellationToken ct)
-    {
-        var type = await _db.CompositeTypes
-            .Include(t => t.Fields).ThenInclude(f => f.RefOptionSet)
-            .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.CompositeTypeId == id, ct);
-        if (type is null) return NotFound();
-        return Ok(ToCompositeTypeDto(type));
-    }
-
-    [HttpPut("composite-types/{id}")]
-    public async Task<IActionResult> UpdateCompositeType(
-        string id, [FromBody] UpdateCompositeTypeRequest req, CancellationToken ct)
-    {
-        var type = await _db.CompositeTypes.FindAsync(new object[] { id }, ct);
-        if (type is null) return NotFound();
-
-        if (req.DisplayName is not null) type.DisplayName = req.DisplayName;
-        if (req.DisplayOrder is not null) type.DisplayOrder = req.DisplayOrder.Value;
-        type.UpdatedAt = DateTimeOffset.UtcNow;
-        await _db.SaveChangesAsync(ct);
-        return NoContent();
-    }
-
-    [HttpDelete("composite-types/{id}")]
-    public async Task<IActionResult> DeleteCompositeType(string id, CancellationToken ct)
-    {
-        var type = await _db.CompositeTypes
-            .Include(t => t.Fields).ThenInclude(f => f.RefOptionSet)
-            .FirstOrDefaultAsync(t => t.CompositeTypeId == id, ct);
-        if (type is null) return NotFound();
-
-        var referenced = await _db.AttributeCatalog
-            .AnyAsync(a => a.RefCompositeTypeId == id, ct);
-        if (referenced)
-            return BadRequest(new { error = "该组合类型仍被属性引用，无法删除" });
-
-        // 也被其它组合字段引用时禁止删除
-        var fieldReferenced = await _db.CompositeFields
-            .AnyAsync(f => f.RefCompositeTypeId == id, ct);
-        if (fieldReferenced)
-            return BadRequest(new { error = "该组合类型仍被其它组合字段引用，无法删除" });
-
-        // 子项为空方可删除本类型（不采用级联删除）：仍有字段时拒绝
-        if (type.Fields.Any())
-            return BadRequest(new { error = "该组合类型仍有字段，无法删除。请先删除全部字段。" });
-
-        // 硬删除：物理移除（遗留的软删除字段行一并清掉）
-        _db.CompositeFields.RemoveRange(type.Fields);
-        _db.CompositeTypes.Remove(type);
-
-        await _db.SaveChangesAsync(ct);
-        _compositeCache.Invalidate(id);
-        return NoContent();
-    }
-
-    /// <summary>
-    /// 更新组合字段。
-    ///
-    /// ★ 支持：
-    ///   - 选项集引用（single_choice）
-    ///   - 单位引用（decimal）：新增
-    ///   - 显式清除语义：Clear* = true 优先
-    /// </summary>
-    [HttpPut("composite-types/{id}/fields/{fieldId}")]
-    public async Task<IActionResult> UpdateCompositeField(
-        string id, string fieldId,
-        [FromBody] UpdateCompositeFieldRequest req, CancellationToken ct)
-    {
-        var field = await _db.CompositeFields
-            .FirstOrDefaultAsync(f => f.FieldId == fieldId && f.CompositeTypeId == id, ct);
-        if (field is null) return NotFound();
-
-        if (req.DisplayName is not null) field.DisplayName = req.DisplayName;
-        if (req.IsRequired is not null) field.IsRequired = req.IsRequired.Value;
-        if (req.IsSearchable is not null) field.IsSearchable = req.IsSearchable.Value;
-        if (req.IsSortable is not null) field.IsSortable = req.IsSortable.Value;
-        if (req.DisplayOrder is not null) field.DisplayOrder = req.DisplayOrder.Value;
-        if (req.DefaultValue is not null) field.DefaultValue = req.DefaultValue;
-        if (req.AllowedValues is not null)
-            field.AllowedValues = JsonDocument.Parse(req.AllowedValues.Value.GetRawText());
-        if (req.ValidationRule is not null)
-            field.ValidationRule = JsonDocument.Parse(req.ValidationRule.Value.GetRawText());
-
-        // ---- 选项集引用 ----
-        if (req.ClearRefOptionSetId)
-        {
-            field.RefOptionSetId = null;
-        }
-        else if (req.RefOptionSetId is { } sid)
-        {
-            if (field.DataType != EavDataTypes.SingleChoice)
-                return BadRequest(new { error = "只有 single_choice 类型可以引用选项集" });
-
-            var exists = await _db.OptionSets.AnyAsync(s => s.OptionSetId == sid, ct);
-            if (!exists) return BadRequest(new { error = $"选项集不存在: {sid}" });
-            field.RefOptionSetId = sid;
-        }
-
-        await _db.SaveChangesAsync(ct);
-        _compositeCache.Invalidate(id);
-        // 组合字段更新 → 重算全部引用属性的 Tag 投影快照（快照有变化才 Version++ 发事件）
-        await _tagProjections.OnCompositeFieldsChangedAsync(id, ct);
-        return NoContent();
-    }
-
-    [HttpDelete("composite-types/{id}/fields/{fieldId}")]
-    public async Task<IActionResult> DeleteCompositeField(
-        string id, string fieldId, CancellationToken ct)
-    {
-        var field = await _db.CompositeFields
-            .FirstOrDefaultAsync(f => f.FieldId == fieldId && f.CompositeTypeId == id, ct);
-        if (field is null) return NotFound();
-
-        // 硬删除：物理移除
-        _db.CompositeFields.Remove(field);
-        await _db.SaveChangesAsync(ct);
-        _compositeCache.Invalidate(id);
-        // 组合字段删除 → 重算全部引用属性的 Tag 投影快照
-        await _tagProjections.OnCompositeFieldsChangedAsync(id, ct);
-        return NoContent();
-    }
 
     // ============================================================
     // 属性定义查询与更新
@@ -767,8 +173,7 @@ public class EavMetadataController : ControllerBase
         CancellationToken ct = default)
     {
         var query = _db.AttributeCatalog
-            .Include(a => a.RefCompositeType)
-            .Include(a => a.RefTableDefinition).Include(a => a.RefOptionSet)
+            .Include(a => a.RefOptionSet)
             .AsQueryable();
 
         if (!string.IsNullOrEmpty(entityType))
@@ -785,8 +190,7 @@ public class EavMetadataController : ControllerBase
     public async Task<IActionResult> GetAttribute(string id, CancellationToken ct)
     {
         var def = await _db.AttributeCatalog
-            .Include(a => a.RefCompositeType)
-            .Include(a => a.RefTableDefinition).Include(a => a.RefOptionSet)
+            .Include(a => a.RefOptionSet)
             .AsNoTracking()
             .FirstOrDefaultAsync(a => a.AttributeId == id, ct);
         if (def is null) return NotFound();
@@ -794,10 +198,7 @@ public class EavMetadataController : ControllerBase
     }
 
     /// <summary>
-    /// 更新属性定义。
-    ///
-    /// ★ int / decimal 均可绑定单位。
-    /// 不可修改：AttributeName、DataType。
+    /// 更新属性定义。不可修改：AttributeName、DataType。
     /// </summary>
     [HttpPut("attributes/{id}")]
     public async Task<IActionResult> UpdateAttribute(
@@ -819,38 +220,6 @@ public class EavMetadataController : ControllerBase
         if (req.ValidationRule is not null)
             def.ValidationRule = JsonDocument.Parse(req.ValidationRule.Value.GetRawText());
 
-        // ---- 组合类型引用 ----
-        if (req.ClearRefCompositeTypeId)
-        {
-            def.RefCompositeTypeId = null;
-        }
-        else if (req.RefCompositeTypeId is not null)
-        {
-            if (def.DataType != EavDataTypes.Composite)
-                return BadRequest(new { error = "只有 composite 类型可以引用组合类型" });
-
-            var exists = await _db.CompositeTypes.AnyAsync(
-                t => t.CompositeTypeId == req.RefCompositeTypeId, ct);
-            if (!exists) return BadRequest(new { error = $"组合类型不存在: {req.RefCompositeTypeId}" });
-            def.RefCompositeTypeId = req.RefCompositeTypeId;
-        }
-
-        // ---- 表格引用 ----
-        if (req.ClearRefTableDefinitionId)
-        {
-            def.RefTableDefinitionId = null;
-        }
-        else if (req.RefTableDefinitionId is not null)
-        {
-            if (def.DataType != EavDataTypes.Table)
-                return BadRequest(new { error = "只有 table 类型可以引用表格" });
-
-            var exists = await _db.CustomTables.AnyAsync(
-                t => t.TableDefinitionId == req.RefTableDefinitionId, ct);
-            if (!exists) return BadRequest(new { error = $"表格不存在: {req.RefTableDefinitionId}" });
-            def.RefTableDefinitionId = req.RefTableDefinitionId;
-        }
-
         // ---- 选项集引用 ----
         if (req.ClearRefOptionSetId)
         {
@@ -867,18 +236,9 @@ public class EavMetadataController : ControllerBase
             def.RefOptionSetId = req.RefOptionSetId;
         }
 
-        // ---- 时序记录标记：完全由所引表推导（时序表 → 该属性的行列表屏蔽序号）----
-        def.IsRecordMode = def.DataType == EavDataTypes.Table
-            && def.RefTableDefinitionId is { } recTid
-            && await _db.CustomTables.AnyAsync(
-                t => t.TableDefinitionId == recTid && t.IsRecordTable, ct);
-
         def.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
         _attrCache.Invalidate(def.EntityType);
-        // 组合属性引用变更 → 重算 Tag 投影快照（清空引用走删除流；快照不变则空操作）
-        if (def.DataType == EavDataTypes.Composite)
-            await _tagProjections.OnAttributeUpdatedAsync(def, ct);
         return NoContent();
     }
 
@@ -891,16 +251,12 @@ public class EavMetadataController : ControllerBase
         // 子项为空方可删除本项（不采用级联删除）：该属性已产生实例数据时拒绝
         var hasValues = await _db.AttributeValues.AnyAsync(v => v.AttributeId == id, ct);
         var hasLocations = await _db.LocationAttributeValues.AnyAsync(l => l.AttributeId == id, ct);
-        var hasRows = await _db.CustomTableRows.AnyAsync(r => r.AttributeId == id, ct);
-        if (hasValues || hasLocations || hasRows)
+        if (hasValues || hasLocations)
             return BadRequest(new { error = "该属性已产生实例数据，无法删除。请先清空该属性的全部数据。" });
 
         _db.AttributeCatalog.Remove(def);
         await _db.SaveChangesAsync(ct);
         _attrCache.Invalidate(def.EntityType);
-        // 组合属性删除 → 物理删除全部账本行（Version++）发携带目标清单的 Deleted 事件，消费者按清单 DROP
-        if (def.DataType == EavDataTypes.Composite)
-            await _tagProjections.OnAttributeDeletedAsync(def, ct);
         return NoContent();
     }
 
@@ -914,43 +270,6 @@ public class EavMetadataController : ControllerBase
         a.Version, a.DisplayOrder, a.DefaultValue, a.CreatedAt, a.UpdatedAt,
         a.AllowedValues != null ? a.AllowedValues.RootElement.Clone() : (JsonElement?)null,
         a.ValidationRule != null ? a.ValidationRule.RootElement.Clone() : (JsonElement?)null,
-        a.RefCompositeTypeId, a.RefCompositeType?.TypeName, a.RefCompositeType?.DisplayName,
-        a.RefTableDefinitionId, a.RefTableDefinition?.TableName, a.RefTableDefinition?.DisplayName,
-        a.IsRecordMode,
         a.RefOptionSetId, a.RefOptionSet?.SetName, a.RefOptionSet?.DisplayName,
         a.IsListVisible);
-
-    private static CustomTableDetailDto ToCustomTableDto(CustomTableDefinition t) => new(
-        t.TableDefinitionId, t.TableName, t.DisplayName,
-        t.Version, t.DisplayOrder,
-        t.Columns
-            .OrderBy(c => c.DisplayOrder)
-            .Select(c => new CustomTableColumnDto(
-                c.ColumnId, c.ColumnName, c.DisplayName, c.DataType, c.RefCompositeTypeId,
-                c.IsRequired, c.IsSearchable, c.IsSortable, c.IsUnique, c.DisplayOrder,
-                c.DefaultValue,
-                c.AllowedValues != null ? c.AllowedValues.RootElement.Clone() : (JsonElement?)null,
-                c.ValidationRule != null ? c.ValidationRule.RootElement.Clone() : (JsonElement?)null,
-                c.IsListVisible,
-                c.RefOptionSetId,
-                c.RefOptionSet?.SetName,
-                c.RefOptionSet?.DisplayName))
-            .ToList(),
-        t.IsRecordTable, t.HasTimeColumn);     // ★ 透出时序记录标记（前端列锁定用）
-
-    private static CompositeTypeDetailDto ToCompositeTypeDto(CompositeTypeDefinition t) => new(
-        t.CompositeTypeId, t.TypeName, t.DisplayName, t.Version,
-        t.Fields
-            .OrderBy(f => f.DisplayOrder)
-            .Select(f => new CompositeFieldDetailDto(
-                f.FieldId, f.FieldName, f.DisplayName, f.DataType, f.RefCompositeTypeId,
-                f.IsArray, f.IsRequired, f.IsSearchable, f.IsSortable, f.DisplayOrder,
-                f.DefaultValue,
-                f.AllowedValues != null ? f.AllowedValues.RootElement.Clone() : (JsonElement?)null,
-                f.ValidationRule != null ? f.ValidationRule.RootElement.Clone() : (JsonElement?)null,
-                f.RefOptionSetId,
-                f.RefOptionSet?.SetName,
-                f.RefOptionSet?.DisplayName))
-            .ToList(),
-        t.DisplayOrder);
 }

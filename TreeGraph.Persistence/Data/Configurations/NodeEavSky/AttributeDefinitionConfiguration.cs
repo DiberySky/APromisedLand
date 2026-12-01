@@ -30,8 +30,6 @@ public class AttributeDefinitionConfiguration : IEntityTypeConfiguration<Attribu
 
         e.Property(x => x.AllowedValues).HasColumnName("allowed_values").HasColumnType("jsonb");
         e.Property(x => x.ValidationRule).HasColumnName("validation_rule").HasColumnType("jsonb");
-        e.Property(x => x.RefCompositeTypeId).HasColumnName("ref_composite_type_id").HasMaxLength(36);
-        e.Property(x => x.RefTableDefinitionId).HasColumnName("ref_table_definition_id").HasMaxLength(36);
         e.Property(x => x.RefOptionSetId).HasColumnName("ref_option_set_id").HasMaxLength(36);
         e.Property(x => x.CreatedAt).HasColumnName("created_at");
         e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
@@ -43,13 +41,6 @@ public class AttributeDefinitionConfiguration : IEntityTypeConfiguration<Attribu
 
         e.HasIndex(x => x.EntityType)
             .HasDatabaseName("ix_attr_catalog_entity");
-
-        e.HasOne(x => x.RefCompositeType)
-            .WithMany().HasForeignKey(x => x.RefCompositeTypeId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        e.HasOne(x => x.RefTableDefinition).WithMany()
-            .HasForeignKey(x => x.RefTableDefinitionId).OnDelete(DeleteBehavior.Restrict);
 
         e.HasOne(x => x.RefOptionSet).WithMany()
             .HasForeignKey(x => x.RefOptionSetId).OnDelete(DeleteBehavior.Restrict);

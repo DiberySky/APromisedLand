@@ -1,6 +1,17 @@
 @* EavRowDetail.razor — 行明细（二级列表）：以「标签 : 值」两列展示该行的全部列。 *@
 @namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
 
+<style>
+    /* 二级列表（行明细）：整块黑底，覆盖主题表格行与单元格底色 */
+    .eav-row-detail,
+    .eav-row-detail table,
+    .eav-row-detail tbody,
+    .eav-row-detail tr,
+    .eav-row-detail td {
+        background-color: #000 !important;
+    }
+</style>
+
 <MudSimpleTable Dense="true" Hover="false" Bordered="false" Striped="false"
                 Elevation="0" Class="eav-row-detail">
     <tbody>

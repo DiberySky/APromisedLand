@@ -98,13 +98,25 @@ else
                             <MudText Typo="Typo.h6" Class="ml-2" Style="min-width: 0; overflow-wrap: anywhere;">
                                 @captured.DisplayName
                             </MudText>
+                            @if (captured.Kind == "table")
+                            {
+                                <MudChip T="string" Size="Size.Small"
+                                         Color="Color.Info" Class="ml-2">表格</MudChip>
+                            }
+                            else if (captured.Kind == "composite")
+                            {
+                                <MudChip T="string" Size="Size.Small"
+                                         Color="Color.Tertiary" Class="ml-2">组合</MudChip>
+                            }
                             @if (captured.HasEntity)
                             {
                                 <MudChip T="string" Size="Size.Small"
                                          Color="Color.Success" Class="ml-2">
-                                    @(captured.BindingCount > 1
-                                        ? $"{captured.BindingCount} 条绑定"
-                                        : "已绑定")
+                                    @(captured.Kind == "table"
+                                        ? $"{captured.BindingCount} 行"
+                                        : captured.BindingCount > 1
+                                            ? $"{captured.BindingCount} 条绑定"
+                                            : "已绑定")
                                 </MudChip>
                             }
                             else
@@ -136,15 +148,17 @@ else
                     </MudCardContent>
                     <MudCardActions>
                         <MudButton Size="Size.Medium"
-                                   Variant="Variant.Filled"
+                                   Variant="@(captured.Kind == "table" ? Variant.Text : Variant.Filled)"
                                    Color="Color.Primary"
                                    StartIcon="@(captured.HasEntity
                                        ? Icons.Material.Outlined.Edit
                                        : Icons.Material.Outlined.Add)"
                                    OnClick="@(() => GoToEdit(captured))">
-                            @(captured.BindingCount > 1
-                                ? "绑定"
-                                : captured.HasEntity ? "编辑" : "填写")
+                            @(captured.Kind == "table"
+                                ? "查看表格"
+                                : captured.BindingCount > 1
+                                    ? "绑定"
+                                    : captured.HasEntity ? "编辑" : "填写")
                         </MudButton>
                         <MudButton Size="Size.Medium"
                                    Variant="Variant.Text"
@@ -329,14 +343,44 @@ else
     /// </summary>
     private async Task GoToEdit(InodeTypeCardDto card)
     {
+        // 表格类型：打开行管理对话框（新增/编辑/删除行），不再跳转到单条绑定页
+        if (card.Kind == "table")
+        {
+            var tableParameters = new DialogParameters
+            {
+                { nameof(TableRowManageDialog.InodeId), InodeId },
+                { nameof(TableRowManageDialog.EntityType), card.EntityType },
+                { nameof(TableRowManageDialog.DisplayName), card.DisplayName },
+                { nameof(TableRowManageDialog.ReadOnly), false }
+            };
+
+            await DialogService.ShowAsync<TableRowManageDialog>(
+                card.DisplayName, tableParameters,
+                new DialogOptions
+                {
+                    Position = DialogPosition.TopCenter,
+                    MaxWidth = MaxWidth.Small,
+                    FullWidth = true
+                });
+
+            await LoadAsync();
+            return;
+        }
+
         var binding = _bindings?
             .FirstOrDefault(b => b.EntityType == card.EntityType);
 
         if (binding is null)
         {
-            var name = await PromptBindingNameAsync(
-                $"为「{card.DisplayName}」新建绑定", "新建");
-            if (name is null) return;
+            // 表格行 / 组合：名称由服务端自动生成，无需弹窗
+            string name = "";
+            if (card.Kind == "manual")
+            {
+                var entered = await PromptBindingNameAsync(
+                    $"为「{card.DisplayName}」新建绑定", "新建");
+                if (entered is null) return;
+                name = entered;
+            }
 
             var (bindingId, error) = await Api.CreateInodeBindingAsync(
                 InodeId, card.EntityType, name);

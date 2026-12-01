@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace TreeGraph.Api.Migrations;
 
 /// <inheritdoc />
-public partial class _20261129100414_InitialCreate : Migration
+public partial class _20261201083958_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -36,41 +36,21 @@ public partial class _20261129100414_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
-            name: "composite_type_definitions",
+            name: "delete_audit_log",
             columns: table => new
             {
-                composite_type_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false, defaultValueSql: "gen_random_uuid()::text"),
-                type_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                display_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                version = table.Column<int>(type: "integer", nullable: false),
-                display_order = table.Column<int>(type: "integer", nullable: false),
-                is_deleted = table.Column<bool>(type: "boolean", nullable: false),
-                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                audit_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false, defaultValueSql: "gen_random_uuid()::text"),
+                entity_type = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                entity_key = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: false),
+                deleted_by = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                deleted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                client_ip = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                request_path = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                trace_id = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true)
             },
             constraints: table =>
             {
-                table.PrimaryKey("PK_composite_type_definitions", x => x.composite_type_id);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "custom_table_definitions",
-            columns: table => new
-            {
-                table_definition_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false, defaultValueSql: "gen_random_uuid()::text"),
-                table_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                display_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                version = table.Column<int>(type: "integer", nullable: false),
-                is_deleted = table.Column<bool>(type: "boolean", nullable: false),
-                display_order = table.Column<int>(type: "integer", nullable: false),
-                is_record_table = table.Column<bool>(type: "boolean", nullable: false),
-                has_time_column = table.Column<bool>(type: "boolean", nullable: false),
-                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("PK_custom_table_definitions", x => x.table_definition_id);
+                table.PrimaryKey("PK_delete_audit_log", x => x.audit_id);
             });
 
         migrationBuilder.CreateTable(
@@ -81,8 +61,10 @@ public partial class _20261129100414_InitialCreate : Migration
                 entity_type = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                 display_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 description = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false, defaultValue: "manual"),
+                is_record_table = table.Column<bool>(type: "boolean", nullable: false),
+                has_time_column = table.Column<bool>(type: "boolean", nullable: false),
                 display_order = table.Column<int>(type: "integer", nullable: false),
-                is_deleted = table.Column<bool>(type: "boolean", nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
@@ -153,8 +135,7 @@ public partial class _20261129100414_InitialCreate : Migration
                 set_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 display_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                is_deleted = table.Column<bool>(type: "boolean", nullable: false)
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table =>
             {
@@ -173,43 +154,6 @@ public partial class _20261129100414_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_spaces", x => x.id);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "custom_table_columns",
-            columns: table => new
-            {
-                column_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false, defaultValueSql: "gen_random_uuid()::text"),
-                table_definition_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false),
-                column_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                display_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                data_type = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                ref_composite_type_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: true),
-                is_required = table.Column<bool>(type: "boolean", nullable: false),
-                is_searchable = table.Column<bool>(type: "boolean", nullable: false),
-                is_sortable = table.Column<bool>(type: "boolean", nullable: false),
-                is_unique = table.Column<bool>(type: "boolean", nullable: false),
-                is_deleted = table.Column<bool>(type: "boolean", nullable: false),
-                display_order = table.Column<int>(type: "integer", nullable: false),
-                validation_rule = table.Column<JsonDocument>(type: "jsonb", nullable: true),
-                allowed_values = table.Column<JsonDocument>(type: "jsonb", nullable: true),
-                default_value = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("PK_custom_table_columns", x => x.column_id);
-                table.ForeignKey(
-                    name: "FK_custom_table_columns_composite_type_definitions_ref_composi~",
-                    column: x => x.ref_composite_type_id,
-                    principalTable: "composite_type_definitions",
-                    principalColumn: "composite_type_id",
-                    onDelete: ReferentialAction.Restrict);
-                table.ForeignKey(
-                    name: "FK_custom_table_columns_custom_table_definitions_table_definit~",
-                    column: x => x.table_definition_id,
-                    principalTable: "custom_table_definitions",
-                    principalColumn: "table_definition_id",
-                    onDelete: ReferentialAction.Restrict);
             });
 
         migrationBuilder.CreateTable(
@@ -402,14 +346,12 @@ public partial class _20261129100414_InitialCreate : Migration
                 is_required = table.Column<bool>(type: "boolean", nullable: false),
                 is_searchable = table.Column<bool>(type: "boolean", nullable: false),
                 is_sortable = table.Column<bool>(type: "boolean", nullable: false),
+                is_list_visible = table.Column<bool>(type: "boolean", nullable: false, defaultValue: true),
                 version = table.Column<int>(type: "integer", nullable: false),
                 display_order = table.Column<int>(type: "integer", nullable: false),
                 allowed_values = table.Column<JsonDocument>(type: "jsonb", nullable: true),
                 validation_rule = table.Column<JsonDocument>(type: "jsonb", nullable: true),
                 default_value = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                ref_composite_type_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: true),
-                ref_table_definition_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: true),
-                IsRecordMode = table.Column<bool>(type: "boolean", nullable: false),
                 ref_option_set_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: true),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
@@ -418,64 +360,7 @@ public partial class _20261129100414_InitialCreate : Migration
             {
                 table.PrimaryKey("PK_attribute_catalog", x => x.attribute_id);
                 table.ForeignKey(
-                    name: "FK_attribute_catalog_composite_type_definitions_ref_composite_~",
-                    column: x => x.ref_composite_type_id,
-                    principalTable: "composite_type_definitions",
-                    principalColumn: "composite_type_id",
-                    onDelete: ReferentialAction.Restrict);
-                table.ForeignKey(
-                    name: "FK_attribute_catalog_custom_table_definitions_ref_table_defini~",
-                    column: x => x.ref_table_definition_id,
-                    principalTable: "custom_table_definitions",
-                    principalColumn: "table_definition_id",
-                    onDelete: ReferentialAction.Restrict);
-                table.ForeignKey(
                     name: "FK_attribute_catalog_option_sets_ref_option_set_id",
-                    column: x => x.ref_option_set_id,
-                    principalTable: "option_sets",
-                    principalColumn: "option_set_id",
-                    onDelete: ReferentialAction.Restrict);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "composite_field_definitions",
-            columns: table => new
-            {
-                field_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false, defaultValueSql: "gen_random_uuid()::text"),
-                composite_type_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false),
-                field_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                display_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                data_type = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                ref_composite_type_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: true),
-                ref_option_set_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: true),
-                is_array = table.Column<bool>(type: "boolean", nullable: false),
-                is_required = table.Column<bool>(type: "boolean", nullable: false),
-                is_searchable = table.Column<bool>(type: "boolean", nullable: false),
-                is_sortable = table.Column<bool>(type: "boolean", nullable: false),
-                is_deleted = table.Column<bool>(type: "boolean", nullable: false),
-                display_order = table.Column<int>(type: "integer", nullable: false),
-                validation_rule = table.Column<JsonDocument>(type: "jsonb", nullable: true),
-                allowed_values = table.Column<JsonDocument>(type: "jsonb", nullable: true),
-                default_value = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("PK_composite_field_definitions", x => x.field_id);
-                table.CheckConstraint("ck_composite_field_single_choice_optionset", "data_type = 'single_choice' OR ref_option_set_id IS NULL");
-                table.ForeignKey(
-                    name: "FK_composite_field_definitions_composite_type_definitions_comp~",
-                    column: x => x.composite_type_id,
-                    principalTable: "composite_type_definitions",
-                    principalColumn: "composite_type_id",
-                    onDelete: ReferentialAction.Restrict);
-                table.ForeignKey(
-                    name: "FK_composite_field_definitions_composite_type_definitions_ref_~",
-                    column: x => x.ref_composite_type_id,
-                    principalTable: "composite_type_definitions",
-                    principalColumn: "composite_type_id",
-                    onDelete: ReferentialAction.Restrict);
-                table.ForeignKey(
-                    name: "FK_composite_field_definitions_option_sets_ref_option_set_id",
                     column: x => x.ref_option_set_id,
                     principalTable: "option_sets",
                     principalColumn: "option_set_id",
@@ -492,8 +377,7 @@ public partial class _20261129100414_InitialCreate : Migration
                 label = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 display_order = table.Column<int>(type: "integer", nullable: false),
                 is_default = table.Column<bool>(type: "boolean", nullable: false),
-                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                is_deleted = table.Column<bool>(type: "boolean", nullable: false)
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table =>
             {
@@ -590,8 +474,6 @@ public partial class _20261129100414_InitialCreate : Migration
                 source_entity_type = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                 schema_snapshot = table.Column<string>(type: "jsonb", nullable: false),
                 version = table.Column<int>(type: "integer", nullable: false),
-                is_deleted = table.Column<bool>(type: "boolean", nullable: false),
-                deleted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
             },
@@ -633,37 +515,6 @@ public partial class _20261129100414_InitialCreate : Migration
                     column: x => x.attribute_id,
                     principalTable: "attribute_catalog",
                     principalColumn: "attribute_id",
-                    onDelete: ReferentialAction.Restrict);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "custom_table_rows",
-            columns: table => new
-            {
-                row_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false, defaultValueSql: "gen_random_uuid()::text"),
-                table_definition_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false),
-                attribute_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false),
-                parent_entity_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false),
-                parent_entity_type = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                row_data = table.Column<JsonDocument>(type: "jsonb", nullable: false),
-                row_order = table.Column<int>(type: "integer", nullable: false),
-                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("PK_custom_table_rows", x => x.row_id);
-                table.ForeignKey(
-                    name: "FK_custom_table_rows_attribute_catalog_attribute_id",
-                    column: x => x.attribute_id,
-                    principalTable: "attribute_catalog",
-                    principalColumn: "attribute_id",
-                    onDelete: ReferentialAction.Restrict);
-                table.ForeignKey(
-                    name: "FK_custom_table_rows_custom_table_definitions_table_definition~",
-                    column: x => x.table_definition_id,
-                    principalTable: "custom_table_definitions",
-                    principalColumn: "table_definition_id",
                     onDelete: ReferentialAction.Restrict);
             });
 
@@ -740,7 +591,7 @@ public partial class _20261129100414_InitialCreate : Migration
                     column: x => x.dst_vid,
                     principalTable: "nodes",
                     principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
+                    onDelete: ReferentialAction.Restrict);
                 table.ForeignKey(
                     name: "fk_edges_edge_type",
                     columns: x => new { x.space_id, x.edge_type },
@@ -752,7 +603,7 @@ public partial class _20261129100414_InitialCreate : Migration
                     column: x => x.src_vid,
                     principalTable: "nodes",
                     principalColumn: "id",
-                    onDelete: ReferentialAction.Cascade);
+                    onDelete: ReferentialAction.Restrict);
             });
 
         migrationBuilder.CreateTable(
@@ -988,19 +839,9 @@ public partial class _20261129100414_InitialCreate : Migration
             column: "entity_type");
 
         migrationBuilder.CreateIndex(
-            name: "IX_attribute_catalog_ref_composite_type_id",
-            table: "attribute_catalog",
-            column: "ref_composite_type_id");
-
-        migrationBuilder.CreateIndex(
             name: "IX_attribute_catalog_ref_option_set_id",
             table: "attribute_catalog",
             column: "ref_option_set_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_attribute_catalog_ref_table_definition_id",
-            table: "attribute_catalog",
-            column: "ref_table_definition_id");
 
         migrationBuilder.CreateIndex(
             name: "uq_attr_catalog",
@@ -1087,69 +928,16 @@ public partial class _20261129100414_InitialCreate : Migration
             column: "parent_id");
 
         migrationBuilder.CreateIndex(
-            name: "IX_composite_field_definitions_ref_composite_type_id",
-            table: "composite_field_definitions",
-            column: "ref_composite_type_id");
+            name: "ix_delete_audit_entity",
+            table: "delete_audit_log",
+            columns: new[] { "entity_type", "deleted_at" },
+            descending: new[] { false, true });
 
         migrationBuilder.CreateIndex(
-            name: "IX_composite_field_definitions_ref_option_set_id",
-            table: "composite_field_definitions",
-            column: "ref_option_set_id");
-
-        migrationBuilder.CreateIndex(
-            name: "uq_composite_field",
-            table: "composite_field_definitions",
-            columns: new[] { "composite_type_id", "field_name" },
-            unique: true);
-
-        migrationBuilder.CreateIndex(
-            name: "uq_composite_type",
-            table: "composite_type_definitions",
-            columns: new[] { "type_name", "version" },
-            unique: true);
-
-        migrationBuilder.CreateIndex(
-            name: "IX_custom_table_columns_ref_composite_type_id",
-            table: "custom_table_columns",
-            column: "ref_composite_type_id");
-
-        migrationBuilder.CreateIndex(
-            name: "uq_custom_table_column",
-            table: "custom_table_columns",
-            columns: new[] { "table_definition_id", "column_name" },
-            unique: true);
-
-        migrationBuilder.CreateIndex(
-            name: "uq_custom_table",
-            table: "custom_table_definitions",
-            columns: new[] { "table_name", "version" },
-            unique: true);
-
-        migrationBuilder.CreateIndex(
-            name: "ix_ctr_order",
-            table: "custom_table_rows",
-            columns: new[] { "parent_entity_id", "attribute_id", "row_order" });
-
-        migrationBuilder.CreateIndex(
-            name: "ix_ctr_parent",
-            table: "custom_table_rows",
-            columns: new[] { "parent_entity_type", "parent_entity_id", "attribute_id" });
-
-        migrationBuilder.CreateIndex(
-            name: "ix_ctr_rowdata",
-            table: "custom_table_rows",
-            column: "row_data")
-            .Annotation("Npgsql:IndexMethod", "GIN");
-
-        migrationBuilder.CreateIndex(
-            name: "ix_ctr_table",
-            table: "custom_table_rows",
-            column: "table_definition_id");
-
-        migrationBuilder.CreateIndex(
-            name: "IX_custom_table_rows_attribute_id",
-            table: "custom_table_rows",
-            column: "attribute_id");
+            name: "ix_delete_audit_time",
+            table: "delete_audit_log",
+            column: "deleted_at",
+            descending: new bool[0]);
 
         migrationBuilder.CreateIndex(
             name: "ix_dept_trees_parent",
@@ -1193,8 +981,7 @@ public partial class _20261129100414_InitialCreate : Migration
             name: "uq_entity_type",
             table: "entity_type_catalog",
             column: "entity_type",
-            unique: true,
-            filter: "is_deleted = false");
+            unique: true);
 
         migrationBuilder.CreateIndex(
             name: "ix_inode_entity_inode",
@@ -1285,8 +1072,7 @@ public partial class _20261129100414_InitialCreate : Migration
             name: "uq_option_set",
             table: "option_sets",
             columns: new[] { "entity_type", "set_name" },
-            unique: true,
-            filter: "is_deleted = false");
+            unique: true);
 
         migrationBuilder.CreateIndex(
             name: "ix_space_nodes_space",
@@ -1322,13 +1108,7 @@ public partial class _20261129100414_InitialCreate : Migration
             name: "category_trees");
 
         migrationBuilder.DropTable(
-            name: "composite_field_definitions");
-
-        migrationBuilder.DropTable(
-            name: "custom_table_columns");
-
-        migrationBuilder.DropTable(
-            name: "custom_table_rows");
+            name: "delete_audit_log");
 
         migrationBuilder.DropTable(
             name: "dept_trees");
@@ -1392,12 +1172,6 @@ public partial class _20261129100414_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "spaces");
-
-        migrationBuilder.DropTable(
-            name: "composite_type_definitions");
-
-        migrationBuilder.DropTable(
-            name: "custom_table_definitions");
 
         migrationBuilder.DropTable(
             name: "option_sets");

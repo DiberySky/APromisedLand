@@ -13,6 +13,7 @@
 @namespace TreeGraph.Blazor.Shared.TreeEavSky.Nodes
 
 @using TreeGraph.Blazor.Shared.NodeEavSky
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
 @using TreeGraph.Blazor.Shared.NodeEavSky.Pages.Inodes
 @using TreeGraph.Blazor.Shared.NodeEavSky.Services
 @using TreeGraph.Shared.NodeEavSky.Dtos
@@ -89,6 +90,14 @@
                         </MudText>
                     </MudTd>
                     <MudTd DataLabel="操作" Style="white-space: nowrap; text-align: right;">
+                        @if (IsTableType(context.EntityType))
+                        {
+                            <MudIconButton Icon="@Icons.Material.Outlined.TableChart"
+                                           Size="Size.Small"
+                                           Color="Color.Tertiary"
+                                           OnClick="@(async () => await OpenTableRowsAsync(context.EntityType))"
+                                           title="管理表格" />
+                        }
                         <MudIconButton Icon="@Icons.Material.Outlined.Delete"
                                        Size="Size.Small"
                                        Color="Color.Error"
@@ -115,7 +124,7 @@
                             <td colspan="4" style="padding: 0;">
                                 @* 二级明细：灰底 paper 作外框，内层黑色表格留 8px 边距 *@
                                 <MudPaper Elevation="0" Class="pa-2"
-                                          Style="background: var(--mud-palette-surface);">
+                                          Style="background: #000;">
                                     @if (_attrsLoading)
                                     {
                                         <MudProgressLinear Indeterminate="true" Color="Color.Info" />
@@ -152,27 +161,14 @@
                                                                 </MudChip>
                                                             </td>
                                                             <td>
-                                                                @if (a.RefOptionSetId is null
-                                                                     && a.RefCompositeTypeId is null
-                                                                     && a.RefTableDefinitionId is null)
+                                                                @if (a.RefOptionSetId is null)
                                                                 {
                                                                     @* 标量 / 特殊叶子 / 属性树（实例容器）在类型层无引用 *@
                                                                     <span style="opacity: .5;">—</span>
                                                                 }
                                                                 else
                                                                 {
-                                                                    @if (a.RefOptionSetId is not null)
-                                                                    {
-                                                                        <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Class="mr-1">选项: @(a.OptionSetDisplayName ?? a.OptionSetName)</MudChip>
-                                                                    }
-                                                                    @if (a.RefCompositeTypeId is not null)
-                                                                    {
-                                                                        <MudChip T="string" Size="Size.Small" Color="Color.Dark" Class="mr-1">组合: @(a.CompositeTypeDisplayName ?? a.CompositeTypeName)</MudChip>
-                                                                    }
-                                                                    @if (a.RefTableDefinitionId is not null)
-                                                                    {
-                                                                        <MudChip T="string" Size="Size.Small" Color="Color.Info">表: @(a.TableDisplayName ?? a.TableName)</MudChip>
-                                                                    }
+                                                                    <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Class="mr-1">选项: @(a.OptionSetDisplayName ?? a.OptionSetName)</MudChip>
                                                                 }
                                                             </td>
                                                         </tr>
@@ -199,11 +195,11 @@
     </MudExpansionPanel>
 }
 
-@* ======== 每条命名绑定一个独立属性区块（保持折叠面板形态） ======== *@
-@for (var i = 0; i < _bindings.Count; i++)
+@* ======== 普通 / 组合绑定：每条绑定一个独立属性区块（折叠面板） ======== *@
+@for (var i = 0; i < _panelBindings.Count; i++)
 {
     var idx = i;
-    var b = _bindings[idx];
+    var b = _panelBindings[idx];
     <NodeBindingSection @key="@b.BindingId"
                         InodeId="@NodeId"
                         Binding="@b"
@@ -211,6 +207,34 @@
                         @ref="_sections[idx]"
                         OnDataSaved="@OnEntityDataSavedAsync"
                         OnDataDeleted="@OnEntityDataDeletedAsync" />
+}
+
+@* ======== 表格类型：以行管理对话框维护，不再逐个绑定平铺表单 ======== *@
+@foreach (var entityType in TableEntityTypes)
+{
+    var typed = entityType;
+    var rowCount = _bindings.Count(x => x.EntityType == typed);
+    <MudPaper Elevation="0" Outlined="true" Class="mb-1 pa-3">
+        <MudStack Row AlignItems="AlignItems.Center">
+            <MudIcon Icon="@Icons.Material.Outlined.TableChart"
+                     Color="@(rowCount > 0 ? Color.Success : Color.Default)"
+                     Size="Size.Small" />
+            <MudText Typo="Typo.subtitle2">@TypeDisplayOf(typed)</MudText>
+            <MudChip T="string" Size="Size.Small" Color="Color.Info">表格</MudChip>
+            <MudChip T="string" Size="Size.Small"
+                     Color="@(rowCount > 0 ? Color.Success : Color.Default)">
+                @rowCount 行
+            </MudChip>
+            <MudSpacer />
+            <MudButton Variant="Variant.Text"
+                       Size="Size.Small"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Outlined.TableChart"
+                       OnClick="@(async () => await OpenTableRowsAsync(typed))">
+                @(ReadOnly ? "查看表格" : "管理表格")
+            </MudButton>
+        </MudStack>
+    </MudPaper>
 }
 
 @* 只读查看页（如「节点操作」）：无绑定时也给出空态占位，不再“仅有值才显示” *@
@@ -234,6 +258,23 @@
 
     /// <summary>该节点全部命名绑定（表格与面板数据源，按 DisplayOrder 升序）。</summary>
     private IReadOnlyList<InodeBindingDto> _bindings = [];
+
+    /// <summary>需要以折叠面板逐条渲染的绑定（普通 / 组合；表格类型走行管理对话框）。</summary>
+    private IReadOnlyList<InodeBindingDto> _panelBindings = [];
+
+    /// <summary>EntityType → 种类（manual / table / composite），来自类型卡片。</summary>
+    private readonly Dictionary<string, string> _kindByType = new();
+
+    /// <summary>当前节点上出现过的表格类型（去重，保持出现顺序）。</summary>
+    private IEnumerable<string> TableEntityTypes =>
+        _bindings.Where(b => IsTableType(b.EntityType))
+                 .Select(b => b.EntityType)
+                 .Distinct(StringComparer.Ordinal);
+
+    /// <summary>该类型是否为表格（Kind=table）。</summary>
+    private bool IsTableType(string entityType)
+        => _kindByType.TryGetValue(entityType, out var kind)
+           && string.Equals(kind, "table", StringComparison.Ordinal);
 
     private bool _loading;
 
@@ -270,10 +311,19 @@
             var bindingsTask = EavApi.ListInodeBindingsAsync(NodeId);
             await Task.WhenAll(cardsTask, bindingsTask);
 
-            // 卡片仅用于绑定类型的展示名（TypeDisplayOf）
+            // 卡片用于绑定类型的展示名（TypeDisplayOf）与种类（表格 / 组合 / 普通）
             _cards = cardsTask.Result?.Where(c => c.Declared).ToList() ?? [];
+            _kindByType.Clear();
+            foreach (var c in _cards)
+                _kindByType[c.EntityType] = c.Kind;
+
             _bindings = bindingsTask.Result ?? [];
-            _sections = _bindings.Select(_ => (NodeBindingSection?)null).ToList();
+
+            // 表格类型的行由「管理表格」对话框维护，其余类型逐个绑定渲染折叠面板
+            _panelBindings = _bindings
+                .Where(b => !IsTableType(b.EntityType))
+                .ToList();
+            _sections = _panelBindings.Select(_ => (NodeBindingSection?)null).ToList();
 
             // 清理已消失绑定的展开状态
             _expandedIds.RemoveWhere(id => _bindings.All(b => b.BindingId != id));
@@ -448,6 +498,30 @@
             && !string.IsNullOrWhiteSpace(card.DisplayName)
                 ? card.DisplayName
                 : entityType;
+
+    /// <summary>打开表格行管理对话框（新增 / 编辑 / 删除行）。</summary>
+    private async Task OpenTableRowsAsync(string entityType)
+    {
+        var parameters = new DialogParameters
+        {
+            { nameof(TableRowManageDialog.InodeId), NodeId },
+            { nameof(TableRowManageDialog.EntityType), entityType },
+            { nameof(TableRowManageDialog.DisplayName), TypeDisplayOf(entityType) },
+            { nameof(TableRowManageDialog.ReadOnly), ReadOnly }
+        };
+
+        var dialog = await DialogService.ShowAsync<TableRowManageDialog>(
+            TypeDisplayOf(entityType), parameters,
+            new DialogOptions
+            {
+                Position = DialogPosition.TopCenter,
+                MaxWidth = MaxWidth.Small,
+                FullWidth = true
+            });
+
+        await dialog.Result;
+        await ReloadAsync(showLoading: false);
+    }
 
     /// <summary>重命名绑定（表格行触发）。</summary>
     private async Task RenameBindingAsync(InodeBindingDto binding)

@@ -13,7 +13,8 @@ public record InodeTypeCardDto(
     bool Declared,                        // 是否已声明
     bool HasEntity,                       // 该类型下是否已存在命名绑定
     DateTimeOffset? EntityUpdatedAt,
-    int BindingCount = 0);                // 该类型下的命名绑定数量（可 >1）
+    int BindingCount = 0,                 // 该类型下的命名绑定数量（表格 = 行数）
+    string Kind = "manual");              // manual / table / composite
 
 /// <summary>
 /// iNode 下的命名绑定概要（列表项 / 下拉切换用）。
@@ -35,7 +36,8 @@ public record InodeBindingDetailDto(
     string EntityType,
     string EntityId,
     Dictionary<string, JsonElement> Properties,
-    DateTimeOffset? UpdatedAt);
+    DateTimeOffset? UpdatedAt,
+    string Kind = "manual");
 
 /// <summary>
 /// 新建命名绑定请求。
@@ -45,8 +47,11 @@ public class CreateBindingRequest
     /// <summary>必填：实体类型名（如 "UnitTree"）。</summary>
     public string EntityType { get; set; } = "";
 
-    /// <summary>必填：绑定名（同一 iNode 同一类型下唯一）。</summary>
-    public string Name { get; set; } = "";
+    /// <summary>
+    /// 绑定名（同一 iNode 同一类型下唯一）。
+    /// 表格行可留空：服务端自动编号「行 1」「行 2」…
+    /// </summary>
+    public string? Name { get; set; }
 }
 
 /// <summary>

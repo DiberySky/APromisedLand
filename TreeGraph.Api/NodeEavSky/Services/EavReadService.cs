@@ -11,16 +11,14 @@ public class EavReadService
 {
     private readonly TreeGraphDbContext _db;
     private readonly IAttributeCache _attrCache;
-    private readonly CompositeValueService _composite;
     private readonly IOptionSetCache _optionSetCache;
 
     public EavReadService(
-        TreeGraphDbContext db, IAttributeCache attrCache, CompositeValueService composite,
+        TreeGraphDbContext db, IAttributeCache attrCache,
         IOptionSetCache optionSetCache)
     {
         _db = db;
         _attrCache = attrCache;
-        _composite = composite;
         _optionSetCache = optionSetCache;
     }
 
@@ -220,18 +218,29 @@ public class EavReadService
             // ★ 方案A：int 恒读 ValueInt 返回 long（避免 JSON 小数位与契约不符）；
             //   decimal 恒读 ValueDecimal。
             EavDataTypes.Int => row.ValueInt,
-            EavDataTypes.Decimal => row.ValueDecimal,
+            // decimal 列精度为 (38,15)，DB 读出的 decimal 会带 15 位尾随零
+            // （168 → 168.000000000000000），序列化前归一化，避免前端显示成串零
+            EavDataTypes.Decimal => NormalizeDecimal(row.ValueDecimal),
             EavDataTypes.Bool => row.ValueBool,
             EavDataTypes.Datetime => row.ValueDatetime,
             EavDataTypes.Date => row.ValueDateOnly,
             EavDataTypes.Time => row.ValueTime,
             EavDataTypes.File => row.ValueFileMeta,
             EavDataTypes.Json => row.ValueJsonb,
-            EavDataTypes.Composite => row.ValueJsonb is null
-                ? null
-                : _composite.Deserialize(row.ValueJsonb, def.RefCompositeTypeId!),
             _ => null
         };
+    }
+
+    /// <summary>
+    /// 归一化 decimal：去掉列精度带来的尾随零（168.000000000000000 → 168，1.5 → 1.5）。
+    /// </summary>
+    private static decimal? NormalizeDecimal(decimal? value)
+    {
+        if (value is null) return null;
+        var text = value.Value.ToString(
+            "0.############################",
+            System.Globalization.CultureInfo.InvariantCulture);
+        return decimal.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private object? ExtractSingleChoice(AttributeValue row, AttributeDefinition def)

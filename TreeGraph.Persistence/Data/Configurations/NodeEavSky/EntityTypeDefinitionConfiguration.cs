@@ -24,6 +24,12 @@ public class EntityTypeDefinitionConfiguration : IEntityTypeConfiguration<Entity
         e.Property(x => x.Description)
             .HasColumnName("description")
             .HasMaxLength(1000);
+        e.Property(x => x.Kind)
+            .HasColumnName("kind")
+            .HasMaxLength(20).IsRequired()
+            .HasDefaultValue("manual");
+        e.Property(x => x.IsRecordTable).HasColumnName("is_record_table");
+        e.Property(x => x.HasTimeColumn).HasColumnName("has_time_column");
         e.Property(x => x.DisplayOrder).HasColumnName("display_order");
         e.Property(x => x.CreatedAt).HasColumnName("created_at");
         e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
