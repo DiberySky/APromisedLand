@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace TreeGraph.Api.Migrations;
 
 /// <inheritdoc />
-public partial class _20261201083958_InitialCreate : Migration
+public partial class _20261202033734_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -154,6 +154,20 @@ public partial class _20261201083958_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_spaces", x => x.id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "table_row",
+            columns: table => new
+            {
+                row_entity_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false),
+                table_entity_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false),
+                display_order = table.Column<int>(type: "integer", nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_table_row", x => x.row_entity_id);
             });
 
         migrationBuilder.CreateTable(
@@ -1085,6 +1099,11 @@ public partial class _20261201083958_InitialCreate : Migration
             column: "parent_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_table_row_table_order",
+            table: "table_row",
+            columns: new[] { "table_entity_id", "display_order" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_tag_projections_source_attribute",
             table: "tag_projections",
             column: "source_attribute_id");
@@ -1148,6 +1167,9 @@ public partial class _20261201083958_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "space_trees");
+
+        migrationBuilder.DropTable(
+            name: "table_row");
 
         migrationBuilder.DropTable(
             name: "tag_projections");

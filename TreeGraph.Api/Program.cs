@@ -103,11 +103,16 @@ builder.Services.AddOpenApi();
 builder.Services.AddExceptionHandler<DbExceptionHandler>();
 builder.Services.AddProblemDetails();
 
-// .NET Aspire 集成:自动从 ConnectionStrings:TreeGraphDb 注入连接字符串
-builder.AddNpgsqlDbContext<TreeGraphDbContext>(
-    "TreeGraphDb",
-    configureDbContextOptions: options =>
-        options.UseNpgsql(npgsql => npgsql.MigrationsAssembly("TreeGraph.Api")));
+// .NET Aspire 集成：请求作用域 DbContext。
+// 不使用 AddNpgsqlDbContext（内部为 DbContext 池）：池化上下文由根容器创建，
+// 构造函数拿到的 IServiceProvider 是根容器，无法解析 IDeleteAuditContext 等作用域服务。
+var treeGraphDb = builder.Configuration.GetConnectionString("TreeGraphDb")
+    ?? throw new InvalidOperationException(
+        "缺少连接字符串 ConnectionStrings:TreeGraphDb");
+builder.Services.AddDbContext<TreeGraphDbContext>(options =>
+    options.UseNpgsql(
+        treeGraphDb,
+        npgsql => npgsql.MigrationsAssembly("TreeGraph.Api")));
 
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<TreeGraphRequestTransaction>();
@@ -147,6 +152,7 @@ builder.Services
 
 builder.Services.AddHostedService<OrphanedFileCleanupService>();
 builder.Services.AddScoped<IInodeEntityService, InodeEntityService>();
+builder.Services.AddScoped<ITableRowService, TableRowService>();
 builder.Services.AddScoped<InodeEavFacade>();
 builder.Services.AddSingleton<IAttributeCache, AttributeCache>();
 builder.Services.AddSingleton<IOptionSetCache, OptionSetCache>();

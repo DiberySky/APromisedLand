@@ -17,7 +17,7 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201083958_InitialCreate";
+    public override string LastMigrationId => "20261202033734_InitialCreate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -931,6 +931,35 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("uq_option_set");
 
                 b.ToTable("option_sets");
+            });
+
+        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.TableRow", b =>
+            {
+                b.Property<string>("RowEntityId")
+                    .HasMaxLength(36)
+                    .HasColumnType("character varying(36)")
+                    .HasColumnName("row_entity_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<int>("DisplayOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("display_order");
+
+                b.Property<string>("TableEntityId")
+                    .IsRequired()
+                    .HasMaxLength(36)
+                    .HasColumnType("character varying(36)")
+                    .HasColumnName("table_entity_id");
+
+                b.HasKey("RowEntityId");
+
+                b.HasIndex("TableEntityId", "DisplayOrder")
+                    .HasDatabaseName("ix_table_row_table_order");
+
+                b.ToTable("table_row");
             });
 
         modelBuilder.Entity("TreeGraph.Persistence.SpaceNodeSky.Entities.SpaceNode", b =>

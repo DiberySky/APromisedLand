@@ -808,10 +808,10 @@ public class EavApiClient
             $"api/inode/{Uri.EscapeDataString(inodeId)}/bindings", ct);
 
     /// <summary>
-    /// 为该 iNode 新建一条命名绑定（同类型可建多条，绑定名在该类型下唯一）。
-    /// 成功时返回 bindingId，失败时返回可展示的原因。
+    /// 为该 iNode 新建一条绑定（同类型仅一份；表格类型创建的是表实例）。
+    /// 成功时返回 bindingId / entityId，失败时返回可展示的原因。
     /// </summary>
-    public async Task<(string? BindingId, string? Error)> CreateInodeBindingAsync(
+    public async Task<(string? BindingId, string? EntityId, string? Error)> CreateInodeBindingAsync(
         string inodeId, string entityType, string name,
         CancellationToken ct = default)
     {
@@ -825,24 +825,32 @@ public class EavApiClient
                 var msg = await ExtractErrorAsync(resp, ct);
                 _logger.LogWarning("POST {Url} → {Status}: {Error}",
                     url, resp.StatusCode, msg);
-                return (null, msg);
+                return (null, null, msg);
             }
 
             var envelope = await resp.Content
                 .ReadFromJsonAsync<ApiResponse<JsonElement>>(JsonOptions, ct);
-            if (envelope?.Data.ValueKind == JsonValueKind.Object
-                && envelope.Data.TryGetProperty("bindingId", out var p)
-                && p.ValueKind == JsonValueKind.String)
+            if (envelope?.Data.ValueKind == JsonValueKind.Object)
             {
-                return (p.GetString(), null);
+                var bindingId = envelope.Data.TryGetProperty("bindingId", out var b)
+                                && b.ValueKind == JsonValueKind.String
+                    ? b.GetString()
+                    : null;
+                var entityId = envelope.Data.TryGetProperty("entityId", out var e)
+                               && e.ValueKind == JsonValueKind.String
+                    ? e.GetString()
+                    : null;
+
+                if (bindingId is not null)
+                    return (bindingId, entityId, null);
             }
 
-            return (null, "服务端未返回 bindingId");
+            return (null, null, "服务端未返回 bindingId");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "POST {Url} 失败", url);
-            return (null, ex.Message);
+            return (null, null, ex.Message);
         }
     }
 
@@ -945,6 +953,58 @@ public class EavApiClient
         if (from.HasValue)
             url += $"?from={Uri.EscapeDataString(from.Value.ToString("O"))}";
         return await GetAsync<IReadOnlyList<EntityHistoryDto>>(url, ct);
+    }
+
+    // ============================================================
+    // ★ 表格行（表实例 entity_id 定位）
+    // ============================================================
+
+    public async Task<IReadOnlyList<TableRowDto>?> ListTableRowsAsync(
+        string tableEntityId, CancellationToken ct = default)
+        => await GetAsync<IReadOnlyList<TableRowDto>>(
+            $"api/eav/tables/{Uri.EscapeDataString(tableEntityId)}/rows", ct);
+
+    /// <summary>新建空行，返回 rowEntityId；属性值随后用 PatchEntityAsync 写入。</summary>
+    public Task<(string? RowEntityId, string? Error)> CreateTableRowAsync(
+        string tableEntityId, CancellationToken ct = default)
+        => PostForIdWithErrorAsync(
+            $"api/eav/tables/{Uri.EscapeDataString(tableEntityId)}/rows",
+            new { }, "rowEntityId", ct);
+
+    public Task<(bool Ok, string? Error)> DeleteTableRowAsync(
+        string tableEntityId, string rowEntityId, CancellationToken ct = default)
+        => DeleteWithErrorAsync(
+            $"api/eav/tables/{Uri.EscapeDataString(tableEntityId)}/rows/" +
+            $"{Uri.EscapeDataString(rowEntityId)}", ct);
+
+    public async Task<(bool Ok, string? Error)> ReorderTableRowAsync(
+        string tableEntityId, string rowEntityId, int displayOrder,
+        CancellationToken ct = default)
+    {
+        var url = $"api/eav/tables/{Uri.EscapeDataString(tableEntityId)}/rows/" +
+                  $"{Uri.EscapeDataString(rowEntityId)}/order";
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Patch, url)
+            {
+                Content = JsonContent.Create(
+                    new ReorderBindingRequest { DisplayOrder = displayOrder },
+                    options: JsonOptions)
+            };
+
+            var resp = await _http.SendAsync(req, ct);
+            if (resp.IsSuccessStatusCode) return (true, null);
+
+            var msg = await ExtractErrorAsync(resp, ct);
+            _logger.LogWarning("PATCH {Url} → {Status}: {Error}",
+                url, resp.StatusCode, msg);
+            return (false, msg);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "PATCH {Url} 失败", url);
+            return (false, ex.Message);
+        }
     }
 
     private static string InodeBindingUrl(string inodeId, string bindingId)

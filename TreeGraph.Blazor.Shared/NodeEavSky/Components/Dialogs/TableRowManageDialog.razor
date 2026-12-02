@@ -1,8 +1,8 @@
 @* TableRowManageDialog.razor — 表格行管理（一级弹窗）
-   行 = 宿主节点上该表格类型（Kind=table）的一条命名绑定；
-   列 = 该类型的属性定义；
-   行数据 = 绑定私有的 EAV 属性值。
-   保留原交互：MudTable 行摘要 + 表头「+」新增 + 行内编辑/删除 + 列设置 + 展开明细。 *@
+   表实例 = 宿主节点上该表格类型（Kind=table）的一条绑定；
+   行 = table_row（挂表实例 entity_id），行数据 = 行实体的 EAV 属性值；
+   列 = 该类型的属性定义。
+   首次加行时若尚无表实例，自动创建空表实例。 *@
 @namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
 @using System.Globalization
 @using System.Text.Json
@@ -42,15 +42,16 @@
         {
             <MudAlert Severity="Severity.Warning">@_loadError</MudAlert>
         }
-        else if (_columns.Count == 0)
-        {
-            <MudAlert Severity="Severity.Info">
-                该表格类型没有定义任何属性列，无法录入数据。请先在「实体类型」中为它添加属性。
-            </MudAlert>
-        }
         else
         {
-            <MudTable T="RowVm"
+            @if (_columns.Count == 0)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
+                    该表格类型没有定义任何属性列；仍可添加空行，之后在「实体类型」中补列。
+                </MudAlert>
+            }
+
+            <MudTable T="TableRowDto"
                       Items="_rows"
                       Dense="true"
                       Hover="true"
@@ -147,16 +148,16 @@
     /// <summary>只读模式：隐藏新增/编辑/删除与列设置。</summary>
     [Parameter] public bool ReadOnly { get; set; }
 
-    /// <summary>行视图：绑定概要 + 已加载的属性值。</summary>
-    private record RowVm(InodeBindingDto Binding, InodeBindingDetailDto? Detail);
-
     /// <summary>该类型的全部属性列（含 IsListVisible / AttributeId）。</summary>
     private List<AttributeDetailDto> _columns = [];
 
     /// <summary>DynamicForm 所需的属性 Schema（含选项集等渲染信息）。</summary>
     private IReadOnlyList<AttributeSchemaDto> _schema = [];
 
-    private List<RowVm> _rows = [];
+    /// <summary>表实例实体 ID（绑定行的 entity_id）；尚无表实例时为 null。</summary>
+    private string? _tableEntityId;
+
+    private List<TableRowDto> _rows = [];
     private bool _loading;
     private string? _loadError;
 
@@ -174,17 +175,17 @@
     }
 
     /// <summary>当前展开明细的行；null 表示全部收起。</summary>
-    private RowVm? _expandedRow;
+    private TableRowDto? _expandedRow;
 
     /// <summary>明细子行需横跨的列数（序号 + 数据列 + 操作列）。</summary>
     private int TotalColumnCount => 1 + _visibleColumns.Count + 1;
 
     /// <summary>切换行明细展开/收起（同时只展开一行）。</summary>
-    private void ToggleExpand(RowVm row)
+    private void ToggleExpand(TableRowDto row)
         => _expandedRow = _expandedRow == row ? null : row;
 
     /// <summary>行明细：全部列「标签, 值」，不受列设置限制。</summary>
-    private IReadOnlyList<(string Label, string Value)> BuildDetailRows(RowVm row)
+    private IReadOnlyList<(string Label, string Value)> BuildDetailRows(TableRowDto row)
         => _columns
             .Select(c => (c.DisplayName, FormatCell(row, c)))
             .ToList();
@@ -258,17 +259,23 @@
                 .OrderBy(a => a.DisplayOrder)
                 .ToList();
 
-            var mine = (bindingsTask.Result ?? [])
-                .Where(b => b.EntityType == EntityType)
-                .OrderBy(b => b.DisplayOrder)
-                .ToList();
+            // 表实例 = 该宿主上同类型的唯一一条 table 绑定
+            var table = (bindingsTask.Result ?? [])
+                .FirstOrDefault(b => b.EntityType == EntityType && b.Kind == "table");
 
-            var details = await Task.WhenAll(
-                mine.Select(b => Api.GetInodeBindingAsync(InodeId, b.BindingId)));
-
-            _rows = mine
-                .Select((b, i) => new RowVm(b, details[i]))
-                .ToList();
+            if (table is null)
+            {
+                _tableEntityId = null;
+                _rows = [];
+            }
+            else
+            {
+                _tableEntityId = table.EntityId;
+                _rows = (await Api.ListTableRowsAsync(table.EntityId) ?? [])
+                    .OrderBy(r => r.DisplayOrder)
+                    .ThenBy(r => r.CreatedAt)
+                    .ToList();
+            }
 
             // 行对象重建后同步收起状态
             _expandedRow = null;
@@ -283,17 +290,37 @@
         }
     }
 
+    /// <summary>尚无表实例时创建一张空表（首次加行自动建表）。</summary>
+    private async Task<bool> EnsureTableInstanceAsync()
+    {
+        if (_tableEntityId is not null) return true;
+
+        var (_, entityId, error) = await Api.CreateInodeBindingAsync(InodeId, EntityType, "");
+        if (entityId is null)
+        {
+            Message.Details("创建表实例失败", error ?? "未知错误");
+            return false;
+        }
+
+        _tableEntityId = entityId;
+        return true;
+    }
+
     /// <summary>打开二级弹窗：row 为 null 时新增行。保存成功后重新加载行列表。</summary>
-    private async Task OpenEditDialogAsync(RowVm? row)
+    private async Task OpenEditDialogAsync(TableRowDto? row)
     {
         if (ReadOnly) return;
 
+        if (row is null && !await EnsureTableInstanceAsync())
+            return;
+        if (_tableEntityId is null) return;
+
         var parameters = new DialogParameters
         {
-            { nameof(TableRowEditDialog.InodeId), InodeId },
+            { nameof(TableRowEditDialog.TableEntityId), _tableEntityId },
             { nameof(TableRowEditDialog.EntityType), EntityType },
             { nameof(TableRowEditDialog.Schema), _schema },
-            { nameof(TableRowEditDialog.Edit), row?.Detail }
+            { nameof(TableRowEditDialog.Edit), row }
         };
 
         var dialog = await DialogService.ShowAsync<TableRowEditDialog>(
@@ -306,13 +333,14 @@
                 FullWidth = true
             });
 
-        var result = await dialog.Result;
-        if (result is not null && !result.Canceled)
-            await LoadAsync();
+        await dialog.Result;
+        await LoadAsync();
     }
 
-    private async Task DeleteRowAsync(RowVm row)
+    private async Task DeleteRowAsync(TableRowDto row)
     {
+        if (_tableEntityId is null) return;
+
         var index = _rows.IndexOf(row) + 1;
         var confirmed = await DialogService.ShowMessageBoxAsync(
             "确认删除",
@@ -321,8 +349,8 @@
 
         if (confirmed != true) return;
 
-        var (ok, error) = await Api.DeleteInodeBindingAsync(
-            InodeId, row.Binding.BindingId);
+        var (ok, error) = await Api.DeleteTableRowAsync(
+            _tableEntityId, row.RowEntityId);
 
         if (ok)
         {
@@ -336,10 +364,9 @@
     }
 
     /// <summary>行摘要单元格文本：空值占位、布尔中文化、JSON 压缩截断。</summary>
-    private string FormatCell(RowVm row, AttributeDetailDto col)
+    private string FormatCell(TableRowDto row, AttributeDetailDto col)
     {
-        if (row.Detail is null
-            || !row.Detail.Properties.TryGetValue(col.AttributeName, out var raw))
+        if (!row.Properties.TryGetValue(col.AttributeName, out var raw))
             return "-";
 
         var text = raw.ValueKind switch
@@ -348,7 +375,9 @@
             JsonValueKind.True => "是",
             JsonValueKind.False => "否",
             JsonValueKind.String => raw.GetString() ?? "",
-            JsonValueKind.Object or JsonValueKind.Array => CompactJson(raw.GetRawText()),
+            // 选项集/枚举存为 { value, label }，摘要优先显示 label
+            JsonValueKind.Object => FormatObjectValue(raw),
+            JsonValueKind.Array => FormatArrayValue(raw),
             // decimal 按属性设置的小数精度展示（未设置则去掉尾随零）
             JsonValueKind.Number => FormatNumber(raw, PrecisionOf(col)),
             _ => raw.ToString()
@@ -381,6 +410,57 @@
         return precision is int p
             ? d.ToString("F" + p, CultureInfo.InvariantCulture)
             : d.ToString("0.############", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>对象型值（选项集/枚举）：优先取 label，其次取 value。</summary>
+    private static string FormatObjectValue(JsonElement e)
+    {
+        if (e.TryGetProperty("label", out var label)
+            && label.ValueKind == JsonValueKind.String)
+            return label.GetString() ?? "";
+
+        if (e.TryGetProperty("value", out var value))
+        {
+            return value.ValueKind switch
+            {
+                JsonValueKind.String => value.GetString() ?? "",
+                JsonValueKind.Number => value.ToString(),
+                JsonValueKind.True => "是",
+                JsonValueKind.False => "否",
+                _ => CompactJson(e.GetRawText())
+            };
+        }
+
+        return CompactJson(e.GetRawText());
+    }
+
+    /// <summary>数组型值（多选）：拼接各选项 label；非选项数组退回紧凑 JSON。</summary>
+    private static string FormatArrayValue(JsonElement arr)
+    {
+        var parts = new List<string>();
+        foreach (var item in arr.EnumerateArray())
+        {
+            switch (item.ValueKind)
+            {
+                case JsonValueKind.Object:
+                    if (item.TryGetProperty("label", out var label)
+                        && label.ValueKind == JsonValueKind.String
+                        && !string.IsNullOrWhiteSpace(label.GetString()))
+                        parts.Add(label.GetString()!);
+                    break;
+                case JsonValueKind.String:
+                    if (!string.IsNullOrWhiteSpace(item.GetString()))
+                        parts.Add(item.GetString()!);
+                    break;
+                case JsonValueKind.Number:
+                    parts.Add(item.ToString());
+                    break;
+            }
+        }
+
+        return parts.Count > 0
+            ? string.Join("、", parts)
+            : CompactJson(arr.GetRawText());
     }
 
     private static string CompactJson(string raw)

@@ -13,8 +13,8 @@ using TreeGraph.Persistence.Data;
 namespace TreeGraph.Api.Migrations;
 
 [DbContext(typeof(TreeGraphDbContext))]
-[Migration("20261201083958_InitialCreate")]
-partial class _20261201083958_InitialCreate
+[Migration("20261202033734_InitialCreate")]
+partial class _20261202033734_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -929,6 +929,35 @@ partial class _20261201083958_InitialCreate
                     .HasDatabaseName("uq_option_set");
 
                 b.ToTable("option_sets");
+            });
+
+        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.TableRow", b =>
+            {
+                b.Property<string>("RowEntityId")
+                    .HasMaxLength(36)
+                    .HasColumnType("character varying(36)")
+                    .HasColumnName("row_entity_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<int>("DisplayOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("display_order");
+
+                b.Property<string>("TableEntityId")
+                    .IsRequired()
+                    .HasMaxLength(36)
+                    .HasColumnType("character varying(36)")
+                    .HasColumnName("table_entity_id");
+
+                b.HasKey("RowEntityId");
+
+                b.HasIndex("TableEntityId", "DisplayOrder")
+                    .HasDatabaseName("ix_table_row_table_order");
+
+                b.ToTable("table_row");
             });
 
         modelBuilder.Entity("TreeGraph.Persistence.SpaceNodeSky.Entities.SpaceNode", b =>

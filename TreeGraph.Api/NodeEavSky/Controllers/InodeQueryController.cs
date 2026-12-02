@@ -1,6 +1,9 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using TreeGraph.Api.NodeEavSky.Services;
+using TreeGraph.Persistence.Data;
+using TreeGraph.Shared.NodeEavSky;
 using TreeGraph.Shared.NodeEavSky.Dtos;
 
 namespace TreeGraph.Api.NodeEavSky.Controllers;
@@ -15,15 +18,18 @@ public class InodeQueryController : ControllerBase
     private readonly EavQueryService _query;
     private readonly IInodeEntityService _inodeEntities;
     private readonly EavReadService _read;
+    private readonly TreeGraphDbContext _db;
 
     public InodeQueryController(
         EavQueryService query,
         IInodeEntityService inodeEntities,
-        EavReadService read)
+        EavReadService read,
+        TreeGraphDbContext db)
     {
         _query = query;
         _inodeEntities = inodeEntities;
         _read = read;
+        _db = db;
     }
 
     /// <summary>
@@ -50,13 +56,30 @@ public class InodeQueryController : ControllerBase
         // 1. 确定候选 entity_id 集合
         IReadOnlyCollection<string>? allowedEntityIds = null;
 
+        var kind = await _db.EntityTypes
+            .Where(t => t.EntityType == request.EntityType)
+            .Select(t => t.Kind)
+            .FirstOrDefaultAsync(ct) ?? EntityTypeKinds.Manual;
+
         if (!string.IsNullOrEmpty(request.InodeId))
         {
             var bindings = await _inodeEntities.ListBindingsAsync(
                 request.InodeId, request.EntityType, ct);
-            allowedEntityIds = bindings
+            var ids = bindings
                 .Select(m => m.EntityId)
                 .ToList();
+
+            // 表格：候选 = 表实例 + 其下全部行实体
+            if (kind == EntityTypeKinds.Table && ids.Count > 0)
+            {
+                var rowIds = await _db.TableRows
+                    .Where(r => ids.Contains(r.TableEntityId))
+                    .Select(r => r.RowEntityId)
+                    .ToListAsync(ct);
+                ids.AddRange(rowIds);
+            }
+
+            allowedEntityIds = ids;
 
             if (allowedEntityIds.Count == 0)
             {
@@ -89,7 +112,7 @@ public class InodeQueryController : ControllerBase
             // 3. 反查 inode_id（若跨 iNode 查询，需要给每个结果填充）
             var entityIds = result.Items.Select(e => e.EntityId).ToList();
             var inodeMap = await BuildInodeMapAsync(
-                entityIds, request.EntityType, request.InodeId, ct);
+                entityIds, request.EntityType, request.InodeId, kind, ct);
 
             var dto = new PagedResult<InodeEntityDto>
             {
@@ -122,14 +145,15 @@ public class InodeQueryController : ControllerBase
 
     private async Task<Dictionary<string, string>> BuildInodeMapAsync(
         IEnumerable<string> entityIds, string entityType,
-        string? inodeId, CancellationToken ct)
+        string? inodeId, string kind, CancellationToken ct)
     {
         var map = new Dictionary<string, string>();
+        var wanted = entityIds.ToHashSet(StringComparer.Ordinal);
 
         // 已指定 inodeId 时无需反查
         if (!string.IsNullOrEmpty(inodeId))
         {
-            foreach (var id in entityIds)
+            foreach (var id in wanted)
                 map[id] = inodeId;
             return map;
         }
@@ -140,8 +164,27 @@ public class InodeQueryController : ControllerBase
             .GroupBy(b => b.EntityId)
             .ToDictionary(g => g.Key, g => g.First().InodeId);
 
-        foreach (var id in entityIds)
+        foreach (var id in wanted)
             map[id] = hostByEntity.GetValueOrDefault(id, "");
+
+        // 表格行：行实体挂在表实例下，宿主取表实例的宿主
+        if (kind == EntityTypeKinds.Table)
+        {
+            var tableIds = hostByEntity.Keys.ToList();
+            if (tableIds.Count > 0)
+            {
+                var rows = await _db.TableRows
+                    .Where(r => tableIds.Contains(r.TableEntityId))
+                    .Select(r => new { r.RowEntityId, r.TableEntityId })
+                    .ToListAsync(ct);
+
+                foreach (var row in rows)
+                {
+                    if (wanted.Contains(row.RowEntityId))
+                        map[row.RowEntityId] = hostByEntity[row.TableEntityId];
+                }
+            }
+        }
 
         return map;
     }

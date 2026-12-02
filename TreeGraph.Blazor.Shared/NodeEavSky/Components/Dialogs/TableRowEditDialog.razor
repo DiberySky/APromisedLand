@@ -1,7 +1,6 @@
 @* TableRowEditDialog.razor — 表格单行编辑（二级弹窗）
-   新增：先在宿主节点上创建该表格类型的绑定（名称留空，服务端编号「行 N」），
-         再 PATCH 属性值；PATCH 失败时补偿删除刚建的空行。
-   编辑：PATCH 已有绑定，携带 UpdatedAt 做并发控制。
+   新增：在表实例下 POST 一行（空行），再 PATCH 属性值；PATCH 失败时补偿删除刚建的空行。
+   编辑：PATCH 行实体，携带 UpdatedAt 做并发控制。
    字段渲染与校验复用 DynamicForm（与节点属性绑定表单一致）。 *@
 @namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components
@@ -23,7 +22,7 @@
 
         <DynamicForm @ref="_form"
                      EntityType="@EntityType"
-                     EntityId="@(Edit?.EntityId ?? "")"
+                     EntityId="@(Edit?.RowEntityId ?? "")"
                      Schema="@Schema"
                      InitialValues="@Edit?.Properties"
                      CompactLayout="true"
@@ -35,17 +34,17 @@
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
 
-    /// <summary>宿主节点 ID（= iNode Id）。</summary>
-    [Parameter, EditorRequired] public string InodeId { get; set; } = default!;
+    /// <summary>表实例实体 ID（= 绑定行的 entity_id）。</summary>
+    [Parameter, EditorRequired] public string TableEntityId { get; set; } = default!;
 
-    /// <summary>表格类型名。</summary>
+    /// <summary>表格类型名（行的实体类型）。</summary>
     [Parameter, EditorRequired] public string EntityType { get; set; } = default!;
 
     /// <summary>该类型的属性定义（列）。</summary>
     [Parameter, EditorRequired] public IReadOnlyList<AttributeSchemaDto> Schema { get; set; } = [];
 
     /// <summary>编辑的行；null 表示新增。</summary>
-    [Parameter] public InodeBindingDetailDto? Edit { get; set; }
+    [Parameter] public TableRowDto? Edit { get; set; }
 
     private DynamicForm? _form;
     private bool _saving;
@@ -81,8 +80,8 @@
         {
             if (Edit is not null)
             {
-                var (ok, error, _) = await Api.PatchInodeBindingAsync(
-                    InodeId, Edit.BindingId, values, Edit.UpdatedAt);
+                var (ok, error, _) = await Api.PatchEntityAsync(
+                    EntityType, Edit.RowEntityId, values, Edit.UpdatedAt);
                 if (!ok)
                 {
                     _error = error ?? "保存失败";
@@ -94,21 +93,20 @@
                 return;
             }
 
-            // 新增：先建绑定（名称留空 → 服务端自动编号「行 N」），再写入属性值
-            var (bindingId, createError) = await Api.CreateInodeBindingAsync(
-                InodeId, EntityType, "");
-            if (bindingId is null)
+            // 新增：先建空行，再写入属性值
+            var (rowEntityId, createError) = await Api.CreateTableRowAsync(TableEntityId);
+            if (rowEntityId is null)
             {
                 _error = createError ?? "新建行失败";
                 return;
             }
 
-            var (patched, patchError, _) = await Api.PatchInodeBindingAsync(
-                InodeId, bindingId, values);
+            var (patched, patchError, _) = await Api.PatchEntityAsync(
+                EntityType, rowEntityId, values);
             if (!patched)
             {
                 // 补偿：删除刚建的空行，避免留下无数据的残行
-                await Api.DeleteInodeBindingAsync(InodeId, bindingId);
+                await Api.DeleteTableRowAsync(TableEntityId, rowEntityId);
                 _error = patchError ?? "保存失败";
                 return;
             }

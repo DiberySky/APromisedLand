@@ -98,7 +98,10 @@ public class InodeController : ControllerBase
                 Declared: true,
                 HasEntity: bindingCount > 0,
                 EntityUpdatedAt: entityUpdatedAt,
-                BindingCount: bindingCount,
+                BindingCount: gt?.Kind == EntityTypeKinds.Table && typeBindings is { Count: > 0 }
+                    ? await _db.TableRows.CountAsync(
+                        x => x.TableEntityId == typeBindings[0].EntityId, ct)
+                    : bindingCount,
                 Kind: gt?.Kind ?? EntityTypeKinds.Manual));
         }
 
@@ -156,13 +159,35 @@ public class InodeController : ControllerBase
         var bindings = await _inodeEntities.ListBindingsAsync(inodeId, ct);
         if (bindings.Count == 0) return Ok(Array.Empty<InodeBindingDto>());
 
+        var typeNames = bindings.Select(b => b.EntityType).Distinct().ToList();
+        var kinds = await _db.EntityTypes
+            .Where(t => typeNames.Contains(t.EntityType))
+            .ToDictionaryAsync(t => t.EntityType, t => t.Kind, ct);
+
+        var tableEntityIds = bindings
+            .Where(b => kinds.GetValueOrDefault(b.EntityType) == EntityTypeKinds.Table)
+            .Select(b => b.EntityId)
+            .ToList();
+        var rowCounts = tableEntityIds.Count == 0
+            ? new Dictionary<string, int>()
+            : await _db.TableRows
+                .Where(x => tableEntityIds.Contains(x.TableEntityId))
+                .GroupBy(x => x.TableEntityId)
+                .Select(g => new { g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+
         var result = new List<InodeBindingDto>(bindings.Count);
         foreach (var b in bindings)
         {
             var entity = await _facade.LoadAsync(inodeId, b.BindingId, ct);
+            var kind = kinds.GetValueOrDefault(b.EntityType, EntityTypeKinds.Manual);
             result.Add(new InodeBindingDto(
                 b.BindingId, b.Name, b.EntityType, b.EntityId,
-                b.DisplayOrder, entity?.UpdatedAt));
+                b.DisplayOrder, entity?.UpdatedAt,
+                kind,
+                kind == EntityTypeKinds.Table
+                    ? rowCounts.GetValueOrDefault(b.EntityId)
+                    : null));
         }
         return Ok(result);
     }
@@ -284,14 +309,21 @@ public class InodeController : ControllerBase
         string inodeId, string bindingId,
         CancellationToken ct)
     {
-        var ok = await _facade.DeleteAsync(
-            inodeId, bindingId,
-            User.Identity?.Name ?? "system",
-            HttpContext.TraceIdentifier,
-            ct);
+        try
+        {
+            var ok = await _facade.DeleteAsync(
+                inodeId, bindingId,
+                User.Identity?.Name ?? "system",
+                HttpContext.TraceIdentifier,
+                ct);
 
-        if (!ok) return NotFound();
-        return Ok(new { action = "deleted" });
+            if (!ok) return NotFound();
+            return Ok(new { action = "deleted" });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
     }
 
     /// <summary>绑定的审计历史。</summary>

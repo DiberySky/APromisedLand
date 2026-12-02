@@ -23,12 +23,22 @@
 @inject IDialogService DialogService
 
 <style>
-    /* 绑定属性列表：表格底色设为纯黑 */
+    /* 绑定属性一级列表：用主题灰色底，与二级明细的纯黑表格形成层级区分 */
     .nai-bind-table .mud-table-container,
     .nai-bind-table .mud-table-root,
     .nai-bind-table .mud-table-row,
     .nai-bind-table .mud-table-cell {
-        background-color: #000;
+        background-color: var(--mud-palette-surface);
+    }
+
+    /* 二级属性明细：表格、表头、单元格统一纯黑 */
+    .nai-attr-detail-table table,
+    .nai-attr-detail-table thead,
+    .nai-attr-detail-table tbody,
+    .nai-attr-detail-table tr,
+    .nai-attr-detail-table th,
+    .nai-attr-detail-table td {
+        background-color: #000 !important;
     }
 </style>
 
@@ -43,12 +53,12 @@
                 <MudIcon Icon="@Icons.Material.Outlined.Link" Size="Size.Small" />
                 <MudText Typo="Typo.subtitle2">绑定属性</MudText>
                 <MudChip T="string" Size="Size.Small" Color="Color.Default">
-                    @_bindings.Count 条绑定
+                    @_manageBindings.Count 条绑定
                 </MudChip>
             </MudStack>
         </TitleContent>
         <ChildContent>
-            <MudTable T="InodeBindingDto" Items="_bindings" Hover="true" Bordered="true"
+            <MudTable T="InodeBindingDto" Items="_manageBindings" Hover="true" Bordered="true"
                       Dense="true"
                       Breakpoint="Breakpoint.None"
                       Loading="@_loading"
@@ -85,9 +95,21 @@
                         <MudText Typo="Typo.body2">@context.Name</MudText>
                     </MudTd>
                     <MudTd DataLabel="属性定义">
-                        <MudText Typo="Typo.body2">
-                            @TypeDisplayOf(context.EntityType)
-                        </MudText>
+                        @if (IsTableType(context.EntityType))
+                        {
+                            <MudStack Row AlignItems="AlignItems.Center" Spacing="1">
+                                <MudChip T="string" Size="Size.Small" Color="Color.Info">表格</MudChip>
+                                <MudText Typo="Typo.body2">
+                                    @(context.RowCount ?? 0) 行
+                                </MudText>
+                            </MudStack>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2">
+                                @TypeDisplayOf(context.EntityType)
+                            </MudText>
+                        }
                     </MudTd>
                     <MudTd DataLabel="操作" Style="white-space: nowrap; text-align: right;">
                         @if (IsTableType(context.EntityType))
@@ -96,18 +118,29 @@
                                            Size="Size.Small"
                                            Color="Color.Tertiary"
                                            OnClick="@(async () => await OpenTableRowsAsync(context.EntityType))"
-                                           title="管理表格" />
+                                           title="管理表格行" />
+                            @if ((context.RowCount ?? 0) == 0)
+                            {
+                                <MudIconButton Icon="@Icons.Material.Outlined.Delete"
+                                               Size="Size.Small"
+                                               Color="Color.Error"
+                                               OnClick="@(async () => await DeleteTableInstanceAsync(context))"
+                                               title="删除空表" />
+                            }
                         }
-                        <MudIconButton Icon="@Icons.Material.Outlined.Delete"
-                                       Size="Size.Small"
-                                       Color="Color.Error"
-                                       OnClick="@(async () => await DeleteBindingAsync(context))"
-                                       title="删除绑定及其属性数据" />
-                        <MudIconButton Icon="@Icons.Material.Outlined.Edit"
-                                       Size="Size.Small"
-                                       Color="Color.Primary"
-                                       OnClick="@(async () => await RenameBindingAsync(context))"
-                                       title="重命名绑定" />
+                        else
+                        {
+                            <MudIconButton Icon="@Icons.Material.Outlined.Delete"
+                                           Size="Size.Small"
+                                           Color="Color.Error"
+                                           OnClick="@(async () => await DeleteBindingAsync(context))"
+                                           title="删除绑定及其属性数据" />
+                            <MudIconButton Icon="@Icons.Material.Outlined.Edit"
+                                           Size="Size.Small"
+                                           Color="Color.Primary"
+                                           OnClick="@(async () => await RenameBindingAsync(context))"
+                                           title="重命名绑定" />
+                        }
                         <MudIconButton Icon="@(_expandedIds.Contains(context.BindingId)
                                                 ? Icons.Material.Outlined.ExpandLess
                                                 : Icons.Material.Outlined.ExpandMore)"
@@ -141,7 +174,8 @@
                                         else
                                         {
                                             <MudSimpleTable Dense="true" Bordered="true" Hover="true"
-                                                            Style="overflow-x: auto; background-color: #000;">
+                                                            Class="nai-attr-detail-table"
+                                                            Style="overflow-x: auto;">
                                                 <thead>
                                                     <tr>
                                                         <th>显示名</th>
@@ -209,28 +243,35 @@
                         OnDataDeleted="@OnEntityDataDeletedAsync" />
 }
 
-@* ======== 表格类型：以行管理对话框维护，不再逐个绑定平铺表单 ======== *@
-@foreach (var entityType in TableEntityTypes)
+@* ======== 表格实例汇总卡片：编辑/只读均展示，提供「管理表格 / 查看表格」入口 ======== *@
+@foreach (var table in TableInstances)
 {
-    var typed = entityType;
-    var rowCount = _bindings.Count(x => x.EntityType == typed);
+    var instance = table;
     <MudPaper Elevation="0" Outlined="true" Class="mb-1 pa-3">
         <MudStack Row AlignItems="AlignItems.Center">
             <MudIcon Icon="@Icons.Material.Outlined.TableChart"
-                     Color="@(rowCount > 0 ? Color.Success : Color.Default)"
+                     Color="@((instance.RowCount ?? 0) > 0 ? Color.Success : Color.Default)"
                      Size="Size.Small" />
-            <MudText Typo="Typo.subtitle2">@TypeDisplayOf(typed)</MudText>
+            <MudText Typo="Typo.subtitle2">@TypeDisplayOf(instance.EntityType)</MudText>
             <MudChip T="string" Size="Size.Small" Color="Color.Info">表格</MudChip>
             <MudChip T="string" Size="Size.Small"
-                     Color="@(rowCount > 0 ? Color.Success : Color.Default)">
-                @rowCount 行
+                     Color="@((instance.RowCount ?? 0) > 0 ? Color.Success : Color.Default)">
+                @(instance.RowCount ?? 0) 行
             </MudChip>
             <MudSpacer />
+            @if (!ReadOnly && (instance.RowCount ?? 0) == 0)
+            {
+                <MudIconButton Icon="@Icons.Material.Outlined.Delete"
+                               Size="Size.Small"
+                               Color="Color.Error"
+                               OnClick="@(async () => await DeleteTableInstanceAsync(instance))"
+                               title="删除空表" />
+            }
             <MudButton Variant="Variant.Text"
                        Size="Size.Small"
                        Color="Color.Primary"
                        StartIcon="@Icons.Material.Outlined.TableChart"
-                       OnClick="@(async () => await OpenTableRowsAsync(typed))">
+                       OnClick="@(async () => await OpenTableRowsAsync(instance.EntityType))">
                 @(ReadOnly ? "查看表格" : "管理表格")
             </MudButton>
         </MudStack>
@@ -256,8 +297,11 @@
 
     private IReadOnlyList<InodeTypeCardDto> _cards = [];
 
-    /// <summary>该节点全部命名绑定（表格与面板数据源，按 DisplayOrder 升序）。</summary>
+    /// <summary>该节点全部命名绑定（表格实例与面板数据源，按 DisplayOrder 升序）。</summary>
     private IReadOnlyList<InodeBindingDto> _bindings = [];
+
+    /// <summary>维护表格中的绑定（全部绑定；表格实例在行内提供「管理表格」）。</summary>
+    private IReadOnlyList<InodeBindingDto> _manageBindings = [];
 
     /// <summary>需要以折叠面板逐条渲染的绑定（普通 / 组合；表格类型走行管理对话框）。</summary>
     private IReadOnlyList<InodeBindingDto> _panelBindings = [];
@@ -265,11 +309,9 @@
     /// <summary>EntityType → 种类（manual / table / composite），来自类型卡片。</summary>
     private readonly Dictionary<string, string> _kindByType = new();
 
-    /// <summary>当前节点上出现过的表格类型（去重，保持出现顺序）。</summary>
-    private IEnumerable<string> TableEntityTypes =>
-        _bindings.Where(b => IsTableType(b.EntityType))
-                 .Select(b => b.EntityType)
-                 .Distinct(StringComparer.Ordinal);
+    /// <summary>当前节点上的表格实例（同宿主同类型至多一条）。</summary>
+    private IEnumerable<InodeBindingDto> TableInstances =>
+        _bindings.Where(b => IsTableType(b.EntityType));
 
     /// <summary>该类型是否为表格（Kind=table）。</summary>
     private bool IsTableType(string entityType)
@@ -319,10 +361,11 @@
 
             _bindings = bindingsTask.Result ?? [];
 
-            // 表格类型的行由「管理表格」对话框维护，其余类型逐个绑定渲染折叠面板
+            // 维护表格列出全部绑定：普通/组合可在下方逐条编辑，表格实例提供「管理表格」入口
             _panelBindings = _bindings
                 .Where(b => !IsTableType(b.EntityType))
                 .ToList();
+            _manageBindings = _bindings;
             _sections = _panelBindings.Select(_ => (NodeBindingSection?)null).ToList();
 
             // 清理已消失绑定的展开状态
@@ -358,7 +401,7 @@
     /// <summary>当前展示位置能否向 delta 方向移动（首行不能上移、末行不能下移）。</summary>
     private bool CanMove(InodeBindingDto dto, int delta)
     {
-        var list = _bindings;
+        var list = _manageBindings;
         var index = IndexOf(list, dto);
         var target = index + delta;
         return index >= 0 && target >= 0 && target < list.Count;
@@ -379,7 +422,7 @@
     /// </summary>
     private async Task MoveAsync(InodeBindingDto dto, int delta)
     {
-        var list = _bindings;
+        var list = _manageBindings;
         if (_moving || list is null) return;
 
         var index = IndexOf(list, dto);
@@ -574,6 +617,26 @@
         }
 
         Message.Success("绑定已删除");
+        await ReloadAsync(showLoading: false);
+    }
+
+    /// <summary>删除空表实例（有行时服务端会拒绝）。</summary>
+    private async Task DeleteTableInstanceAsync(InodeBindingDto table)
+    {
+        var confirmed = await Message.BoolBoxAsync(
+            $"确定删除空表「{TypeDisplayOf(table.EntityType)}」？此操作不可恢复。",
+            "删除表格");
+        if (!confirmed) return;
+
+        var (ok, error) = await EavApi.DeleteInodeBindingAsync(
+            NodeId, table.BindingId);
+        if (!ok)
+        {
+            Message.Details("删除失败", error ?? "未知错误");
+            return;
+        }
+
+        Message.Success("表格已删除");
         await ReloadAsync(showLoading: false);
     }
 

@@ -43,6 +43,13 @@ public interface IInodeEntityService
     Task<IReadOnlyList<InodeEntity>> ListByTypeAsync(
         string entityType, CancellationToken ct = default);
 
+    /// <summary>
+    /// 宿主是否仍有 EAV 绑定引用（宿主删除前的逻辑 RESTRICT 检查）。
+    /// 宿主 → EAV 单向依赖，EAV 不反向依赖任何宿主领域。
+    /// </summary>
+    Task<bool> ExistsBindingsByHostAsync(
+        string hostId, CancellationToken ct = default);
+
     // ============================================================
     // 声明层
     // ============================================================
@@ -67,14 +74,10 @@ public interface IInodeEntityService
 public class InodeEntityService : IInodeEntityService
 {
     private readonly TreeGraphDbContext _db;
-    private readonly InodeOwnerGuardRegistry _ownerGuards;
 
-    public InodeEntityService(
-        TreeGraphDbContext db,
-        InodeOwnerGuardRegistry ownerGuards)
+    public InodeEntityService(TreeGraphDbContext db)
     {
         _db = db;
-        _ownerGuards = ownerGuards;
     }
 
     // ============================================================
@@ -122,47 +125,36 @@ public class InodeEntityService : IInodeEntityService
         if (string.IsNullOrWhiteSpace(entityType))
             throw new ArgumentException("entityType 不能为空", nameof(entityType));
 
-        // 宿主存在性：inodeId 必须是真实节点（树节点守卫等）
-        await _ownerGuards.EnsureNodeExistsAsync(inodeId, ct);
-
         var typeDef = await _db.EntityTypes.AsNoTracking()
             .FirstOrDefaultAsync(t => t.EntityType == entityType, ct);
         var kind = typeDef?.Kind ?? EntityTypeKinds.Manual;
 
-        // 同一 iNode 同一类型仅一份（表格按行多份）
+        // 同宿主同类型先 1:1：表格的「多行」由 table_row 表达，不再是多条绑定
         var existingNames = await _db.InodeEntities
             .Where(x => x.InodeId == inodeId && x.EntityType == entityType)
             .Select(x => x.Name)
             .ToListAsync(ct);
 
-        if (!EntityTypeKinds.AllowsMultipleInstances(kind) && existingNames.Count > 0)
+        if (existingNames.Count > 0)
             throw new InvalidOperationException(
-                $"节点上已存在类型「{entityType}」的实例，该类型只能有一份");
+                kind == EntityTypeKinds.Table
+                    ? $"节点上已存在类型「{entityType}」的表实例，一个节点只能有一张该表"
+                    : $"节点上已存在类型「{entityType}」的实例，该类型只能有一份");
 
         string trimmed;
-        if (string.IsNullOrWhiteSpace(name))
+        if (kind == EntityTypeKinds.Table)
         {
-            // 表格行：自动编号「行 1」「行 2」…；普通/组合：用类型显示名
-            if (EntityTypeKinds.AllowsMultipleInstances(kind))
-            {
-                var n = existingNames.Count + 1;
-                do { trimmed = $"行 {n++}"; }
-                while (existingNames.Contains(trimmed));
-            }
-            else
-            {
-                trimmed = typeDef?.DisplayName is { Length: > 0 } dn ? dn : entityType;
-            }
+            // 表实例名自动取类型显示名
+            trimmed = typeDef?.DisplayName is { Length: > 0 } dn ? dn : entityType;
+        }
+        else if (string.IsNullOrWhiteSpace(name))
+        {
+            trimmed = typeDef?.DisplayName is { Length: > 0 } dn ? dn : entityType;
         }
         else
         {
             trimmed = name.Trim();
         }
-
-        // 同一 iNode 同一类型下绑定名唯一
-        if (existingNames.Contains(trimmed))
-            throw new InvalidOperationException(
-                $"类型「{entityType}」下已存在名为「{trimmed}」的绑定，请换一个名称");
 
         var now = DateTimeOffset.UtcNow;
         var bindingId = Guid.NewGuid().ToString("D");
@@ -200,6 +192,15 @@ public class InodeEntityService : IInodeEntityService
         var binding = await _db.InodeEntities.FirstOrDefaultAsync(
             x => x.BindingId == bindingId && x.InodeId == inodeId, ct);
         if (binding is null) return false;
+
+        var kind = await _db.EntityTypes
+            .Where(t => t.EntityType == binding.EntityType)
+            .Select(t => t.Kind)
+            .FirstOrDefaultAsync(ct);
+        if (kind == EntityTypeKinds.Table)
+            throw new InvalidOperationException(
+                "表实例名称自动取类型显示名，不可重命名");
+
         if (binding.Name == trimmed) return true;
 
         var duplicated = await _db.InodeEntities.AnyAsync(
@@ -235,6 +236,20 @@ public class InodeEntityService : IInodeEntityService
             x => x.BindingId == bindingId && x.InodeId == inodeId, ct);
         if (binding is null) return false;
 
+        // 表实例仍有行时拒绝删除（逻辑 RESTRICT，不级联）
+        var kind = await _db.EntityTypes
+            .Where(t => t.EntityType == binding.EntityType)
+            .Select(t => t.Kind)
+            .FirstOrDefaultAsync(ct);
+        if (kind == EntityTypeKinds.Table)
+        {
+            var hasRows = await _db.TableRows
+                .AnyAsync(x => x.TableEntityId == binding.EntityId, ct);
+            if (hasRows)
+                throw new InvalidOperationException(
+                    "该表实例仍有行数据，无法删除。请先删除全部行。");
+        }
+
         _db.InodeEntities.Remove(binding);
         await _db.SaveChangesAsync(ct);
         return true;
@@ -248,6 +263,10 @@ public class InodeEntityService : IInodeEntityService
             .AsNoTracking()
             .ToListAsync(ct);
     }
+
+    public Task<bool> ExistsBindingsByHostAsync(
+        string hostId, CancellationToken ct = default)
+        => _db.InodeEntities.AnyAsync(x => x.InodeId == hostId, ct);
 
     // ============================================================
     // 声明层
@@ -275,9 +294,6 @@ public class InodeEntityService : IInodeEntityService
         var exists = await _db.InodeEntityTypes
             .AnyAsync(x => x.InodeId == inodeId && x.EntityType == entityType, ct);
         if (exists) return;
-
-        // 宿主存在性：只有真实节点才能关注实体类型
-        await _ownerGuards.EnsureNodeExistsAsync(inodeId, ct);
 
         _db.InodeEntityTypes.Add(new InodeEntityType
         {

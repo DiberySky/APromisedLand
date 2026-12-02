@@ -25,6 +25,8 @@ public class TreeGraphDbContext : DbContext
     // iNode 关联（外挂表，不改动现有 EAV 表）
     public DbSet<InodeEntityType> InodeEntityTypes => Set<InodeEntityType>();
     public DbSet<InodeEntity> InodeEntities => Set<InodeEntity>();
+    /// <summary>表格行（挂在表实例 entity_id 下）。</summary>
+    public DbSet<TableRow> TableRows => Set<TableRow>();
 
     // TreeEavSky：计量单位树 / 分类树 / 知识树 / 空间树 / EAV 树 / 部门树
     public DbSet<UnitTree> UnitTrees => Set<UnitTree>();

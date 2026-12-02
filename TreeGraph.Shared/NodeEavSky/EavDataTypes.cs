@@ -4,7 +4,7 @@ namespace TreeGraph.Shared.NodeEavSky;
 /// 实体类型种类（entity_type_catalog.kind）。
 /// 表格 / 组合不再是属性数据类型，而是「实体类型」自身的一种形态：
 ///   - manual    普通实体类型：宿主节点上最多一份实例
-///   - table     表格类型：宿主节点上每行一份实例（行 = 一条绑定）
+///   - table     表格类型：宿主节点上最多一个表实例，行存 table_row
 ///   - composite 组合类型：宿主节点上最多一份实例（1:1）
 /// 字段/列就是该实体类型的属性定义，统一存 attribute_catalog。
 /// </summary>
@@ -20,8 +20,8 @@ public static class EntityTypeKinds
     public static bool IsValid(string? kind)
         => !string.IsNullOrWhiteSpace(kind) && All.Contains(kind);
 
-    /// <summary>表格类型可有多行实例；普通/组合最多一份。</summary>
-    public static bool AllowsMultipleInstances(string? kind)
+    /// <summary>是否表格类型（行存 table_row，不再是多条绑定）。</summary>
+    public static bool IsTable(string? kind)
         => string.Equals(kind, Table, StringComparison.Ordinal);
 }
 

@@ -65,7 +65,7 @@ public class EavDataTypeCatalogTests
         Assert.True(EntityTypeKinds.IsValid(EntityTypeKinds.Table));
         Assert.True(EntityTypeKinds.IsValid(EntityTypeKinds.Composite));
         Assert.False(EntityTypeKinds.IsValid("unknown"));
-        Assert.True(EntityTypeKinds.AllowsMultipleInstances(EntityTypeKinds.Table));
-        Assert.False(EntityTypeKinds.AllowsMultipleInstances(EntityTypeKinds.Composite));
+        Assert.True(EntityTypeKinds.IsTable(EntityTypeKinds.Table));
+        Assert.False(EntityTypeKinds.IsTable(EntityTypeKinds.Composite));
     }
 }

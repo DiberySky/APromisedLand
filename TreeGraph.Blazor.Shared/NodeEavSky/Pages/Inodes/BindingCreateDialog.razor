@@ -87,7 +87,7 @@
     private bool IsTableType => _types.FirstOrDefault(t => t.EntityType == _entityType)?.Kind == "table";
 
     private string NameHelperText => IsTableType
-        ? "表格行可留空：系统自动编号「行 1」「行 2」…"
+        ? "表格类型创建一张空表实例，名称自动取类型显示名；行在「管理表格」中添加"
         : "同一节点同一实体类型只能有一份绑定；不同类型可同名";
 
     protected override async Task OnInitializedAsync()
@@ -119,7 +119,7 @@
         _submitting = true;
         try
         {
-            var (bindingId, error) = await EavApi.CreateInodeBindingAsync(
+            var (bindingId, _, error) = await EavApi.CreateInodeBindingAsync(
                 NodeId, _entityType, name);
             if (bindingId is null)
             {
@@ -127,7 +127,7 @@
                 return;
             }
 
-            Message.Success(IsTableType ? "已新增一行" : "绑定已创建");
+            Message.Success(IsTableType ? "空表已创建" : "绑定已创建");
             MudDialog?.Close(DialogResult.Ok(
                 new CreatedBinding(bindingId, _entityType, name)));
         }

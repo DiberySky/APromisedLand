@@ -382,7 +382,7 @@ else
                 name = entered;
             }
 
-            var (bindingId, error) = await Api.CreateInodeBindingAsync(
+            var (bindingId, _, error) = await Api.CreateInodeBindingAsync(
                 InodeId, card.EntityType, name);
             if (bindingId is null)
             {

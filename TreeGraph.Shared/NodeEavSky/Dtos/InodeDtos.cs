@@ -25,6 +25,19 @@ public record InodeBindingDto(
     string EntityType,
     string EntityId,
     int DisplayOrder,
+    DateTimeOffset? UpdatedAt,
+    string Kind = "manual",
+    int? RowCount = null);
+
+/// <summary>
+/// 表格行（table_row + 行实体的属性值）。
+/// </summary>
+public record TableRowDto(
+    string RowEntityId,
+    string TableEntityId,
+    int DisplayOrder,
+    DateTimeOffset CreatedAt,
+    Dictionary<string, JsonElement> Properties,
     DateTimeOffset? UpdatedAt);
 
 /// <summary>
@@ -49,7 +62,7 @@ public class CreateBindingRequest
 
     /// <summary>
     /// 绑定名（同一 iNode 同一类型下唯一）。
-    /// 表格行可留空：服务端自动编号「行 1」「行 2」…
+    /// 表格类型创建的是表实例，名称由服务端自动取类型显示名。
     /// </summary>
     public string? Name { get; set; }
 }
