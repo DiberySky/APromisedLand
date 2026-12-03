@@ -132,7 +132,7 @@ public class KnowledgeTreeService(TreeGraphDbContext dbContext, IEventPublisher 
             query = query.Where(c => c.ParentId == null);
 
         if (!string.IsNullOrEmpty(queryParams.SearchTerm))
-            query = query.Where(c => c.Node!.Name.Contains(queryParams.SearchTerm));
+            query = query.Where(c => c.Node!.Name!.Contains(queryParams.SearchTerm));
 
         if (queryParams.OnlyWithChildren)
             query = query.Where(c => c.HasChildren);

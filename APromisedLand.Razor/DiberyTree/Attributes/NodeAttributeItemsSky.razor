@@ -104,10 +104,10 @@
 
     [Parameter] public bool ReadOnly { get; set; }
 
-    [Parameter] public Func<Task> SubmitTableAsyncFunc { get; set; }
+    [Parameter] public Func<Task> SubmitTableAsyncFunc { get; set; } = default!;
 
     private List<AttributeJsonValueDto>? _attributeDtos;
-    private bool _loading;
+    
 
     protected override async Task OnInitializedAsync()
     {

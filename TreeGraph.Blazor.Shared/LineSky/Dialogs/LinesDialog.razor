@@ -117,7 +117,6 @@
     /// <summary>搜索防抖结束：客户端过滤只需触发重渲染。</summary>
     private Task OnSearchAsync()
     {
-        StateHasChanged();
         return Task.CompletedTask;
     }
 

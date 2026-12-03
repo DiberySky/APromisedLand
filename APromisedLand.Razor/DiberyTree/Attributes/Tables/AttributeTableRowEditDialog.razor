@@ -118,10 +118,7 @@
     // private Dictionary<string, CellValue> _values = new();
     private bool _isSubmitting;
     private bool IsEdit => EditRow != null;
-    private DateTimeOffset? _dateOffset;
-    private TimeSpan? _timeSpan;
-    private AttributeDefinition? _dateDef;
-    private AttributeDefinition? _timeDef;
+    
 
     List<AttributeItemDto> DefItemDtos { get; set; } = new();
 

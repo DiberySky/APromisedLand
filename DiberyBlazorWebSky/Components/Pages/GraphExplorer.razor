@@ -226,7 +226,6 @@
     {
         isBusy = true;
         errorMessage = null;
-        StateHasChanged();
 
         try
         {
@@ -251,7 +250,6 @@
         finally
         {
             isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -271,7 +269,6 @@
         if (SelectedGraph is null) return;
 
         isBusy = true;
-        StateHasChanged();
 
         try
         {
@@ -285,7 +282,6 @@
         finally
         {
             isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -295,7 +291,6 @@
 
         isBusy = true;
         errorMessage = null;
-        StateHasChanged();
 
         try
         {
@@ -311,7 +306,6 @@
             Logger.LogError(ex, "CreateGraphAsync failed");
             errorMessage = ex.Message;
             isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -323,7 +317,6 @@
 
         isBusy = true;
         errorMessage = null;
-        StateHasChanged();
 
         try
         {
@@ -353,7 +346,6 @@
         finally
         {
             isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -397,7 +389,6 @@
 
         isBusy = true;
         errorMessage = null;
-        StateHasChanged();
 
         try
         {
@@ -426,7 +417,6 @@
         finally
         {
             isBusy = false;
-            StateHasChanged();
         }
     }
 

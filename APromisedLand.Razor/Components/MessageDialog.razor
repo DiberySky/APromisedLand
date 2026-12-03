@@ -46,8 +46,16 @@
 
     private async Task CopyToClipboard()
     {
-        await JS.InvokeVoidAsync("navigator.clipboard.writeText", Message);
-        
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", Message);
+        }
+        catch (JSException)
+        {
+            Snackbar.Add("复制失败", Severity.Error);
+            return;
+        }
+
         Snackbar.Add("复制成功", Severity.Success, options =>
         {
             options.HideTransitionDuration = 3000;

@@ -8,8 +8,8 @@ namespace FileTransService.Controllers;
 
 [ApiController]
 [Route("[controller]")]
-public class FileTransController(ISeaweedFsService fileTransService, SeaweedFsDbContext db,
-    HttpClient client) : SeaweedFsController(fileTransService, db, client)
+public class FileTransController(ISeaweedFsService fileTransService)
+    : SeaweedFsController(fileTransService)
 {
     // [HttpPost("upload")]
     // public async Task<IActionResult> Upload(IFormFile? file, [FromQuery] string? businessId = null)

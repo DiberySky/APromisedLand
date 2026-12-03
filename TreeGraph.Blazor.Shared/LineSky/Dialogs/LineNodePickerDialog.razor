@@ -41,7 +41,7 @@
         <MudTable T="LineNodeDto"
                   @ref="_table"
                   ServerData="LoadPageAsync"
-                  OnRowClick="@(args => Confirm(args.Item))"
+                  OnRowClick="@(args => Confirm(args.Item!))"
                   RowStyle="cursor: pointer;"
                   Hover="true"
                   Elevation="0"

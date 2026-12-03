@@ -181,7 +181,6 @@
         _error = null;
         _results = [];
         _selected = null;
-        StateHasChanged();
 
         try
         {
@@ -208,7 +207,6 @@
         finally
         {
             _searching = false;
-            StateHasChanged();
         }
     }
 

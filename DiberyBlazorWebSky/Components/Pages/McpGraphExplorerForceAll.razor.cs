@@ -135,7 +135,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
     {
         _isLoading = true;
         _errorMessage = null;
-        StateHasChanged();
 
         try
         {
@@ -150,7 +149,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         finally
         {
             _isLoading = false;
-            StateHasChanged();
         }
     }
 
@@ -282,7 +280,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
             return;
 
         _isBusy = true;
-        StateHasChanged();
 
         try
         {
@@ -306,7 +303,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -361,7 +357,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -415,7 +410,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
             return;
 
         _isBusy = true;
-        StateHasChanged();
 
         try
         {
@@ -443,7 +437,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -543,7 +536,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         _lastHint = null;
         _lastSuggestions = new List<SuggestedRelationDto>();
         _vectorProgress = "解析意图 + 语义搜索...";
-        StateHasChanged();
 
         var directionOverride = _pendingDirectionOverride;
         _pendingDirectionOverride = null;
@@ -598,7 +590,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -726,7 +717,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -741,7 +731,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         _isBusy = true;
         _errorMessage = null;
         _selectedTopologyNode = null;
-        StateHasChanged();
 
         try
         {
@@ -760,7 +749,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -790,7 +778,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
     {
         _layoutSeed = Random.Shared.Next(1, 1_000_000);
         if (_layoutMode == "force") ComputeForceDirectedLayout();
-        StateHasChanged();
     }
 
     private void ComputeCircularLayout()
@@ -1001,7 +988,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         if (string.IsNullOrEmpty(_selectedGraphGuid)) return;
 
         _isBusy = true;
-        StateHasChanged();
 
         try
         {
@@ -1023,7 +1009,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -1032,7 +1017,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         if (string.IsNullOrEmpty(_selectedGraphGuid)) return;
 
         _isBusy = true;
-        StateHasChanged();
 
         try
         {
@@ -1054,7 +1038,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -1063,7 +1046,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         if (string.IsNullOrEmpty(_selectedGraphGuid)) return;
 
         _isBusy = true;
-        StateHasChanged();
 
         try
         {
@@ -1085,7 +1067,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -1146,7 +1127,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         {
             _isBusy = false;
             _vectorProgress = "";
-            StateHasChanged();
         }
     }
 
@@ -1211,7 +1191,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
             _selectedNodesCsvContent = null;
         }
 
-        StateHasChanged();
     }
 
     private async Task OnEdgesCsvSelected(InputFileChangeEventArgs e)
@@ -1235,7 +1214,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
             _selectedEdgesCsvContent = null;
         }
 
-        StateHasChanged();
     }
 
     private void ResetImportState()
@@ -1248,7 +1226,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         _selectedEdgesCsvContent = null;
         _importResult = null;
         _clearBeforeImport = false;
-        StateHasChanged();
     }
 
     private static string SanitizeFileName(string name)
@@ -1302,7 +1279,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
     private void CloseDetailModal()
     {
         _detailJson = null;
-        StateHasChanged();
     }
 
     // ══════════════════════════════════════════════════════
@@ -1316,13 +1292,11 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         _renamingGraphGuid = null;
         _renamingGraphName = "";
         _errorMessage = null;
-        StateHasChanged();
     }
 
     private void CloseManageDialog()
     {
         _showManageDialog = false;
-        StateHasChanged();
     }
 
     private async Task CreateGraphAsync()
@@ -1331,7 +1305,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
 
         _isCreatingGraph = true;
         _errorMessage = null;
-        StateHasChanged();
 
         try
         {
@@ -1349,7 +1322,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         finally
         {
             _isCreatingGraph = false;
-            StateHasChanged();
         }
     }
 
@@ -1368,7 +1340,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         }
 
         _isManaging = true;
-        StateHasChanged();
 
         try
         {
@@ -1386,14 +1357,22 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
         finally
         {
             _isManaging = false;
-            StateHasChanged();
         }
     }
 
     private async Task DeleteGraphAsync(GraphDto g)
     {
-        var confirmed = await Js.InvokeAsync<bool>("confirm",
-            $"删除图 '{g.Name}' 将同时删除其所有节点和边，此操作不可撤销。\n\n确定删除？");
+        bool confirmed;
+        try
+        {
+            confirmed = await Js.InvokeAsync<bool>("confirm",
+                $"删除图 '{g.Name}' 将同时删除其所有节点和边，此操作不可撤销。\n\n确定删除？");
+        }
+        catch (JSException)
+        {
+            // 宿主 JS 不可用：按“未确认”处理
+            confirmed = false;
+        }
         if (!confirmed) return;
 
         _isManaging = true;
@@ -1441,7 +1420,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
     {
         _renamingGraphGuid = null;
         _renamingGraphName = "";
-        StateHasChanged();
     }
 
     // ══════════════════════════════════════════════════════
@@ -1459,7 +1437,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
     {
         _editingNodeGuid = null;
         _editingNodeName = "";
-        StateHasChanged();
     }
 
     private void StartEditEdge(EdgeDto edge)
@@ -1473,7 +1450,6 @@ public partial class McpGraphExplorerForceAll : ComponentBase, IDisposable
     {
         _editingEdgeGuid = null;
         _editingEdgeName = "";
-        StateHasChanged();
     }
 
     private async Task HandleEditKeyDown(KeyboardEventArgs e, Func<Task> onSave)

@@ -1,4 +1,5 @@
 @namespace APromisedLand.SharedRazor.Components
+@implements IDisposable
 
 @using APromisedLand.Razor.Helper.Blazor
 @using APromisedLand.Shared.Interfaces
@@ -57,16 +58,26 @@
     private PasswordSky? _passwordField;
     private string? _user;
 
+    /// <summary>认证状态变更时由 AuthenticationStateProvider 推送的最新状态（登录成功后即刻更新）。</summary>
+    private Task<AuthenticationState>? _authStateTask;
+
     [Parameter] public required string Title { get; set; }
     [Parameter] public EventCallback OnBackClick { get; set; }
 
     protected override void OnInitialized()
     {
         base.OnInitialized();
+        AuthProvider.AuthenticationStateChanged += OnAuthenticationStateChanged;
 #if DEBUG
         _user = "tian";
 #endif
     }
+
+    private void OnAuthenticationStateChanged(Task<AuthenticationState> task)
+        => _authStateTask = task;
+
+    public void Dispose()
+        => AuthProvider.AuthenticationStateChanged -= OnAuthenticationStateChanged;
 
     private async Task OnSubmitClick()
     {
@@ -101,7 +112,13 @@
             var success = await AuthenticationService.LoginAsync(user.UserName, user.Password);
             if (success)
             {
-                var authState = await AuthProvider.GetAuthenticationStateAsync();
+                if (_authStateTask is null)
+                {
+                    Message.Error("登录状态未更新，请重试。");
+                    return;
+                }
+
+                var authState = await _authStateTask;
                 var userlogin = authState.User;
 
                 SolutionService.GetClaimValue(userlogin.Claims);

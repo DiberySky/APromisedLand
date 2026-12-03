@@ -197,7 +197,6 @@ else
     private async Task ReloadAsync()
     {
         await LoadAsync();
-        StateHasChanged();
     }
 
     private object? GetValue(string name)
@@ -258,7 +257,6 @@ else
             Snackbar.Add(
                 $"有 {TotalErrorCount} 项校验错误未解决，请修正后再保存",
                 Severity.Warning);
-            StateHasChanged();
             return;
         }
 

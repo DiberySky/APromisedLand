@@ -28,7 +28,7 @@
         @* 结果表：单击行即确认选择并关闭 *@
         <MudTable T="SpaceNodeDto"
                   Items="FilteredNodes"
-                  OnRowClick="@(args => Confirm(args.Item))"
+                  OnRowClick="@(args => Confirm(args.Item!))"
                   RowStyle="cursor: pointer;"
                   Hover="true"
                   Bordered="true"

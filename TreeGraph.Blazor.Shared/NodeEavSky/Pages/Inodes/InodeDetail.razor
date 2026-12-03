@@ -320,7 +320,6 @@ else
     private async Task ReloadAsync()
     {
         await LoadAsync();
-        StateHasChanged();
     }
 
     private void BackToList() => Nav.NavigateTo("/inodes");
@@ -537,7 +536,6 @@ else
         // 抽屉开着时也刷新 JSON
         if (_jsonDrawerOpen) await LoadJsonAsync();
 
-        StateHasChanged();
     }
 
     }

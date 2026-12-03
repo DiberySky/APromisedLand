@@ -179,7 +179,6 @@
     private string selectedSessionId = "";
     private bool isSending;
     private bool isLoadingSessions;
-    private bool isLoadingHistory;
     private int elapsedSeconds;
     private ElementReference messagesContainer;
 
@@ -227,7 +226,6 @@
         if (isLoadingSessions) return;
 
         isLoadingSessions = true;
-        StateHasChanged();
 
         try
         {
@@ -241,7 +239,6 @@
         finally
         {
             isLoadingSessions = false;
-            StateHasChanged();
         }
     }
 
@@ -306,9 +303,6 @@
 
         if (!string.IsNullOrEmpty(newId))
         {
-            isLoadingHistory = true;
-            StateHasChanged();
-
             try
             {
                 var history = await ChatApi.GetSessionMessagesAsync(newId);
@@ -332,14 +326,9 @@
                     Timestamp = DateTime.Now
                 });
             }
-            finally
-            {
-                isLoadingHistory = false;
-            }
         }
 
         await ScrollToBottomAsync();
-        StateHasChanged();
     }
 
     private static string NormalizeRole(string role)
@@ -483,7 +472,6 @@
             elapsedSeconds = 0;
 
             await ScrollToBottomAsync();
-            StateHasChanged();
         }
     }
 
@@ -516,7 +504,6 @@
         }
         finally
         {
-            StateHasChanged();
         }
     }
 

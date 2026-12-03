@@ -1,5 +1,5 @@
 @* AttributesManageDialog.razor — NodeEavSky 全量元数据维护入口（二级弹窗）
-   一级弹窗：本对话框以 DialogSky 外壳承载 5 个维护标签页；
+   一级弹窗：本对话框以 DialogSky 外壳承载 3 个维护标签页；
    二级弹窗：各列表内"新建/编辑/详情"操作通过 DialogService 打开子对话框，
             全部子对话框均使用 DialogSky，与本对话框视觉风格一致。
    传入 EntityType 时锁定该类型（仅属性定义页生效）；不传时为通用模式。 *@
@@ -21,12 +21,6 @@
             </MudTabPanel>
             <MudTabPanel Text="属性定义" Icon="@Icons.Material.Outlined.Category">
                 <EntityTypes IsDialogMode="true" />
-            </MudTabPanel>
-            <MudTabPanel Text="组合类型" Icon="@Icons.Material.Outlined.ViewModule">
-                <CompositeTypes IsDialogMode="true" />
-            </MudTabPanel>
-            <MudTabPanel Text="表格" Icon="@Icons.Material.Outlined.TableChart">
-                <CustomTables IsDialogMode="true" />
             </MudTabPanel>
             <MudTabPanel Text="选项集" Icon="@Icons.Material.Outlined.FormatListBulleted">
                 <OptionSets IsDialogMode="true" />

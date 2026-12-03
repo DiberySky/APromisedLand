@@ -13,7 +13,6 @@ public partial class NodeAttributeItemsSky : ComponentBase
 
         try
         {
-            _loading = true;
             StateHasChanged();
 
             if (CreateDefinition == null)
@@ -45,7 +44,6 @@ public partial class NodeAttributeItemsSky : ComponentBase
         }
         finally
         {
-            _loading = false;
             StateHasChanged();
         }
     }

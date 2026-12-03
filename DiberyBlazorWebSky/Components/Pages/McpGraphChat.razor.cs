@@ -68,7 +68,6 @@ public partial class McpGraphChat : ComponentBase, IDisposable
         if (_isLoadingSessions) return;
 
         _isLoadingSessions = true;
-        StateHasChanged();
 
         try
         {
@@ -82,7 +81,6 @@ public partial class McpGraphChat : ComponentBase, IDisposable
         finally
         {
             _isLoadingSessions = false;
-            StateHasChanged();
         }
     }
 
@@ -123,7 +121,6 @@ public partial class McpGraphChat : ComponentBase, IDisposable
         }
 
         await ScrollToBottomAsync();
-        StateHasChanged();
     }
 
     private static string NormalizeRole(string role)
@@ -309,7 +306,6 @@ public partial class McpGraphChat : ComponentBase, IDisposable
             _elapsedSeconds = 0;
 
             await ScrollToBottomAsync();
-            StateHasChanged();
         }
     }
 
@@ -342,7 +338,6 @@ public partial class McpGraphChat : ComponentBase, IDisposable
         }
         finally
         {
-            StateHasChanged();
         }
     }
 

@@ -16,7 +16,7 @@ public sealed class WasmAuthenticationStateProvider : AuthenticationStateProvide
         => Task.FromResult(_session.CurrentAuthenticationState);
 
     private void OnAuthenticationChanged()
-        => NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
+        => NotifyAuthenticationStateChanged(Task.FromResult(_session.CurrentAuthenticationState));
 
     public void Dispose() => _session.AuthenticationChanged -= OnAuthenticationChanged;
 }

@@ -650,7 +650,7 @@ public sealed class VectorSynchronizer
         {
             scope.UnionWith(lineIds);
             scope.UnionWith(await _db.Nodes.AsNoTracking()
-                .Where(n => n.HostType == "LineNode" && lineIds.Contains(n.LineId))
+                .Where(n => n.HostType == "LineNode" && n.LineId != null && lineIds.Contains(n.LineId))
                 .Select(n => n.Id)
                 .ToListAsync(ct));
         }

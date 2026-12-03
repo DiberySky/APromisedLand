@@ -89,7 +89,6 @@
     {
         _loading = true;
         _error = null;
-        StateHasChanged();
 
         try
         {
@@ -104,7 +103,6 @@
         finally
         {
             _loading = false;
-            StateHasChanged();
         }
     }
 

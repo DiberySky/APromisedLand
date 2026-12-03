@@ -49,7 +49,6 @@
         try
         {
             _processing = true;
-            StateHasChanged();
             await Task.Yield();
 
             if (OnClickFunc is not null)
@@ -64,7 +63,6 @@
         finally
         {
             _processing = false;
-            StateHasChanged();
         }
     }
 }

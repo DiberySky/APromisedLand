@@ -49,7 +49,6 @@
                               Label="对端节点"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
-                              Size="Size.Small"
                               ReadOnly="true"
                               Placeholder="点击右侧树搜索、空间节点或线路按钮选择节点"
                               HelperText="@(_peerHelperText ?? string.Empty)"
@@ -82,7 +81,6 @@
 
             <MudSelect T="string" @bind-Value="_direction"
                        Label="方向" Variant="Variant.Outlined" Margin="Margin.Dense"
-                       Size="Size.Small"
                        HelperText="出向：本节点 → 对端；入向：对端 → 本节点">
                 <MudSelectItem T="string" Value="@("out")">
                     出向（本节点为起点）<MudIcon Icon="@Icons.Material.Outlined.ArrowRightAlt" Size="Size.Small" Class="ms-2" />
@@ -95,7 +93,6 @@
             <MudSelect T="EdgeTypeDto" Value="_edgeType"
                        ValueChanged="OnEdgeTypeChanged"
                        Label="关系类型" Variant="Variant.Outlined" Margin="Margin.Dense"
-                       Size="Size.Small"
                        ToStringFunc="@(t => t is null ? string.Empty : TypeLabel(t))"
                        HelperText="属性区按该关系类型的 Schema 动态生成">
                 @foreach (var t in Types)

@@ -43,7 +43,7 @@
             <MudIconButton Icon="@Icons.Material.Outlined.ClearAll"
                            Color="Color.Inherit"
                            Size="Size.Small"
-                           Title="清空结果"
+                           title="清空结果"
                            OnClick="ClearResults" />
         }
     </TopBarRightContent>
@@ -144,7 +144,7 @@
                     <MudIconButton Icon="@Icons.Material.Outlined.AccountTree"
                                    Color="Color.Primary"
                                    Size="Size.Small"
-                                   Title="打开树"
+                                   title="打开树"
                                    Disabled="_selectedSpace is null"
                                    OnClick="OpenSelectedSpaceTreeAsync"/>
                     @* 线路入口：仅所选空间存在线路时显示 *@
@@ -153,13 +153,13 @@
                         <MudIconButton Icon="@Icons.Material.Outlined.Route"
                                        Color="Color.Success"
                                        Size="Size.Small"
-                                       Title="线路"
+                                       title="线路"
                                        OnClick="OpenSelectedSpaceLinesAsync"/>
                     }
                     <MudIconButton Icon="@Icons.Material.Outlined.Hub"
                                    Color="Color.Info"
                                    Size="Size.Small"
-                                   Title="空间节点"
+                                   title="空间节点"
                                    Disabled="_selectedSpace is null"
                                    OnClick="OpenSelectedSpaceNodesAsync"/>
                 </div>
@@ -264,7 +264,6 @@
         _results.Clear();
         _searched = false;
         _error = null;
-        StateHasChanged();
     }
 
     /// <summary>切换空间后按新过滤条件重跑搜索（未搜索过则仅记录条件）。</summary>
@@ -386,7 +385,6 @@
         _error = null;
         _results.Clear();
         _lastQuery = _query;
-        StateHasChanged();
 
         try
         {
@@ -417,7 +415,6 @@
         {
             _searching = false;
             _searched = true;
-            StateHasChanged();
         }
     }
 
@@ -484,7 +481,6 @@
     private Task OnResultDeletedAsync(SemanticSearchItemDto item)
     {
         _results.RemoveAll(r => r.InodeId == item.InodeId);
-        StateHasChanged();
         return Task.CompletedTask;
     }
 
@@ -520,7 +516,6 @@
         if (string.IsNullOrEmpty(item.RootId))
         {
             _error = "该节点没有根节点信息，无法打开树视图";
-            StateHasChanged();
             return;
         }
 
@@ -549,7 +544,6 @@
                 break;
             default:
                 _error = $"未知的节点类型：{item.HostType}";
-                StateHasChanged();
                 break;
         }
     }
@@ -610,7 +604,7 @@
         }
 
         if (current is null)
-            OnResultDeletedAsync(item);
+            await OnResultDeletedAsync(item);
         else if (changed)
             await OnResultChangedAsync(item);
     }
@@ -663,7 +657,7 @@
             showLineManage: true);
 
         if (outcome == LineNodeHostOutcome.Deleted)
-            OnResultDeletedAsync(item);
+            await OnResultDeletedAsync(item);
         else if (outcome == LineNodeHostOutcome.Changed)
             await OnResultChangedAsync(item);
     }

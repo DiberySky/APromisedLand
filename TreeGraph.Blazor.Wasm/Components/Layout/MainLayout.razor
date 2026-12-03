@@ -39,7 +39,14 @@
         {
             await Platform.RefreshAsync();
             _dotNetRef = DotNetObjectReference.Create(this);
-            await JS.InvokeVoidAsync("treeGraphPlatform.registerResize", _dotNetRef);
+            try
+            {
+                await JS.InvokeVoidAsync("treeGraphPlatform.registerResize", _dotNetRef);
+            }
+            catch (JSException)
+            {
+                // 宿主未加载平台 JS 或连接已断开：忽略自适应注册
+            }
         }
         if (Session.IsAuthenticated && !_entityTypesLoaded)
         {
@@ -60,6 +67,13 @@
     public async ValueTask DisposeAsync()
     {
         _dotNetRef?.Dispose();
-        await JS.InvokeVoidAsync("treeGraphPlatform.unregisterResize");
+        try
+        {
+            await JS.InvokeVoidAsync("treeGraphPlatform.unregisterResize");
+        }
+        catch (JSException)
+        {
+            // 连接已断开：无需反注册
+        }
     }
 }

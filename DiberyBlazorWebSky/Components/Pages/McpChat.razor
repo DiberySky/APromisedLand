@@ -80,7 +80,6 @@
 
         isLoading = true;
         responseText = "";
-        StateHasChanged();
 
         try
         {
@@ -101,7 +100,6 @@
         finally
         {
             isLoading = false;
-            StateHasChanged();
         }
     }
 

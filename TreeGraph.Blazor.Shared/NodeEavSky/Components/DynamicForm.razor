@@ -205,7 +205,6 @@
             _submitting = false;
             // 显式触发重渲染：嵌套 EventCallback 链（对话框提交 → section → 本表单）
             // 中，最后一次渲染可能丢失，导致按钮停留在"保存中"
-            StateHasChanged();
         }
     }
 

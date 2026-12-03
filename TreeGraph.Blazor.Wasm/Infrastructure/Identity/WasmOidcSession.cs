@@ -43,7 +43,14 @@ public sealed class WasmOidcSession : IAsyncDisposable
         _initialized = true;
         var module = await GetModuleAsync();
         _selfReference = DotNetObjectReference.Create(this);
-        await module.InvokeVoidAsync("watchLogout", _selfReference);
+        try
+        {
+            await module.InvokeVoidAsync("watchLogout", _selfReference);
+        }
+        catch (JSException)
+        {
+            // 宿主未加载 OIDC JS 或已断开：忽略跨标签页登出监听
+        }
         _ = RefreshLoopAsync(_disposeCts.Token);
 
         // 不再在此处自动跳转登录：未授权由 AuthorizeRouteView → RedirectToLogin → /login 页面处理，
@@ -72,6 +79,10 @@ public sealed class WasmOidcSession : IAsyncDisposable
                 NormalizeReturnUrl(returnUrl),
                 forceReauthentication ? 0 : (int?)null);
         }
+        catch (JSException ex)
+        {
+            throw new InvalidOperationException("无法发起登录：浏览器 JS 调用失败。", ex);
+        }
         finally
         {
             _loginLock.Release();
@@ -87,8 +98,17 @@ public sealed class WasmOidcSession : IAsyncDisposable
             throw new InvalidOperationException("OIDC 回调缺少 code 或 state。");
 
         var module = await GetModuleAsync();
-        var pending = await module.InvokeAsync<PendingOidcLogin?>("consumeLoginTransaction", state)
-            ?? throw new InvalidOperationException("OIDC state 校验失败或登录事务已失效。");
+        PendingOidcLogin? pending;
+        try
+        {
+            pending = await module.InvokeAsync<PendingOidcLogin?>("consumeLoginTransaction", state);
+        }
+        catch (JSException ex)
+        {
+            throw new InvalidOperationException("OIDC 回调处理失败：无法读取登录事务。", ex);
+        }
+        if (pending is null)
+            throw new InvalidOperationException("OIDC state 校验失败或登录事务已失效。");
         var client = _httpClientFactory.CreateClient("oidc");
         var response = await client.PostAsync(
             TokenEndpoint(),
@@ -278,7 +298,20 @@ public sealed class WasmOidcSession : IAsyncDisposable
     }
 
     private async Task<IJSObjectReference> GetModuleAsync()
-        => _module ??= await _js.InvokeAsync<IJSObjectReference>("import", "./js/oidc.js");
+    {
+        if (_module is not null) return _module;
+        IJSObjectReference module;
+        try
+        {
+            module = await _js.InvokeAsync<IJSObjectReference>("import", "./js/oidc.js");
+        }
+        catch (JSException ex)
+        {
+            throw new InvalidOperationException("无法加载 OIDC JavaScript 模块。", ex);
+        }
+        _module = module;
+        return module;
+    }
 
     private static async Task<OidcTokenResponse> ReadTokenResponseAsync(HttpResponseMessage response)
     {
@@ -321,7 +354,14 @@ public sealed class WasmOidcSession : IAsyncDisposable
         _selfReference?.Dispose();
         if (_module is not null)
         {
-            await _module.InvokeVoidAsync("unwatchLogout");
+            try
+            {
+                await _module.InvokeVoidAsync("unwatchLogout");
+            }
+            catch (JSException)
+            {
+                // 连接已断开：无需反注册
+            }
             await _module.DisposeAsync();
         }
         _refreshLock.Dispose();

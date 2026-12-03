@@ -65,7 +65,7 @@
 <MudPaper Class="pa-4 mb-4">
     <MudGrid>
         <MudItem xs="12" md="4">
-            <MudSelect T="string?"
+            <MudSelect T="string"
                        Value="_filterEntityType"
                        ValueChanged="OnFilterEntityTypeChanged"
                        Label="属性定义"
@@ -75,7 +75,7 @@
                        FullWidth="true">
                 @foreach (var et in _entityTypes ?? Array.Empty<EntityTypeSummaryDto>())
                 {
-                    <MudSelectItem T="string?" Value="@et.EntityType">
+                    <MudSelectItem T="string" Value="@et.EntityType">
                         @GetDisplayName(et) (@et.AttributeCount)
                     </MudSelectItem>
                 }

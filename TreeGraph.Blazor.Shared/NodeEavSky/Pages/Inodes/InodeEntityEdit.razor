@@ -237,7 +237,6 @@ else
     private async Task ReloadAsync()
     {
         await LoadAsync();
-        StateHasChanged();
     }
 
     private async Task RenameAsync()
@@ -274,7 +273,6 @@ else
 
         Snackbar.Add("已重命名", Severity.Success);
         await LoadAsync();
-        StateHasChanged();
     }
 
     private object? GetValue(string name)
@@ -317,7 +315,6 @@ else
         if (TotalErrorCount > 0)
         {
             Snackbar.Add($"有 {TotalErrorCount} 项校验错误未解决", Severity.Warning);
-            StateHasChanged();
             return;
         }
 

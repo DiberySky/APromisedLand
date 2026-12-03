@@ -97,12 +97,12 @@
                             <MudIconButton Icon="@Icons.Material.Outlined.Delete"
                                            Size="Size.Small"
                                            Color="Color.Error"
-                                           Title="删除"
+                                           title="删除"
                                            OnClick="@(() => DeleteRowAsync(context))" />
                             <MudIconButton Icon="@Icons.Material.Outlined.Edit"
                                            Size="Size.Small"
                                            Color="Color.Primary"
-                                           Title="编辑"
+                                           title="编辑"
                                            OnClick="@(() => OpenEditDialogAsync(context))" />
                         }
                         <MudIconButton Icon="@(_expandedRow == context
@@ -110,7 +110,7 @@
                                                    : Icons.Material.Outlined.ExpandMore)"
                                        Size="Size.Small"
                                        Color="Color.Info"
-                                       Title="展开/收起全部字段"
+                                       title="展开/收起全部字段"
                                        OnClick="@(() => ToggleExpand(context))" />
                     </MudTd>
                 </RowTemplate>

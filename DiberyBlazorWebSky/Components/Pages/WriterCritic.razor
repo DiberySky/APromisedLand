@@ -143,7 +143,6 @@
 
         _elapsedTimer = new Timer(OnElapsedTick, null, TimeSpan.Zero, TimeSpan.FromSeconds(1));
         _runCts = new CancellationTokenSource();
-        StateHasChanged();
 
         try
         {
@@ -190,7 +189,6 @@
 
             _isRunning = false;
             _elapsedSeconds = 0;
-            StateHasChanged();
         }
     }
 

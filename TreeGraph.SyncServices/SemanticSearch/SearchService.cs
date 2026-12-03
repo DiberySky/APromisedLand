@@ -165,7 +165,7 @@ public sealed class SearchService
                         HostType: host.HostType,
                         NodeName: host.Name,
                         ParentName: pg.ParentName,
-                        Path: hasPayloadPath ? h.Path : pg.Path,
+                        Path: hasPayloadPath ? h.Path : pg.Path ?? "",
                         RootId: hasPayloadPath && h.PathIds is { Count: > 0 }
                             ? h.PathIds[0]
                             : pg.RootId,
@@ -350,7 +350,7 @@ public sealed class SearchService
                         .Select(l => new { l.Id, l.Name })
                         .ToListAsync(ct))
                     .ToDictionary(l => l.Id, l => l.Name, StringComparer.Ordinal)
-                : new Dictionary<string, string?>(StringComparer.Ordinal);
+                : new Dictionary<string, string>(StringComparer.Ordinal);
 
             foreach (var kv in lineNodeRows)
             {
@@ -410,7 +410,7 @@ public sealed class SearchService
                         .Where(s => lineSpaceIds.Contains(s.Id))
                         .Select(s => new { s.Id, s.Name }).ToListAsync(ct))
                     .ToDictionary(s => s.Id, s => s.Name, StringComparer.Ordinal)
-                : new Dictionary<string, string?>(StringComparer.Ordinal);
+                : new Dictionary<string, string>(StringComparer.Ordinal);
 
             foreach (var row in lineRows)
             {
@@ -580,7 +580,7 @@ public sealed class SearchService
     public static (string Path, string? ParentName, string RootId) BuildPath(
         SpaceTree node, IReadOnlyDictionary<string, SpaceTree> nodes)
     {
-        var line = new List<string> { node.Name };
+        var line = new List<string> { node.Name ?? "" };
         string? parentName = null;
         var current = node;
 
@@ -588,7 +588,7 @@ public sealed class SearchService
                nodes.TryGetValue(current.ParentId, out var parent))
         {
             parentName ??= parent.Name;
-            line.Insert(0, parent.Name);
+            line.Insert(0, parent.Name ?? "");
             current = parent;
         }
 
@@ -601,7 +601,7 @@ public sealed class SearchService
     public static (string Path, string? ParentName, string RootId) BuildEavPath(
         EavTree node, IReadOnlyDictionary<string, EavTree> nodes)
     {
-        var line = new List<string> { node.Name };
+        var line = new List<string> { node.Name ?? "" };
         string? parentName = null;
         var current = node;
 
@@ -609,7 +609,7 @@ public sealed class SearchService
                nodes.TryGetValue(current.ParentId, out var parent))
         {
             parentName ??= parent.Name;
-            line.Insert(0, parent.Name);
+            line.Insert(0, parent.Name ?? "");
             current = parent;
         }
 

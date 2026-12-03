@@ -19,7 +19,7 @@
             <MudIconButton Icon="@Icons.Material.Outlined.ClearAll"
                            Color="Color.Inherit"
                            OnClick="ClearResults"
-                           Title="清空结果" Size="Size.Small" />
+                           title="清空结果" Size="Size.Small" />
         }
     </TopBarRightContent>
 
@@ -117,8 +117,7 @@
                       MaxLines="4"
                       Disabled="_streaming"
                       OnKeyDown="OnKeyDown"
-                      Style="flex:1;"
-                      InputStyle="padding:8px 12px;"/>
+                      Style="flex:1;"/>
         <MudIconButton Icon="@Icons.Material.Outlined.Send"
                        Color="Color.Primary"
                        Size="Size.Large"
@@ -189,7 +188,6 @@
         _results.Clear();
         _lastReply = "";
         _streamingText = "";
-        StateHasChanged();
     }
 
     private void OnItemClickAsync(SemanticSearchItemDto item)
@@ -202,7 +200,6 @@
     private void OnResultDeleted(SemanticSearchItemDto item)
     {
         _results.RemoveAll(r => r.InodeId == item.InodeId);
-        StateHasChanged();
     }
 
     // ═══════════════════════════════════════════════════════
@@ -220,7 +217,6 @@
         _streamingText = "";
         _lastReply = "";
         _results.Clear();
-        StateHasChanged();
 
         try
         {
@@ -237,12 +233,10 @@
         {
             Logger.LogError(ex, "语义搜索 SSE 异常");
             _lastReply = $"请求失败：{ex.Message}";
-            StateHasChanged();
         }
         finally
         {
             _streaming = false;
-            StateHasChanged();
         }
     }
 
@@ -293,7 +287,6 @@
         _streamingText = "";
         _lastReply = "";
         _expandCts = new CancellationTokenSource();
-        StateHasChanged();
 
         try
         {
@@ -317,7 +310,6 @@
         {
             Logger.LogError(ex, "展开失败");
             _lastReply = $"展开失败：{ex.Message}";
-            StateHasChanged();
         }
         finally
         {
@@ -325,7 +317,6 @@
             _streaming = false;
             _expandCts?.Dispose();
             _expandCts = null;
-            StateHasChanged();
         }
     }
 
@@ -338,7 +329,6 @@
         if (string.IsNullOrEmpty(item.RootId))
         {
             _lastReply = "该节点没有根节点信息，无法打开树视图";
-            StateHasChanged();
             return;
         }
 
@@ -364,7 +354,6 @@
                 break;
             default:
                 _lastReply = $"未知的节点类型：{item.HostType}";
-                StateHasChanged();
                 break;
         }
     }

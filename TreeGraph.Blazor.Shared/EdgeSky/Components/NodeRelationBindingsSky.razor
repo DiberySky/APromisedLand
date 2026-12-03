@@ -39,9 +39,9 @@ else if (!_loading && _space is not null)
     }
 
     @* 「新建关系」按钮（Variant.Text，图标 + 文字）置于 Tab 头部区域内，靠右贴边、右侧留白 24px *@
-    <MudTabs Elevation="0" Rounded="true" PanelClass="pt-2"
+    <MudTabs Elevation="0" Rounded="true" TabPanelsClass="pt-2"
              HeaderPosition="TabHeaderPosition.After"
-             HeaderClass="d-flex align-center justify-end ms-auto">
+             TabHeaderClass="d-flex align-center justify-end ms-auto">
         <Header>
             @if (AllowManage)
             {
@@ -335,7 +335,7 @@ else if (!_loading && _space is not null)
 
                             @* 关系属性值：折叠面板（默认收起），按边类型 Schema 逐条列出 *@
                             <MudExpansionPanels Elevation="0" Class="mt-2">
-                                <MudExpansionPanel IsInitiallyExpanded="false">
+                                <MudExpansionPanel>
                                     <TitleContent>
                                         <MudText Typo="Typo.subtitle2">关系属性值</MudText>
                                     </TitleContent>

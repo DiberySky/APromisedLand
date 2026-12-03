@@ -57,7 +57,6 @@ public partial class GraphImportExport : ComponentBase, IDisposable
         if (string.IsNullOrEmpty(Context.SelectedGraphGuid)) return;
 
         _isBusy = true;
-        StateHasChanged();
 
         try
         {
@@ -79,7 +78,6 @@ public partial class GraphImportExport : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -88,7 +86,6 @@ public partial class GraphImportExport : ComponentBase, IDisposable
         if (string.IsNullOrEmpty(Context.SelectedGraphGuid)) return;
 
         _isBusy = true;
-        StateHasChanged();
 
         try
         {
@@ -110,7 +107,6 @@ public partial class GraphImportExport : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -119,7 +115,6 @@ public partial class GraphImportExport : ComponentBase, IDisposable
         if (string.IsNullOrEmpty(Context.SelectedGraphGuid)) return;
 
         _isBusy = true;
-        StateHasChanged();
 
         try
         {
@@ -141,7 +136,6 @@ public partial class GraphImportExport : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -199,7 +193,6 @@ public partial class GraphImportExport : ComponentBase, IDisposable
         {
             _isBusy = false;
             _progress = "";
-            StateHasChanged();
         }
     }
 
@@ -229,7 +222,6 @@ public partial class GraphImportExport : ComponentBase, IDisposable
             _selectedJsonContent = null;
         }
 
-        StateHasChanged();
     }
 
     private static string FormatFileSize(long bytes)
@@ -263,7 +255,6 @@ public partial class GraphImportExport : ComponentBase, IDisposable
             _selectedNodesCsvContent = null;
         }
 
-        StateHasChanged();
     }
 
     private async Task OnEdgesCsvSelected(InputFileChangeEventArgs e)
@@ -287,7 +278,6 @@ public partial class GraphImportExport : ComponentBase, IDisposable
             _selectedEdgesCsvContent = null;
         }
 
-        StateHasChanged();
     }
 
     private void ResetImportState()

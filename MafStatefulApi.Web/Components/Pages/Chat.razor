@@ -107,7 +107,6 @@
     private async Task LoadSessionsAsync()
     {
         isLoading = true;
-        StateHasChanged();
         
         try
         {
@@ -116,7 +115,6 @@
         finally
         {
             isLoading = false;
-            StateHasChanged();
         }
     }
 
@@ -149,7 +147,6 @@
 
         isLoading = true;
         isSending = true;
-        StateHasChanged();
 
         try
         {
@@ -187,7 +184,6 @@
         {
             isLoading = false;
             isSending = false;
-            StateHasChanged();
         }
     }
 
@@ -197,7 +193,6 @@
             return;
 
         isLoading = true;
-        StateHasChanged();
 
         try
         {
@@ -212,7 +207,6 @@
         finally
         {
             isLoading = false;
-            StateHasChanged();
         }
     }
 

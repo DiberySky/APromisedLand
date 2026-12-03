@@ -90,7 +90,6 @@
             if (ops.Count > 0) filter.Operator = ops[0].Code;
         }
         Filters.Add(filter);
-        StateHasChanged();
     }
 
     /// <summary>
@@ -109,7 +108,6 @@
     private async Task ClearAllAsync()
     {
         Filters.Clear();
-        StateHasChanged();
         await OnApply.InvokeAsync();
     }
 

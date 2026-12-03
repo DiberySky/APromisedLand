@@ -52,7 +52,6 @@ public partial class TreeEavSky<TItem>
 
             await RefreshAsync(_cts.Token);
             RootId ??= _items?.FirstOrDefault()?.Value?.Id;
-            StateHasChanged();
         }
         catch (OperationCanceledException)
         {
@@ -64,7 +63,6 @@ public partial class TreeEavSky<TItem>
     private async Task ReloadAfterFailureAsync()
     {
         _items = await LoadInitialDataAsync(_cts.Token);
-        StateHasChanged();
     }
 
     #region 数据加载

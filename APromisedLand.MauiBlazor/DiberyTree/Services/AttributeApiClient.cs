@@ -56,7 +56,7 @@ public partial class AttributeApiClient(HttpClient httpClient)
         {
             var errorResponse = await response.Content.ReadFromJsonAsync<ApiResponse<object>>();
             // 只要有业务错误信息就用它，没有就用 HTTP 默认原因
-            string message = errorResponse?.Message;
+            string? message = errorResponse?.Message;
             if (string.IsNullOrEmpty(message))
             {
                 message = $"HTTP {(int)response.StatusCode}: {response.ReasonPhrase}";

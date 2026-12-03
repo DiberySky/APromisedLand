@@ -34,7 +34,6 @@ public partial class GraphManageDialog : ComponentBase
 
         _isCreatingGraph = true;
         _errorMessage = null;
-        StateHasChanged();
 
         try
         {
@@ -52,7 +51,6 @@ public partial class GraphManageDialog : ComponentBase
         finally
         {
             _isCreatingGraph = false;
-            StateHasChanged();
         }
     }
 
@@ -71,7 +69,6 @@ public partial class GraphManageDialog : ComponentBase
         }
 
         _isManaging = true;
-        StateHasChanged();
 
         try
         {
@@ -89,14 +86,22 @@ public partial class GraphManageDialog : ComponentBase
         finally
         {
             _isManaging = false;
-            StateHasChanged();
         }
     }
 
     private async Task DeleteGraphAsync(GraphDto g)
     {
-        var confirmed = await Js.InvokeAsync<bool>("confirm",
-            $"删除图 '{g.Name}' 将同时删除其所有节点和边，此操作不可撤销。\n\n确定删除？");
+        bool confirmed;
+        try
+        {
+            confirmed = await Js.InvokeAsync<bool>("confirm",
+                $"删除图 '{g.Name}' 将同时删除其所有节点和边，此操作不可撤销。\n\n确定删除？");
+        }
+        catch (JSException)
+        {
+            // 宿主 JS 不可用：按“未确认”处理
+            confirmed = false;
+        }
         if (!confirmed) return;
 
         _isManaging = true;
@@ -138,6 +143,5 @@ public partial class GraphManageDialog : ComponentBase
     {
         _renamingGraphGuid = null;
         _renamingGraphName = "";
-        StateHasChanged();
     }
 }

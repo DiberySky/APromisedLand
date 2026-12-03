@@ -11,9 +11,9 @@
             <MudText Typo="Typo.h6">会话</MudText>
             <MudSpacer />
             <MudIconButton Icon="@Icons.Material.Outlined.Add" Size="Size.Small"
-                           OnClick="NewSession" Title="新会话" />
+                           OnClick="NewSession" title="新会话" />
             <MudIconButton Icon="@Icons.Material.Outlined.Refresh" Size="Size.Small"
-                           OnClick="LoadSessionsAsync" Title="刷新" />
+                           OnClick="LoadSessionsAsync" title="刷新" />
         </MudStack>
 
         <MudList T="SessionSummaryDto" Dense="true" Style="overflow-y:auto; flex:1;"
@@ -138,7 +138,6 @@
         _input = string.Empty;
         _streamBuffer = string.Empty;
         _streaming = true;
-        StateHasChanged();
 
         try
         {
@@ -157,7 +156,6 @@
         {
             _streaming = false;
             _streamBuffer = string.Empty;
-            StateHasChanged();
         }
     }
 }

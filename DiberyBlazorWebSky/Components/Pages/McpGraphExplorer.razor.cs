@@ -30,12 +30,12 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
 
     // 分页
     private Guid? _nodeContinuationToken;
-    private long _nodeTotal;
+    private long _nodeTotal = 0;
     private bool _nodeHasPrev;
     private bool _nodeHasNext;
 
     private Guid? _edgeContinuationToken;
-    private long _edgeTotal;
+    private long _edgeTotal = 0;
     private bool _edgeHasPrev;
     private bool _edgeHasNext;
 
@@ -101,7 +101,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
     {
         _isLoading = true;
         _errorMessage = null;
-        StateHasChanged();
 
         try
         {
@@ -117,7 +116,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         finally
         {
             _isLoading = false;
-            StateHasChanged();
         }
     }
 
@@ -262,7 +260,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
             return;
 
         _isBusy = true;
-        StateHasChanged();
 
         try
         {
@@ -284,7 +281,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -344,7 +340,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -357,7 +352,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
             return;
 
         _isBusy = true;
-        StateHasChanged();
 
         try
         {
@@ -381,7 +375,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -480,7 +473,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         _errorMessage = null;
         _vectorResults.Clear();
         _vectorProgress = "生成 embedding...";
-        StateHasChanged();
 
         try
         {
@@ -556,7 +548,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -595,7 +586,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         _isBusy = true;
         _errorMessage = null;
         _vectorProgress = "";
-        StateHasChanged();
 
         try
         {
@@ -603,7 +593,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
 
             // ★ 生成前先删除该图的所有旧向量
             _vectorProgress = "清理旧向量...";
-            StateHasChanged();
 
             var deleteQuery = new EnumerationRequest
             {
@@ -693,7 +682,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -708,7 +696,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         _isBusy = true;
         _errorMessage = null;
         _selectedTopologyNode = null;
-        StateHasChanged();
 
         try
         {
@@ -748,7 +735,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -791,7 +777,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         if (string.IsNullOrEmpty(_selectedGraphGuid)) return;
 
         _isBusy = true;
-        StateHasChanged();
 
         try
         {
@@ -813,7 +798,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -822,7 +806,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         if (string.IsNullOrEmpty(_selectedGraphGuid)) return;
 
         _isBusy = true;
-        StateHasChanged();
 
         try
         {
@@ -844,7 +827,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -853,7 +835,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         if (string.IsNullOrEmpty(_selectedGraphGuid)) return;
 
         _isBusy = true;
-        StateHasChanged();
 
         try
         {
@@ -875,7 +856,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -937,7 +917,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
             _selectedNodesCsvContent = null;
         }
 
-        StateHasChanged();
     }
 
     private async Task OnEdgesCsvSelected(InputFileChangeEventArgs e)
@@ -961,7 +940,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
             _selectedEdgesCsvContent = null;
         }
 
-        StateHasChanged();
     }
 
     // ─── 执行导入 ────────────────────────────────────
@@ -1019,7 +997,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         {
             _isBusy = false;
             _vectorProgress = "";
-            StateHasChanged();
         }
     }
 
@@ -1033,7 +1010,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
         _selectedEdgesCsvContent = null;
         _importResult = null;
         _clearBeforeImport = false;
-        StateHasChanged();
     }
 
     private static string SanitizeFileName(string name)
@@ -1082,7 +1058,6 @@ public partial class McpGraphExplorer : ComponentBase, IDisposable
     private void CloseDetailModal()
     {
         _detailJson = null;
-        StateHasChanged();
     }
 
     private async Task<bool> ConfirmAsync(string message)

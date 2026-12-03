@@ -96,7 +96,6 @@ public partial class GraphVectorSearch : ComponentBase, IDisposable
         _lastHint = null;
         _lastSuggestions = new List<SuggestedRelationDto>();
         _vectorProgress = "解析意图 + 语义搜索...";
-        StateHasChanged();
 
         var directionOverride = _pendingDirectionOverride;
         _pendingDirectionOverride = null;
@@ -151,7 +150,6 @@ public partial class GraphVectorSearch : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -277,7 +275,6 @@ public partial class GraphVectorSearch : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 

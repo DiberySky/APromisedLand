@@ -22,8 +22,6 @@ public partial class NodeAttributeItemsSky : ComponentBase
     {
         if (ParentId == null) return;
 
-        _loading = true;
-
         try
         {
             _tableDefValue = await AttributeApiClient.GetSingleValueAsync(NodeId!, ParentId);
@@ -79,10 +77,7 @@ public partial class NodeAttributeItemsSky : ComponentBase
         {
             Message.Details("加载列失败", ex.Message);
         }
-        finally
-        {
-            _loading = false;
-        }
+        
     }
 
     private AttributeItemDto? SetItemDto(TableCellDto cell)

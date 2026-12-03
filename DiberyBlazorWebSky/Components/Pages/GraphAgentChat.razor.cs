@@ -66,7 +66,6 @@ public partial class GraphAgentChat : ComponentBase, IDisposable
                 Text = $"图片过大（{file.Size / 1024} KB），请选择小于 2 MB 的图片。",
                 Timestamp = DateTime.Now
             });
-            StateHasChanged();
             return;
         }
 
@@ -91,14 +90,12 @@ public partial class GraphAgentChat : ComponentBase, IDisposable
             });
         }
 
-        StateHasChanged();
     }
 
     private void ClearPendingImage()
     {
         _pendingImageDataUrl = null;
         _pendingImageName = null;
-        StateHasChanged();
     }
 
     // ══════════════════════════════════════════════════════
@@ -109,7 +106,6 @@ public partial class GraphAgentChat : ComponentBase, IDisposable
     {
         if (_isLoadingSessions) return;
         _isLoadingSessions = true;
-        StateHasChanged();
 
         try
         {
@@ -120,7 +116,6 @@ public partial class GraphAgentChat : ComponentBase, IDisposable
         finally
         {
             _isLoadingSessions = false;
-            StateHasChanged();
         }
     }
 
@@ -166,7 +161,6 @@ public partial class GraphAgentChat : ComponentBase, IDisposable
 
         _selectedSessionId = newId;
         _messages.Clear();
-        StateHasChanged();
 
         if (string.IsNullOrEmpty(newId)) return;
 
@@ -197,7 +191,6 @@ public partial class GraphAgentChat : ComponentBase, IDisposable
         }
 
         await ScrollToBottomAsync();
-        StateHasChanged();
     }
 
     private static string NormalizeRole(string role) =>
@@ -234,7 +227,6 @@ public partial class GraphAgentChat : ComponentBase, IDisposable
             });
         }
 
-        StateHasChanged();
     }
 
     // ══════════════════════════════════════════════════════
@@ -279,14 +271,12 @@ public partial class GraphAgentChat : ComponentBase, IDisposable
         var current = _sessions.FirstOrDefault(s => s.Id == _selectedSessionId);
         _renamingSessionName = current?.DisplayName ?? "";
         _showRenameDialog = true;
-        StateHasChanged();
     }
 
     private void CloseRenameDialog()
     {
         _showRenameDialog = false;
         _renamingSessionName = "";
-        StateHasChanged();
     }
 
     private async Task ConfirmRenameSessionAsync()
@@ -294,7 +284,6 @@ public partial class GraphAgentChat : ComponentBase, IDisposable
         if (string.IsNullOrEmpty(_selectedSessionId)) return;
 
         _isRenamingSession = true;
-        StateHasChanged();
 
         try
         {
@@ -319,7 +308,6 @@ public partial class GraphAgentChat : ComponentBase, IDisposable
         finally
         {
             _isRenamingSession = false;
-            StateHasChanged();
         }
     }
 
@@ -415,7 +403,6 @@ public partial class GraphAgentChat : ComponentBase, IDisposable
             await Js.InvokeVoidAsync("navigator.clipboard.writeText", markdown);
 
             _allCopied = true;
-            StateHasChanged();
 
             _ = Task.Run(async () =>
             {

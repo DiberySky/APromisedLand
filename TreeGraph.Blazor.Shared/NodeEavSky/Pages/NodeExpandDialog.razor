@@ -58,7 +58,7 @@
                         <MudIconButton Icon="@Icons.Material.Outlined.Refresh"
                                        Size="Size.Small"
                                        Color="Color.Primary"
-                                       Title="重新综合"
+                                       title="重新综合"
                                        OnClick="RunAsync"/>
                         @if (HasChildren)
                         {
@@ -68,14 +68,14 @@
                                 <MudIconButton Icon="@Icons.Material.Outlined.AutoAwesome"
                                                Size="Size.Small"
                                                Color="Color.Warning"
-                                               Title="包含子项重新综合"
+                                               title="包含子项重新综合"
                                                OnClick="IncludeChildrenAsync"/>
                             </MudStack>
                         }
                         <MudIconButton Icon="@Icons.Material.Outlined.ContentCopy"
                                        Size="Size.Small"
                                        Color="Color.Success"
-                                       Title="复制 Markdown"
+                                       title="复制 Markdown"
                                        OnClick="CopyAsync"/>
                     </MudPaper>
                 </MudAlert>
@@ -140,7 +140,6 @@
         _reply = null;
         _truncated = false;
         _totalNodes = 0;
-        StateHasChanged();
 
         try
         {
@@ -159,7 +158,6 @@
         {
             _loading = false;
             _running = false;
-            StateHasChanged();
         }
     }
 

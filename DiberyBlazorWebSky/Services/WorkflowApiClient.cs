@@ -69,12 +69,10 @@ public class WorkflowApiClient(HttpClient http, ILogger<WorkflowApiClient> logge
 
         string? currentEventName = null;
 
-        while (!reader.EndOfStream)
+        while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var line = await reader.ReadLineAsync(cancellationToken);
-            if (line is null) break;
             if (line.Length == 0)
             {
                 // 空行表示一个事件块结束

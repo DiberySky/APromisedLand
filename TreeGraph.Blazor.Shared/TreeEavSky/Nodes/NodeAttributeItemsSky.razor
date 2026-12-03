@@ -13,6 +13,7 @@
 @namespace TreeGraph.Blazor.Shared.TreeEavSky.Nodes
 
 @using TreeGraph.Blazor.Shared.NodeEavSky
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
 @using TreeGraph.Blazor.Shared.NodeEavSky.Pages.Inodes
 @using TreeGraph.Blazor.Shared.NodeEavSky.Services
@@ -46,7 +47,7 @@
      仅管理模式显示；「节点操作」等只读查看页不显示该维护部件。 ======== *@
 @if (!ReadOnly)
 {
-    <MudExpansionPanel Elevation="0" Outlined="true" Class="mb-3"
+    <MudExpansionPanel Class="mb-3"
                        Expanded="true">
         <TitleContent>
             <MudStack Row AlignItems="AlignItems.Center">

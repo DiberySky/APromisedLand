@@ -152,7 +152,6 @@ public partial class GraphEdges : ComponentBase, IDisposable
             return;
 
         _isBusy = true;
-        StateHasChanged();
 
         try
         {
@@ -180,7 +179,6 @@ public partial class GraphEdges : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 

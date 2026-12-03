@@ -19,19 +19,19 @@
             <MudTextField @bind-Value="_form.Name"
                           Label="名称"
                           Variant="Variant.Outlined"
-                          Size="Size.Small" />
+                          Margin="Margin.Dense" />
             <MudTextField @bind-Value="_form.Description"
                           Label="描述"
                           Variant="Variant.Outlined"
                           Lines="3"
-                          Size="Size.Small" />
+                          Margin="Margin.Dense" />
             @* 前驱节点：与「设置修改」同款——尾部放大镜打开选择器；行尾显式清除图标 *@
             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
                 <MudTextField T="string"
                               Value="@_predecessorLabel"
                               Label="前驱节点（可选，选后接在该节点之后）"
                               Variant="Variant.Outlined"
-                              Size="Size.Small"
+                              Margin="Margin.Dense"
                               ReadOnly="true"
                               Adornment="Adornment.End"
                               AdornmentIcon="@Icons.Material.Outlined.Search"
@@ -42,7 +42,7 @@
                 {
                     <MudIconButton Icon="@Icons.Material.Outlined.Clear"
                                    Color="Color.Warning"
-                                   Title="清除前驱"
+                                   title="清除前驱"
                                    Size="Size.Small"
                                    OnClick="ClearPredecessor" />
                 }

@@ -198,7 +198,7 @@ public sealed class GraphSynchronizer
                     .FirstOrDefaultAsync(ct);
                 // 空间树节点归属空间 = 根祖先（根节点 Id 即 Space.Id）
                 var rootSpaceId = await ResolveSpaceTreeRootAsync(inodeId, ct);
-                return new GraphNodeInfo(inodeId, row.Name, GraphNaming.SpaceTreeTag,
+                return new GraphNodeInfo(inodeId, row.Name ?? string.Empty, GraphNaming.SpaceTreeTag,
                     "SpaceTree", false, parentId, null, rootSpaceId);
             }
             case "UnitTree":
@@ -207,7 +207,7 @@ public sealed class GraphSynchronizer
                     .Where(n => n.Id == inodeId)
                     .Select(n => n.ParentId)
                     .FirstOrDefaultAsync(ct);
-                return new GraphNodeInfo(inodeId, row.Name, GraphNaming.UnitTreeTag,
+                return new GraphNodeInfo(inodeId, row.Name ?? string.Empty, GraphNaming.UnitTreeTag,
                     "UnitTree", false, parentId, null, SeedSpaceIds.Unit);
             }
             case "CategoryTree":
@@ -216,7 +216,7 @@ public sealed class GraphSynchronizer
                     .Where(n => n.Id == inodeId)
                     .Select(n => new { n.ParentId, n.IsArchived })
                     .FirstOrDefaultAsync(ct);
-                return new GraphNodeInfo(inodeId, row.Name, GraphNaming.CategoryTreeTag,
+                return new GraphNodeInfo(inodeId, row.Name ?? string.Empty, GraphNaming.CategoryTreeTag,
                     "CategoryTree", h?.IsArchived ?? false, h?.ParentId, null, SeedSpaceIds.Type);
             }
             case "KnowledgeTree":
@@ -225,7 +225,7 @@ public sealed class GraphSynchronizer
                     .Where(n => n.Id == inodeId)
                     .Select(n => new { n.ParentId, n.IsArchived })
                     .FirstOrDefaultAsync(ct);
-                return new GraphNodeInfo(inodeId, row.Name, GraphNaming.KnowledgeTreeTag,
+                return new GraphNodeInfo(inodeId, row.Name ?? string.Empty, GraphNaming.KnowledgeTreeTag,
                     "KnowledgeTree", h?.IsArchived ?? false, h?.ParentId, null, SeedSpaceIds.Knowledge);
             }
             case "EavTree":
@@ -235,7 +235,7 @@ public sealed class GraphSynchronizer
                     .Where(n => n.Id == inodeId)
                     .Select(n => n.ParentId)
                     .FirstOrDefaultAsync(ct);
-                return new GraphNodeInfo(inodeId, row.Name, GraphNaming.EavTreeTag,
+                return new GraphNodeInfo(inodeId, row.Name ?? string.Empty, GraphNaming.EavTreeTag,
                     "EavTree", false, parentId, null, null);
             }
             case "SpaceNode":
@@ -246,7 +246,7 @@ public sealed class GraphSynchronizer
                     .Select(n => n.SpaceId)
                     .FirstOrDefaultAsync(ct);
                 if (spaceId is null) return null; // 宿主行缺失 = 数据异常，不同步
-                return new GraphNodeInfo(inodeId, row.Name, GraphNaming.SpaceNodeTag,
+                return new GraphNodeInfo(inodeId, row.Name ?? string.Empty, GraphNaming.SpaceNodeTag,
                     "SpaceNode", false, null, null, spaceId);
             }
             case "LineNode":
@@ -274,7 +274,7 @@ public sealed class GraphSynchronizer
                     })
                     .FirstOrDefaultAsync(ct);
 
-                return new GraphNodeInfo(inodeId, row.Name, GraphNaming.LineNodeTag,
+                return new GraphNodeInfo(inodeId, row.Name ?? string.Empty, GraphNaming.LineNodeTag,
                     "LineNode", false, lineId, new Dictionary<string, object?>
                     {
                         ["line_id"] = lineId,
@@ -291,12 +291,12 @@ public sealed class GraphSynchronizer
                     .Select(l => l.SpaceId)
                     .FirstOrDefaultAsync(ct);
                 if (lineSpaceId is null) return null; // lines 行缺失 = 数据异常，不同步
-                return new GraphNodeInfo(inodeId, row.Name, GraphNaming.LineTag,
+                return new GraphNodeInfo(inodeId, row.Name ?? string.Empty, GraphNaming.LineTag,
                     "Line", false, null, null, lineSpaceId);
             }
             case "Node":
                 // 自由节点：无宿主扩展表，只入身份与名称；同步到全部空间
-                return new GraphNodeInfo(inodeId, row.Name, GraphNaming.NodeTag,
+                return new GraphNodeInfo(inodeId, row.Name ?? string.Empty, GraphNaming.NodeTag,
                     "Node", false, null);
 
             default:

@@ -76,7 +76,6 @@
     private JsonElement? JsonValue { get; set; }
     private MudForm? _form;
     private bool _isSubmitting;
-    private bool _loading;
 
     protected override async Task OnInitializedAsync()
     {
@@ -87,7 +86,6 @@
 
     private async Task LoadDataAsync()
     {
-        _loading = true;
         StateHasChanged();
         try
         {
@@ -103,8 +101,7 @@
         }
         finally
         {
-            _loading = false; 
-            StateHasChanged(); 
+            StateHasChanged();
         }
     }
         

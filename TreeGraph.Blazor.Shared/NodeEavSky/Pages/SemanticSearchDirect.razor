@@ -93,15 +93,15 @@
                     <MudSpacer/>
                     <MudIconButton Icon="@Icons.Material.Outlined.AccountTree"
                                    Size="Size.Small"
-                                   Title="树定位"
+                                   title="树定位"
                                    OnClick="@(() => OpenTreeDialogAsync(_picked))"/>
                     <MudIconButton Icon="@Icons.Material.Outlined.OpenInNew"
                                    Size="Size.Small"
-                                   Title="打开详情"
+                                   title="打开详情"
                                    OnClick="@(() => Nav.NavigateTo($"/inodes/{_picked.InodeId}"))"/>
                     <MudIconButton Icon="@Icons.Material.Outlined.Close"
                                    Size="Size.Small"
-                                   Title="清除"
+                                   title="清除"
                                    OnClick="ClearPicked"/>
                 </MudStack>
             </MudPaper>
@@ -172,13 +172,11 @@
         if (picked is null) return;
 
         _picked = picked;
-        StateHasChanged();
     }
 
     private void ClearPicked()
     {
         _picked = null;
-        StateHasChanged();
     }
 
     private async Task DoSearchAsync()
@@ -189,7 +187,6 @@
         _error = null;
         _results.Clear();
         _lastQuery = _query;
-        StateHasChanged();
 
         try
         {
@@ -219,7 +216,6 @@
         {
             _searching = false;
             _searched = true;
-            StateHasChanged();
         }
     }
 
@@ -241,7 +237,6 @@
     private Task OnResultDeletedAsync(SemanticSearchItemDto item)
     {
         _results.RemoveAll(r => r.InodeId == item.InodeId);
-        StateHasChanged();
         return Task.CompletedTask;
     }
 
@@ -277,7 +272,6 @@
         if (string.IsNullOrEmpty(item.RootId))
         {
             _error = "该节点没有根节点信息，无法打开树视图";
-            StateHasChanged();
             return;
         }
 
@@ -300,7 +294,6 @@
                 break;
             default:
                 _error = $"未知的节点类型：{item.HostType}";
-                StateHasChanged();
                 break;
         }
     }

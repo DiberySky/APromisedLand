@@ -35,10 +35,10 @@
 
         <MudTextField T="string" Label="地点名称（可选，导航终点名）"
                       Value="_label" ValueChanged="OnLabelChanged"
-                      Variant="Variant.Outlined" Dense="true" />
+                      Variant="Variant.Outlined" Margin="Margin.Dense" />
         <MudTextField T="string" Label="地址（可选）"
                       Value="_address" ValueChanged="OnAddressChanged"
-                      Variant="Variant.Outlined" Dense="true" />
+                      Variant="Variant.Outlined" Margin="Margin.Dense" />
 
         @if (_lat is not null || _lng is not null)
         {
@@ -227,16 +227,30 @@
             // 定位组件不可用：不带起点
         }
 
-        await JS.InvokeVoidAsync("open", url, "_blank").AsTask();
+        try
+        {
+            await JS.InvokeVoidAsync("open", url, "_blank");
+        }
+        catch (JSException)
+        {
+            // 浏览器拒绝打开新窗口：忽略
+        }
     }
 
     /// <summary>高德地图打点预览。</summary>
-    private Task ShowOnMapAsync()
+    private async Task ShowOnMapAsync()
     {
-        if (!HasCoord) return Task.CompletedTask;
+        if (!HasCoord) return;
         var url = $"https://uri.amap.com/marker?position={_lng:0.######},{_lat:0.######}"
                   + $"&name={MarkerName}&coordinate=gaode&callnative=1&src=treegrapheav";
-        return JS.InvokeVoidAsync("open", url, "_blank").AsTask();
+        try
+        {
+            await JS.InvokeVoidAsync("open", url, "_blank");
+        }
+        catch (JSException)
+        {
+            // 浏览器拒绝打开新窗口：忽略
+        }
     }
 
     /// <summary>

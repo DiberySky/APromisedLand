@@ -5,6 +5,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>TreeGraph.Blazor</RootNamespace>
     <AssemblyName>TreeGraph.Blazor.Wasm</AssemblyName>
+    <!--
+      WASM0001：MudBlazor.Extensions 传递引入 SQLitePCLRaw.lib.e_sqlite3，
+      其 e_sqlite3.a 暴露 sqlite3_config 变参导出，WASM SDK 扫描 P/Invoke 时告警。
+      本项目未使用 SQLite（仅作为传递依赖），该变参函数不会被调用，故将告警降级为消息。
+    -->
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);WASM0001</MSBuildWarningsAsMessages>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="11.0.0" />
@@ -66,7 +72,7 @@
         Directory.CreateDirectory(Path.GetDirectoryName(OutputFile));
         File.WriteAllText(OutputFile, sb.ToString());
         Log.LogMessage(MessageImportance.Normal, $"Razor source map: {entries.Count} entries -> {OutputFile}");
-        return true;
+        // 片段式内联任务由 MSBuild 自动追加 return Success，无需显式返回（否则产生 CS0162）
       ]]></Code>
     </Task>
   </UsingTask>

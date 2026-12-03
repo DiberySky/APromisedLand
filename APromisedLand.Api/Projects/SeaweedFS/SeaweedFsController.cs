@@ -8,8 +8,7 @@ namespace APromisedLand.Api.Projects.SeaweedFS;
 
 [ApiController]
 [Route("[controller]")]
-public class SeaweedFsController(ISeaweedFsService seaweedFsService, SeaweedFsDbContext db,
-    HttpClient client) : ControllerBase
+public class SeaweedFsController(ISeaweedFsService seaweedFsService) : ControllerBase
 {
     [HttpPost("upload")]
     public async Task<IActionResult> Upload(IFormFile? file, [FromQuery] string? businessId = null)

@@ -14,15 +14,13 @@
                       Label="@Label"
                       Variant="Variant.Outlined"
                       Immediate="true"
-                      HideSpinButtons="true"
                       Disabled="@Disabled"
                       ReadOnly="@ReadOnly"
                       Placeholder="@Placeholder"
                       Required="@Required"
                       Error="@Error"
-                      Margin="@Margin"
+                      Margin="@(Dense ? Margin.Dense : Margin)"
                       InputMode="@InputMode"
-                      Dense="@Dense"
                       Class="numinput-field"/>
         <div class="numinput-stepper">
             <NumberStepper T="decimal" Embedded="true" Label="" Suffix="@Suffix"

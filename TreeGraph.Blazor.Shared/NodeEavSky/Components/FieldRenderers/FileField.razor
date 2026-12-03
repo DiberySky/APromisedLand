@@ -34,18 +34,18 @@
         <MudTd>@context.FileName</MudTd>
         <MudTd Style="white-space:nowrap;text-align:right;padding-right:4px">
             <MudIconButton Icon="@Icons.Material.Outlined.Download" Size="Size.Small"
-                           Color="Color.Warning" Title="下载"
+                           Color="Color.Warning" title="下载"
                            OnClick="@(() => OnDownloadAsync(context))" />
             @if (!ReadOnly)
             {
                 <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small"
-                               Color="Color.Error" Title="删除"
+                               Color="Color.Error" title="删除"
                                OnClick="@(() => OnDeleteAsync(context))" />
             }
             @if (IsPreviewable(context))
             {
                 <MudIconButton Icon="@Icons.Material.Outlined.Visibility" Size="Size.Small"
-                               Color="Color.Info" Title="预览"
+                               Color="Color.Info" title="预览"
                                OnClick="@(() => OnPreviewAsync(context))" />
             }
         </MudTd>
@@ -55,7 +55,7 @@
                                        : Icons.Material.Outlined.ExpandMore)"
                            Size="Size.Small"
                            Color="Color.Info"
-                           Title="展开/收起明细"
+                           title="展开/收起明细"
                            OnClick="@(() => ToggleExpand(context))" />
         </MudTd>
     </RowTemplate>

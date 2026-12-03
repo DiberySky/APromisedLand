@@ -113,7 +113,6 @@
         {
             _error = $"上传失败: {ex.Message}";
             _progressColor = Color.Error;
-            StateHasChanged();
             // 关闭对话框并把错误传回 FileField 显示（避免 FileField 永久 await Result）
             MudDialog?.Close(DialogResult.Ok(new UploadDialogResult(Meta: null, Error: _error)));
         }

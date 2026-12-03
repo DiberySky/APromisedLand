@@ -215,7 +215,6 @@
     {
         _page = 1;
         await LoadAsync();
-        StateHasChanged();
     }
 
     private async Task OnPageSizeChanged(int size)
@@ -406,7 +405,6 @@
 
         var schema = await Api.GetSchemaAsync(EntityType);
         if (schema is not null) ApplySchema(schema);
-        StateHasChanged();
     }
 
     private string GetColumnDisplayName(string name)

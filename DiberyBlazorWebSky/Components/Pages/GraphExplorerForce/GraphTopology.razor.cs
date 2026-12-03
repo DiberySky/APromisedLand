@@ -58,7 +58,6 @@ public partial class GraphTopology : ComponentBase, IDisposable
         _isBusy = true;
         _errorMessage = null;
         _selectedTopologyNode = null;
-        StateHasChanged();
 
         try
         {
@@ -77,7 +76,6 @@ public partial class GraphTopology : ComponentBase, IDisposable
         finally
         {
             _isBusy = false;
-            StateHasChanged();
         }
     }
 
@@ -107,7 +105,6 @@ public partial class GraphTopology : ComponentBase, IDisposable
     {
         _layoutSeed = Random.Shared.Next(1, 1_000_000);
         if (_layoutMode == "force") ComputeForceDirectedLayout();
-        StateHasChanged();
     }
 
     private void ComputeCircularLayout()

@@ -28,9 +28,7 @@
                        Margin="Margin.Dense" Dense="true" Style="min-width: 180px;">
                 @foreach (var t in EdgePropDataTypes.All)
                 {
-                    <MudSelectItem Value="@t" Text="@EdgePropDataTypeLabels.Full(t)">
-                        @EdgePropDataTypeLabels.Full(t)
-                    </MudSelectItem>
+                    <MudSelectItem Value="@t">@EdgePropDataTypeLabels.Full(t)</MudSelectItem>
                 }
             </MudSelect>
             <MudCheckBox @bind-Value="_nullable" Label="可空（NULL）" Dense="true" />

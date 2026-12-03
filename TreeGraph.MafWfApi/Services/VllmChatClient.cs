@@ -85,10 +85,8 @@ internal sealed class VllmChatClient : IChatClient
         using var stream = await resp.Content.ReadAsStreamAsync(cancellationToken);
         using var reader = new StreamReader(stream);
 
-        while (!reader.EndOfStream)
+        while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
-            var line = await reader.ReadLineAsync(cancellationToken);
-            if (line is null) break;
             if (!line.StartsWith("data: ")) continue;
             var data = line.Substring(6);
             if (data == "[DONE]") break;

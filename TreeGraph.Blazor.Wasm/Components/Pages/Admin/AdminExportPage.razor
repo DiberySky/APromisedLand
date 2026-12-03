@@ -34,7 +34,7 @@
             @if (!string.IsNullOrEmpty(ExportHref))
             {
                 <MudButton Variant="Variant.Outlined" Color="Color.Success" StartIcon="@Icons.Material.Outlined.Download"
-                           Href="@ExportHref" Download="@_result.SuggestedFileName">下载 JSON</MudButton>
+                           Href="@ExportHref" download="@_result.SuggestedFileName">下载 JSON</MudButton>
             }
         </MudStack>
         <MudTextField Value="_result.Json" Label="导出 JSON" Variant="Variant.Outlined" Lines="16" ReadOnly="true" />

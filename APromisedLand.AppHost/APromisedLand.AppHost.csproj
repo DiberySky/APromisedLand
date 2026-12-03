@@ -9,8 +9,10 @@
         <!-- Foundry Local WinML 传递包强制注入 RID（$(NETCoreSdkRuntimeIdentifier)），必须显式对齐，否则 restore/build 资产不一致 -->
         <RuntimeIdentifier>win-x64</RuntimeIdentifier>
         <!-- 不使用 Aspire CLI bundle 特性（ aspire publish 等），按官方诊断指引抑制 ASPIRE010；
-             AppHost.cs 中保留多套未启用的编排模板函数（按需切换调用），抑制 CS8321 -->
-        <NoWarn>$(NoWarn);ASPIRE010;CS8321</NoWarn>
+             AppHost.cs 中保留多套未启用的编排模板函数（按需切换调用），抑制 CS8321；
+             Aspire.AppHost.Sdk 已标记过时（ASPIRE012）：迁移到 Microsoft.NET.Sdk + AddDotnetProject
+             需改动全部扩展资源声明，暂按官方“阶段性迁移”说明抑制，后续单独迁移 -->
+        <NoWarn>$(NoWarn);ASPIRE010;ASPIRE012;CS8321</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>

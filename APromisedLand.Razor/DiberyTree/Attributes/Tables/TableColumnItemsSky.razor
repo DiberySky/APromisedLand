@@ -77,7 +77,7 @@
     private List<AttributeDefinition> _columns = [];
 
     private List<AttributeJsonValueDto>? _attributeDtos;
-    private bool _loading;
+    
 
     protected override async Task OnInitializedAsync()
     {
@@ -149,7 +149,6 @@
 
         try
         {
-            _loading = true;
             StateHasChanged();
 
             var nodeAttributes = await AttributeApiClient.GetAllValuesAsync(NodeId);
@@ -171,14 +170,13 @@
         }
         finally
         {
-            _loading = false;
             StateHasChanged();
         }
     }
     
     private async Task LoadColumnsAsync()
     {
-        _loading = true;
+        if (string.IsNullOrEmpty(ParentId)) return;
         try
         {
             // 新 API：服务端过滤 ParentId + 按 Order 排序（已返回正确顺序）
@@ -189,10 +187,7 @@
         {
             Message.Details("加载列失败", ex.Message);
         }
-        finally
-        {
-            _loading = false;
-        }
+        
     }
     
     public AttributeItemDto? SetItemDto(TableCellDto cell)

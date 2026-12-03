@@ -202,7 +202,7 @@ public sealed class DialogSourceTracker : IMudExDialogService
     public Task<IDialogReference> ShowAsync(Type componentType, string? title, DialogParameters parameters)
         => Track(_inner.ShowAsync(componentType, title, parameters), componentType);
 
-    public Task<IDialogReference> ShowAsync(Type componentType, string? title, DialogParameters parameters, DialogOptions? options)
+    public Task<IDialogReference> ShowAsync(Type componentType, string? title, DialogParameters parameters, DialogOptions options)
         => Track(_inner.ShowAsync(componentType, title, parameters, options), componentType);
 
     // ───────── 其余成员原样委托 ─────────

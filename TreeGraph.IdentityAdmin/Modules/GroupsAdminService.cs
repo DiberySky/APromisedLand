@@ -194,6 +194,8 @@ public sealed class GroupsAdminService : IGroupsAdminService
         }
         else
         {
+            if (string.IsNullOrEmpty(spaces.Id))
+                return AdminResult<string>.Fail("顶层 /spaces 组缺少 Id", 500);
             spacesId = spaces.Id;
         }
 
