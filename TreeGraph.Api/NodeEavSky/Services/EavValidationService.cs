@@ -119,19 +119,48 @@ public class EavValidationService
 
         if (set is null)
         {
-            errors.Add(new(def.AttributeName, "属性未绑定选项集"));
-            return new ValidationResult(false, errors);
+            // 未引用选项集：使用属性上的内联可选项（AllowedValues）
+            var inline = ExtractInlineOptions(def.AllowedValues);
+            if (inline.Count == 0)
+            {
+                errors.Add(new(def.AttributeName, "属性未绑定选项集或内联可选项"));
+                return new ValidationResult(false, errors);
+            }
+
+            var valueStr = value.ToString() ?? "";
+            if (!inline.Contains(valueStr, StringComparer.Ordinal))
+            {
+                errors.Add(new(def.AttributeName,
+                    $"值 '{valueStr}' 不在内联可选项中，有效值：{string.Join(", ", inline)}"));
+            }
+
+            return new ValidationResult(errors.Count == 0, errors);
         }
 
-        var valueStr = value.ToString() ?? "";
-        if (set.Items.All(i => i.Value != valueStr))
+        var valueText = value.ToString() ?? "";
+        if (set.Items.All(i => i.Value != valueText))
         {
             var validValues = string.Join(", ", set.Items.Select(i => i.Value));
             errors.Add(new(def.AttributeName,
-                $"值 '{valueStr}' 不在选项集中，有效值：{validValues}"));
+                $"值 '{valueText}' 不在选项集中，有效值：{validValues}"));
         }
 
         return new ValidationResult(errors.Count == 0, errors);
+    }
+
+    /// <summary>从 AllowedValues JSON 数组读取内联可选项（按输入顺序去重）。</summary>
+    private static List<string> ExtractInlineOptions(JsonDocument? allowed)
+    {
+        if (allowed is null || allowed.RootElement.ValueKind != JsonValueKind.Array)
+            return [];
+
+        return allowed.RootElement.EnumerateArray()
+            .Where(x => x.ValueKind == JsonValueKind.String)
+            .Select(x => x.GetString())
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s!)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
     }
 
     private static decimal? UnwrapNumeric(object value)

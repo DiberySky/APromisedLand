@@ -1,5 +1,6 @@
 @* SingleChoiceField.razor *@
-@* 单选字段渲染器（文档 6.4） *@
+@* 单选字段渲染器（文档 6.4）：优先使用引用的选项集；未引用选项集时使用内联 AllowedValues。 *@
+@using System.Text.Json
 
 <MudSelect T="string" Label="@Attr.DisplayName"
            Value="Value" ValueChanged="ValueChanged"
@@ -11,11 +12,26 @@
     {
         <MudSelectItem T="string" Value="@((string?)null)">（未选择）</MudSelectItem>
     }
-    @foreach (var item in Attr.OptionSet?.Items ?? Array.Empty<OptionItemSchemaDto>())
+    @if (Attr.OptionSet is { } set)
     {
-        <MudSelectItem T="string" Value="@item.Value">
-            @item.Label
-        </MudSelectItem>
+        @foreach (var item in set.Items)
+        {
+            <MudSelectItem T="string" Value="@item.Value">
+                @item.Label
+            </MudSelectItem>
+        }
+    }
+    else if (Attr.AllowedValues is { ValueKind: JsonValueKind.Array } allowed)
+    {
+        @foreach (var option in allowed.EnumerateArray()
+            .Where(x => x.ValueKind == JsonValueKind.String)
+            .Select(x => x.GetString())
+            .Where(s => !string.IsNullOrWhiteSpace(s)))
+        {
+            <MudSelectItem T="string" Value="@option">
+                @option
+            </MudSelectItem>
+        }
     }
 </MudSelect>
 

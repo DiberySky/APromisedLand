@@ -1,0 +1,45 @@
+@page "/node-attribute-settings"
+@attribute [Authorize]
+@using MudBlazor.Extensions.Options
+@using TreeGraph.Blazor.Shared.Common
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
+@using TreeGraph.Blazor.Shared.NodeEavSky.Pages.Metadata
+
+@* 节点属性设置页：内容与 NodeAttributesDialog 一致（属性定义列表 + 选项集入口），
+   由对话框改为独立路由页面，供「元数据管理」直接进入。 *@
+@inject IDialogService DialogService
+
+<PageTitle>节点属性设置</PageTitle>
+
+<PageHeaderSky Title="节点属性设置">
+    <Actions>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   Size="Size.Small"
+                   StartIcon="@Icons.Material.Outlined.FormatListBulleted"
+                   OnClick="OpenOptionSetsAsync">
+            选项集
+        </MudButton>
+    </Actions>
+</PageHeaderSky>
+
+<EntityTypes IsDialogMode="true" />
+
+@code {
+    /// <summary>管理对话框通用打开参数：顶部居中、小尺寸、可最大化。</summary>
+    private static readonly DialogOptionsEx ManageOptions = new()
+    {
+        Position = DialogPosition.TopCenter,
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true,
+        MaximizeButton = true,
+        BackdropClick = false
+    };
+
+    private async Task OpenOptionSetsAsync()
+    {
+        var dialog = await DialogService.ShowExAsync<OptionSetManageDialog>(string.Empty, ManageOptions);
+        await dialog.Result;
+    }
+}

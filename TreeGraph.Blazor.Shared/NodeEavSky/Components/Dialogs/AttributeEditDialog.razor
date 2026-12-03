@@ -107,6 +107,7 @@
                            Variant="Variant.Outlined"
                            Margin="Margin.Dense"
                            Style="flex: 1;">
+                    <MudSelectItem T="string" Value="@("")">（不使用选项集，改为内联可选项）</MudSelectItem>
                     @foreach (var s in _optionSets)
                     {
                         <MudSelectItem T="string" Value="@s.OptionSetId">
@@ -122,7 +123,26 @@
             @if (_optionSets.Count == 0)
             {
                 <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
-                    暂无选项集，可点击右侧齿轮按钮直接创建。
+                    暂无选项集，可直接在下方填写内联可选项，或点击齿轮按钮创建选项集。
+                </MudAlert>
+            }
+            @if (string.IsNullOrEmpty(_editForm.RefOptionSetId))
+            {
+                <MudTextField T="string"
+                              @bind-Value="_editForm.AllowedValuesText"
+                              Label="内联可选项"
+                              Placeholder="每行一个选项，例如：&#10;甲&#10;乙&#10;丙"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Lines="4"
+                              HelperText="每行一个选项；保存后存放在该属性的 AllowedValues"
+                              Immediate="true"
+                              Class="mb-3" />
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+                    已引用选项集，可选项以选项集中的定义为准（修改选项集后此属性同步生效）。
                 </MudAlert>
             }
         }
@@ -220,6 +240,8 @@
                 IsSortable = Attribute.IsSortable,
                 DisplayOrder = Attribute.DisplayOrder,
                 RefOptionSetId = Attribute.RefOptionSetId,
+                // 内联可选项（未引用选项集时生效）
+                AllowedValuesText = ExtractInlineOptionsText(Attribute.AllowedValues),
                 // 从既有 ValidationRule 解析 decimal 精度
                 Precision = ExtractPrecision(Attribute.ValidationRule),
                 // 解析 file 类型约束
@@ -249,7 +271,22 @@
     {
         if (Attribute is null) return;
 
+        if (Attribute.DataType == "single_choice"
+            && _editForm.RefOptionSetId is null
+            && ParseInlineOptions(_editForm.AllowedValuesText).Count == 0)
+        {
+            Snackbar.Add("请选择选项集，或在「内联可选项」中至少填写一个选项", Severity.Warning);
+            return;
+        }
+
         var (optId, clearOpt) = Diff(_editForm.RefOptionSetId, Attribute.RefOptionSetId);
+
+        // 单选：引用选项集时清空内联值（空数组）；否则写入内联可选项
+        System.Text.Json.JsonElement? allowedValues = Attribute.DataType == "single_choice"
+            ? (_editForm.RefOptionSetId is null
+                ? SerializeInlineOptions(_editForm.AllowedValuesText)
+                : System.Text.Json.JsonSerializer.SerializeToElement(Array.Empty<string>()))
+            : null;
 
         // 合并 ValidationRule：file 走文件约束，其它类型走 precision（保留既有规则键）
         var rule = Attribute.DataType == "file"
@@ -270,6 +307,7 @@
                     IsSortable = _editForm.IsSortable,
                     DisplayOrder = _editForm.DisplayOrder,
                     ValidationRule = rule,
+                    AllowedValues = allowedValues,
 
                     RefOptionSetId = optId,
                     ClearRefOptionSetId = clearOpt
@@ -346,6 +384,35 @@
         return System.Text.Json.JsonSerializer.SerializeToElement(dict);
     }
 
+    /// <summary>解析内联可选项文本：每行一个，去空行、去首尾空白、去重（保持输入顺序）。</summary>
+    private static List<string> ParseInlineOptions(string? text)
+        => (text ?? "")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+    /// <summary>内联可选项 → AllowedValues JSON 数组；空文本返回 null。</summary>
+    private static System.Text.Json.JsonElement? SerializeInlineOptions(string? text)
+    {
+        var options = ParseInlineOptions(text);
+        return options.Count == 0
+            ? null
+            : System.Text.Json.JsonSerializer.SerializeToElement(options);
+    }
+
+    /// <summary>AllowedValues JSON 数组 → 每行一个的文本；非数组/空返回空串。</summary>
+    private static string ExtractInlineOptionsText(System.Text.Json.JsonElement? allowed)
+    {
+        if (allowed is not { ValueKind: System.Text.Json.JsonValueKind.Array } arr)
+            return "";
+
+        return string.Join("\n",
+            arr.EnumerateArray()
+                .Where(x => x.ValueKind == System.Text.Json.JsonValueKind.String)
+                .Select(x => x.GetString())
+                .Where(s => !string.IsNullOrWhiteSpace(s)));
+    }
+
     private class UpdateAttributeForm
     {
         public string DisplayName { get; set; } = "";
@@ -356,6 +423,8 @@
         /// <summary>decimal 小数精度（0–10，null 不限制）→ ValidationRule.precision</summary>
         public int? Precision { get; set; }
         public string? RefOptionSetId { get; set; }
+        /// <summary>内联可选项（仅 single_choice 且未引用选项集）：每行一个。</summary>
+        public string AllowedValuesText { get; set; } = "";
         /// <summary>文件类型分类（仅 file）→ ValidationRule.fileCategory</summary>
         public string FileCategory { get; set; } = FileConstraints.CategoryAll;
         /// <summary>自定义扩展名文本（仅 file + custom）→ ValidationRule.allowedExtensions</summary>

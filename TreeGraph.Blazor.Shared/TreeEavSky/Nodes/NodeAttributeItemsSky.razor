@@ -266,24 +266,9 @@
                         </MudTr>
                     }
                 </ChildRowContent>
-                <NoRecordsContent>
-                    <EmptyStateSky Icon="@Icons.Material.Outlined.Link"
-                                   Title="该节点尚无属性绑定">
-                        <Description>
-                            <text>点击表头 + 创建第一条绑定</text>
-                        </Description>
-                    </EmptyStateSky>
-                </NoRecordsContent>
             </MudTable>
         </ChildContent>
     </MudExpansionPanel>
-}
-
-@* 只读查看页（如「节点操作」）：无绑定时也给出空态占位，不再“仅有值才显示” *@
-@if (ReadOnly && _bindings.Count == 0 && !_loading)
-{
-    <EmptyStateSky Icon="@Icons.Material.Outlined.Link"
-                   Title="该节点尚无属性绑定" />
 }
 
 @code {
