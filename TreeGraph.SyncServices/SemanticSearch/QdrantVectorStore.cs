@@ -301,7 +301,7 @@ public sealed class QdrantVectorStore
             }
         }
 
-        var results = await _client.SearchAsync(
+        var results = await _client.QueryAsync(
             _options.CollectionName,
             queryVector,
             filter: filter,

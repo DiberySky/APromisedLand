@@ -11,13 +11,6 @@
 <div class="d-flex flex-column" style="gap: 8px;">
     @if (!ReadOnly)
     {
-        <MudText Typo="Typo.caption" Class="py-1">
-            @Title
-            @if (Attr?.IsRequired == true) { <span style="color: var(--mud-palette-error);">*</span> }
-            <MudText Typo="Typo.caption" Class="ml-1" Style="color: var(--mud-palette-text-secondary);">
-                （GCJ-02 火星坐标）
-            </MudText>
-        </MudText>
         <MudStack Row="true" Spacing="2">
             <NumberInputField T="double?" Label="纬度"
                               Value="_lat" ValueChanged="OnLatChanged"
@@ -39,22 +32,11 @@
         <MudTextField T="string" Label="地址（可选）"
                       Value="_address" ValueChanged="OnAddressChanged"
                       Variant="Variant.Outlined" Margin="Margin.Dense" />
-
-        @if (_lat is not null || _lng is not null)
-        {
-            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-1">
-                请同时填写纬度和经度，仅有一项时坐标不完整。
-            </MudAlert>
-        }
     }
     else
     {
-        <div style="position: relative; margin-top: 10px;">
-            <MudText Typo="Typo.caption"
-                     Style="position: absolute; top: -9px; left: 8px; z-index: 1; padding: 0 4px; background: var(--mud-palette-surface); color: var(--mud-palette-text-secondary); line-height: 18px;">
-                @Title （GCJ-02 火星坐标）
-            </MudText>
-            <MudPaper Outlined="true" Class="pa-3">
+        <div>
+            <MudPaper Outlined="true" Class="pa-3" Style="background: #000;">
                 @if (HasCoord)
                 {
                     <MudStack Spacing="1">
@@ -165,6 +147,12 @@
     private bool HasCoord =>
         _lat is double la && la is >= -90 and <= 90
         && _lng is double lo && lo is >= -180 and <= 180;
+
+    /// <summary>提交前校验：纬度、经度必须同时填写（仅一项时坐标不完整）。</summary>
+    public string? Validate()
+        => (_lat is null) != (_lng is null)
+            ? "请同时填写纬度和经度，仅有一项时坐标不完整。"
+            : null;
 
     private Task OnLatChanged(double? v) { _lat = v; return CommitAsync(); }
     private Task OnLngChanged(double? v) { _lng = v; return CommitAsync(); }

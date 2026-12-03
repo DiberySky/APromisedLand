@@ -1,0 +1,81 @@
+@* LocationManageDialog.razor — 定位实体绑定的坐标编辑（对话框）
+   借鉴「管理文件」的汇总卡片入口；编辑改为本地暂存，点「保存」后由宿主统一提交，
+   取消则丢弃本次修改。 *@
+@namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.FieldRenderers
+@using TreeGraph.Shared.NodeEavSky.Dtos
+
+<DialogSky Title="@DisplayName"
+           SubmitButtonVisible="@(!ReadOnly)"
+           SubmitButtonText="保存"
+           SubmitButtonDisabled="@_submitting"
+           OnSubmitClick="SubmitAsync"
+           CancelButtonVisible="true"
+           CancelButtonText="@(ReadOnly ? "关闭" : "取消")">
+    <ToolBarContent>
+        <MudText Typo="Typo.body2">@(DisplayName ?? "定位") （GCJ-02 火星坐标）</MudText>
+    </ToolBarContent>
+    <DialogContent>
+        @* 纯黑内容区，外围保持对话框默认灰底 *@
+        <div class="pa-2" style="background: #000;">
+            <LocationField @ref="_field"
+                           DisplayName="@DisplayName"
+                           Value="_value"
+                           ValueChanged="OnLocalChanged"
+                           ReadOnly="@ReadOnly" />
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">@_error</MudAlert>
+            }
+        </div>
+    </DialogContent>
+</DialogSky>
+
+@code {
+    [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
+
+    /// <summary>绑定名（对话框标题）。</summary>
+    [Parameter] public string? DisplayName { get; set; }
+
+    /// <summary>进入对话框时的定位值（本地编辑副本的初始值）。</summary>
+    [Parameter] public EavLocationValue? Value { get; set; }
+
+    /// <summary>保存回调：返回 true 表示已成功写库，对话框随后关闭。</summary>
+    [Parameter] public Func<EavLocationValue?, Task<bool>>? OnSubmit { get; set; }
+
+    [Parameter] public bool ReadOnly { get; set; }
+
+    private LocationField? _field;
+    private EavLocationValue? _value;
+    private string? _error;
+    private bool _submitting;
+
+    protected override void OnParametersSet() => _value = Value;
+
+    /// <summary>字段变化仅更新本地副本，不立即写库。</summary>
+    private void OnLocalChanged(EavLocationValue? value)
+    {
+        _value = value;
+        _error = null;
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (OnSubmit is null || _submitting) return;
+
+        // 提交校验：经纬度必须成对填写
+        _error = _field?.Validate();
+        if (_error is not null) return;
+
+        _submitting = true;
+        try
+        {
+            if (await OnSubmit(_value))
+                MudDialog?.Close(DialogResult.Ok(true));
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+}

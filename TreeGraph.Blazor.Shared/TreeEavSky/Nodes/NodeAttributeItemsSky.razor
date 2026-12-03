@@ -1,10 +1,10 @@
 @* NodeAttributeItemsSky.razor
    节点属性宿主适配器：维护宿主（iNode = 树节点 / 线路 / 线路节点 Id）的命名绑定。
    结构（对齐 spaces「节点属性 → 属性定义」EntityTypes.razor 的表格维护方式）：
-     1. 「绑定属性」expand 包裹的 MudTable（仅管理模式显示）：
+     1. 每条绑定一个独立区块（NodeBindingSection）或表格实例汇总卡片，用于日常编辑；
+     2. 末尾「绑定属性」expand 包裹的 MudTable（仅管理模式显示）：
         排序 | 绑定名 | 属性定义 | 操作（删除/重命名/展开二级列表）；
-        表头操作列「+」= 新建绑定；行内二级列表 = 该绑定属性定义的属性明细；
-     2. 下方每条绑定一个独立折叠面板（NodeBindingSection），展开编辑属性数据。
+        表头操作列「+」= 新建绑定；行内二级列表 = 该绑定属性定义的属性明细。
    命名绑定模型：同一宿主同一类型可建多条绑定；每条绑定拥有独立属性数据。
    排序列遵循项目记忆「排序列生成模式」：行首第一列、上下箭头、
    相邻行 DisplayOrder 互换逐条提交、同值按展示位置 1..N 兜底重排。
@@ -24,24 +24,73 @@
 @inject IDialogService DialogService
 
 <style>
-    /* 绑定属性一级列表：用主题灰色底，与二级明细的纯黑表格形成层级区分 */
+    /* 绑定属性一级列表：纯黑底 */
     .nai-bind-table .mud-table-container,
     .nai-bind-table .mud-table-root,
     .nai-bind-table .mud-table-row,
     .nai-bind-table .mud-table-cell {
-        background-color: var(--mud-palette-surface);
+        background-color: #000;
     }
 
-    /* 二级属性明细：表格、表头、单元格统一纯黑 */
+    /* 二级属性明细：主题灰表格，展开框（纯黑 paper）保持纯黑 */
     .nai-attr-detail-table table,
     .nai-attr-detail-table thead,
     .nai-attr-detail-table tbody,
     .nai-attr-detail-table tr,
     .nai-attr-detail-table th,
     .nai-attr-detail-table td {
-        background-color: #000 !important;
+        background-color: var(--mud-palette-surface) !important;
     }
 </style>
+
+@* ======== 普通 / 组合绑定：每条绑定一个独立属性区块（折叠面板） ======== *@
+@for (var i = 0; i < _panelBindings.Count; i++)
+{
+    var idx = i;
+    var b = _panelBindings[idx];
+    <NodeBindingSection @key="@b.BindingId"
+                        InodeId="@NodeId"
+                        Binding="@b"
+                        ReadOnly="@ReadOnly"
+                        @ref="_sections[idx]"
+                        OnDataSaved="@OnEntityDataSavedAsync"
+                        OnDataDeleted="@OnEntityDataDeletedAsync" />
+}
+
+@* ======== 表格实例汇总卡片：编辑/只读均展示，提供「管理表格 / 查看表格」入口 ======== *@
+@foreach (var table in TableInstances)
+{
+    var instance = table;
+    <MudPaper Elevation="0" Outlined="true" Class="mb-1 pa-3">
+        <MudStack Row AlignItems="AlignItems.Center">
+            <MudIcon Icon="@Icons.Material.Outlined.TableChart"
+                     Color="@((instance.RowCount ?? 0) > 0 ? Color.Success : Color.Default)"
+                     Size="Size.Small" />
+            <MudText Typo="Typo.subtitle2">@TypeDisplayOf(instance.EntityType)</MudText>
+            <MudChip T="string" Size="Size.Small" Color="Color.Info">表格</MudChip>
+            <MudChip T="string" Size="Size.Small"
+                     Color="@((instance.RowCount ?? 0) > 0 ? Color.Success : Color.Default)">
+                @(instance.RowCount ?? 0) 行
+            </MudChip>
+            <MudSpacer />
+            @if (!ReadOnly && (instance.RowCount ?? 0) == 0)
+            {
+                <MudIconButton Icon="@Icons.Material.Outlined.Delete"
+                               Size="Size.Small"
+                               Color="Color.Error"
+                               OnClick="@(async () => await DeleteTableInstanceAsync(instance))"
+                               title="删除空表" />
+            }
+            <MudButton Variant="Variant.Text"
+                       Size="Size.Small"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Outlined.TableChart"
+                       OnClick="@(async () => await OpenTableRowsAsync(instance.EntityType))">
+                @(ReadOnly ? "查看表格" : "管理表格")
+            </MudButton>
+        </MudStack>
+    </MudPaper>
+}
 
 @* ======== 绑定属性：expand 包裹的表格维护（对齐 EntityTypes 属性定义管理）。
      仅管理模式显示；「节点操作」等只读查看页不显示该维护部件。 ======== *@
@@ -156,7 +205,7 @@
                     {
                         <MudTr>
                             <td colspan="4" style="padding: 0;">
-                                @* 二级明细：灰底 paper 作外框，内层黑色表格留 8px 边距 *@
+                                @* 二级明细：纯黑 paper 作展开框，内层灰色表格留 8px 边距 *@
                                 <MudPaper Elevation="0" Class="pa-2"
                                           Style="background: #000;">
                                     @if (_attrsLoading)
@@ -228,55 +277,6 @@
             </MudTable>
         </ChildContent>
     </MudExpansionPanel>
-}
-
-@* ======== 普通 / 组合绑定：每条绑定一个独立属性区块（折叠面板） ======== *@
-@for (var i = 0; i < _panelBindings.Count; i++)
-{
-    var idx = i;
-    var b = _panelBindings[idx];
-    <NodeBindingSection @key="@b.BindingId"
-                        InodeId="@NodeId"
-                        Binding="@b"
-                        ReadOnly="@ReadOnly"
-                        @ref="_sections[idx]"
-                        OnDataSaved="@OnEntityDataSavedAsync"
-                        OnDataDeleted="@OnEntityDataDeletedAsync" />
-}
-
-@* ======== 表格实例汇总卡片：编辑/只读均展示，提供「管理表格 / 查看表格」入口 ======== *@
-@foreach (var table in TableInstances)
-{
-    var instance = table;
-    <MudPaper Elevation="0" Outlined="true" Class="mb-1 pa-3">
-        <MudStack Row AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Outlined.TableChart"
-                     Color="@((instance.RowCount ?? 0) > 0 ? Color.Success : Color.Default)"
-                     Size="Size.Small" />
-            <MudText Typo="Typo.subtitle2">@TypeDisplayOf(instance.EntityType)</MudText>
-            <MudChip T="string" Size="Size.Small" Color="Color.Info">表格</MudChip>
-            <MudChip T="string" Size="Size.Small"
-                     Color="@((instance.RowCount ?? 0) > 0 ? Color.Success : Color.Default)">
-                @(instance.RowCount ?? 0) 行
-            </MudChip>
-            <MudSpacer />
-            @if (!ReadOnly && (instance.RowCount ?? 0) == 0)
-            {
-                <MudIconButton Icon="@Icons.Material.Outlined.Delete"
-                               Size="Size.Small"
-                               Color="Color.Error"
-                               OnClick="@(async () => await DeleteTableInstanceAsync(instance))"
-                               title="删除空表" />
-            }
-            <MudButton Variant="Variant.Text"
-                       Size="Size.Small"
-                       Color="Color.Primary"
-                       StartIcon="@Icons.Material.Outlined.TableChart"
-                       OnClick="@(async () => await OpenTableRowsAsync(instance.EntityType))">
-                @(ReadOnly ? "查看表格" : "管理表格")
-            </MudButton>
-        </MudStack>
-    </MudPaper>
 }
 
 @* 只读查看页（如「节点操作」）：无绑定时也给出空态占位，不再“仅有值才显示” *@

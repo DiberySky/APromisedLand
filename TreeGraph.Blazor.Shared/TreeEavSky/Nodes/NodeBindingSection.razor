@@ -58,6 +58,32 @@
         </MudStack>
     </MudPaper>
 }
+else if (Binding.Kind == EntityTypeKinds.Location)
+{
+    @* 定位实体：与文件一致，普通汇总卡片 + 编辑对话框，不再使用折叠面板 *@
+    var hasLocation = HasLocation;
+    <MudPaper Elevation="0" Outlined="true" Class="mb-1 pa-3">
+        <MudStack Row AlignItems="AlignItems.Center">
+            <MudIcon Icon="@Icons.Material.Outlined.Navigation"
+                     Color="@(hasLocation ? Color.Success : Color.Default)"
+                     Size="Size.Small" />
+            <MudText Typo="Typo.subtitle2">@Binding.Name</MudText>
+            <MudChip T="string" Size="Size.Small" Color="Color.Info">位置</MudChip>
+            <MudChip T="string" Size="Size.Small"
+                     Color="@(hasLocation ? Color.Success : Color.Default)">
+                @(hasLocation ? "已设置" : "未设置")
+            </MudChip>
+            <MudSpacer />
+            <MudButton Variant="Variant.Text"
+                       Size="Size.Small"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Outlined.Navigation"
+                       OnClick="OpenLocationManageAsync">
+                @(ReadOnly ? "查看导航" : "管理导航")
+            </MudButton>
+        </MudStack>
+    </MudPaper>
+}
 else
 {
     <MudExpansionPanel Class="nbs-expansion mb-1"
@@ -76,52 +102,34 @@ else
             {
                 <MudProgressLinear Indeterminate="true" />
             }
-            else if (IsPayloadKind)
+            else if (_schema is null || _schema.Count == 0)
             {
-                @if (_entity is null)
-                {
-                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
-                        绑定数据加载失败或已被删除。
-                    </MudAlert>
-                }
-                else
-                {
-                    <div class="pb-3">
-                        <LocationField DisplayName="@Binding.Name"
-                                       Value="@GetLocation("location")"
-                                       ValueChanged="SaveLocationAsync"
-                                       ReadOnly="@ReadOnly" />
-                    </div>
-                }
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="pb-3">
+                    该属性定义暂无属性，可通过「管理属性定义」创建。
+                </MudText>
             }
-        else if (_schema is null || _schema.Count == 0)
-        {
-            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="pb-3">
-                该属性定义暂无属性，可通过「管理属性定义」创建。
-            </MudText>
-        }
-        else if (_entity is null)
-        {
-            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
-                绑定数据加载失败或已被删除。
-            </MudAlert>
-        }
-        else
-        {
-            <div class="pb-3">
-                <DynamicForm @ref="_form"
-                             EntityType="@Binding.EntityType"
-                             EntityId="@_entity.EntityId"
-                             Schema="@_schema"
-                             CompactLayout="true"
-                             ReadOnly="@ReadOnly"
-                             HideSubmitButton="true"
-                             OnSubmit="HandleSubmitAsync"
-                             OnValueChanged="OnFormValueChanged" />
-            </div>
-        }
-    </ChildContent>
-</MudExpansionPanel>
+            else if (_entity is null)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
+                    绑定数据加载失败或已被删除。
+                </MudAlert>
+            }
+            else
+            {
+                <div class="pb-3">
+                    <DynamicForm @ref="_form"
+                                 EntityType="@Binding.EntityType"
+                                 EntityId="@_entity.EntityId"
+                                 Schema="@_schema"
+                                 CompactLayout="true"
+                                 ReadOnly="@ReadOnly"
+                                 HideSubmitButton="true"
+                                 OnSubmit="HandleSubmitAsync"
+                                 OnValueChanged="OnFormValueChanged" />
+                </div>
+            }
+        </ChildContent>
+    </MudExpansionPanel>
 }
 
 @code {
@@ -180,8 +188,8 @@ else
             _form = null;
         }
 
-        // 文件实体不走折叠面板，无展开事件可触发，需在此直接加载（汇总行依赖数量与规则）
-        if (Binding.Kind == EntityTypeKinds.File && !_loaded)
+        // 文件 / 定位实体不走折叠面板，无展开事件可触发，需在此直接加载（汇总行依赖数量与坐标）
+        if (IsPayloadKind && !_loaded)
             await ReloadAsync();
     }
 
@@ -352,16 +360,55 @@ else
         await ReloadAsync();
     }
 
-    private Task SaveFileAsync(JsonElement? value)
-        => SavePayloadAsync(EntityTypeKinds.File, value);
+    /// <summary>定位是否已设置有效坐标（0,0 视为未设置）。</summary>
+    private bool HasLocation
+    {
+        get
+        {
+            var loc = GetLocation("location");
+            return loc is not null
+                   && loc.Latitude is >= -90 and <= 90
+                   && loc.Longitude is >= -180 and <= 180
+                   && (loc.Latitude != 0 || loc.Longitude != 0);
+        }
+    }
 
-    private Task SaveLocationAsync(EavLocationValue? value)
+    /// <summary>打开导航（定位）编辑对话框；本地暂存，点「保存」后统一提交。</summary>
+    private async Task OpenLocationManageAsync()
+    {
+        if (_entity is null) return;
+
+        var parameters = new DialogParameters<LocationManageDialog>
+        {
+            { x => x.DisplayName, Binding.Name },
+            { x => x.Value, GetLocation("location") },
+            { x => x.ReadOnly, ReadOnly },
+            { x => x.OnSubmit, SaveLocationAsync }
+        };
+
+        var dialog = await DialogService.ShowAsync<LocationManageDialog>(
+            Binding.Name, parameters,
+            new DialogOptions
+            {
+                Position = DialogPosition.TopCenter,
+                MaxWidth = MaxWidth.Small,
+                FullWidth = true
+            });
+
+        await dialog.Result;
+        await ReloadAsync();
+    }
+
+    private async Task SaveFileAsync(JsonElement? value)
+        => await SavePayloadAsync(EntityTypeKinds.File, value);
+
+    private Task<bool> SaveLocationAsync(EavLocationValue? value)
         => SavePayloadAsync(EntityTypeKinds.Location, value);
 
-    /// <summary>文件 / 定位实体即时保存到绑定 payload。</summary>
-    private async Task SavePayloadAsync(string kind, object? value)
+    /// <summary>文件 / 定位实体保存到绑定 payload；返回是否成功写库。</summary>
+    private async Task<bool> SavePayloadAsync(string kind, object? value)
     {
-        if (_entity is null || ReadOnly) return;
+        if (_entity is null || ReadOnly) return false;
 
         var key = kind == EntityTypeKinds.File ? "files" : "location";
         var payload = new Dictionary<string, object?> { [key] = value };
@@ -377,16 +424,17 @@ else
                 await ReloadAsync();
                 if (OnDataSaved.HasDelegate)
                     await OnDataSaved.InvokeAsync(Binding.EntityType);
+                return true;
             }
-            else
-            {
-                if (current is not null) _updatedAt = current;
-                Message.Details("保存失败", error ?? "未知错误");
-            }
+
+            if (current is not null) _updatedAt = current;
+            Message.Details("保存失败", error ?? "未知错误");
+            return false;
         }
         catch (Exception ex)
         {
             Message.Details("保存失败", ex.Message);
+            return false;
         }
     }
 
