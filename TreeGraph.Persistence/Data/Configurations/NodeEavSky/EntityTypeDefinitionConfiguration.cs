@@ -30,6 +30,7 @@ public class EntityTypeDefinitionConfiguration : IEntityTypeConfiguration<Entity
             .HasDefaultValue("manual");
         e.Property(x => x.IsRecordTable).HasColumnName("is_record_table");
         e.Property(x => x.HasTimeColumn).HasColumnName("has_time_column");
+        e.Property(x => x.ValidationRule).HasColumnName("validation_rule").HasColumnType("jsonb");
         e.Property(x => x.DisplayOrder).HasColumnName("display_order");
         e.Property(x => x.CreatedAt).HasColumnName("created_at");
         e.Property(x => x.UpdatedAt).HasColumnName("updated_at");

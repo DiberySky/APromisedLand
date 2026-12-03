@@ -19,8 +19,6 @@
     protected override void OnInitialized()
     {
         _date = DefItemDto?.DateValue?.ToLocalTime().DateTime;
-        
-        StateHasChanged();
     }
 
     private void OnDateChanged(DateTime? value)

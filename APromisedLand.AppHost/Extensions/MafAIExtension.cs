@@ -7,7 +7,7 @@ public static class MafAiExtension
         AppHostResourceContext resourceContext) 
     {
         // Add the API project with Redis and Ollama references
-        var mafStateful = builder.AddProject<Projects.MafAIService>("MAF-Ai");
+        var mafStateful = builder.AddDotnetProject("MAF-Ai", "../MafAIService/MafAIService.csproj");
 
         if (resourceContext.Redis != null)
         {
@@ -22,7 +22,7 @@ public static class MafAiExtension
         }
 
         // Add the Client project and reference the API
-        builder.AddProject<Projects.MafStatefulApi_Client>("Maf-Stateful-client")
+        builder.AddDotnetProject("Maf-Stateful-client", "../MafStatefulApi.Client/MafStatefulApi.Client.csproj")
             .WithReference(mafStateful)
             .WaitFor(mafStateful);
         

@@ -105,14 +105,13 @@ public class NodeController : ControllerBase
             var existing = await _db.Nodes.FindAsync([id], ct);
             if (existing is null) return NotFound();
 
-            // EAV 属性值（含位置坐标表）：仍挂业务数据时拒绝（不采用级联删除）
+            // EAV 属性值：仍挂业务数据时拒绝（不采用级联删除）
             var attrValueCount = await _db.AttributeValues.CountAsync(v => v.EntityId == id, ct);
-            var locationCount = await _db.LocationAttributeValues.CountAsync(l => l.EntityId == id, ct);
-            if (attrValueCount + locationCount > 0)
+            if (attrValueCount > 0)
             {
                 return Conflict(new
                 {
-                    error = $"该节点仍有 EAV 属性数据（{attrValueCount + locationCount} 项），无法删除。请先清空属性值。"
+                    error = $"该节点仍有 EAV 属性数据（{attrValueCount} 项），无法删除。请先清空属性值。"
                 });
             }
 
@@ -163,12 +162,6 @@ public class NodeController : ControllerBase
                 .AnyAsync(m => m.InodeId == id, ct);
             if (hasEntities)
                 return Conflict(new { error = "该节点仍有挂载的实体数据，无法删除。请先清空其全部实体数据。" });
-
-            // 类型声明（inode_entitytypes）不含业务数据，随宿主一并清理，避免孤儿声明
-            var declarations = await _db.InodeEntityTypes
-                .Where(x => x.InodeId == id)
-                .ToListAsync(ct);
-            _db.InodeEntityTypes.RemoveRange(declarations);
 
             _db.Nodes.Remove(existing);
             await _db.SaveChangesAsync(ct);

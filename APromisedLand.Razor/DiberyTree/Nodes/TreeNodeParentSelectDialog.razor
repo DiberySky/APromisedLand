@@ -124,7 +124,6 @@
     {
         if (IsNodeDisabled(node)) return;
         _selectedValue = node;
-        StateHasChanged();
     }
 
     private bool IsNodeDisabled(TItem node)
@@ -189,7 +188,6 @@
         }
 
         _isLoading = true;
-        StateHasChanged();
 
         await Task.Delay(100);
 
@@ -208,7 +206,6 @@
         _filteredItems = _treeItems.Where(n => result.Contains(n.Id)).ToList();
 
         _isLoading = false;
-        StateHasChanged();
     }
 
     private void AddWithAncestors(string nodeId, HashSet<string> result)

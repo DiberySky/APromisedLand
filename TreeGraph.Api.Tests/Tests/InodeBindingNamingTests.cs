@@ -7,12 +7,13 @@ using Xunit;
 namespace TreeGraph.Api.Tests.Tests;
 
 /// <summary>
-/// 命名绑定（name）语义集成测试。
+/// 绑定名（name）语义集成测试。
 ///
 /// 契约：
-///   - name 在同一 (inode_id, entity_type) 下唯一，跨类型 / 跨节点可同名
+///   - 同一 (inode_id, entity_type) 只允许一份绑定，name 仅作显示标签
+///   - 跨类型 / 跨节点可同名
 ///   - 绑定之间互不共享数据（不再有 attach/detach/transfer）
-///   - 重命名同样受唯一约束
+///   - 未提供 name 时回退为类型显示名（表格实例亦同）
 /// </summary>
 public class InodeBindingNamingTests : IntegrationTestBase
 {
@@ -23,17 +24,18 @@ public class InodeBindingNamingTests : IntegrationTestBase
     private static string NewInodeId() => Guid.NewGuid().ToString("D");
 
     // ============================================================
-    // 同节点同类型两条命名绑定
+    // 同节点不同类型两条绑定
     // ============================================================
 
     [Fact]
-    public async Task TwoNames_SameType_BothVisible()
+    public async Task SameInode_TwoTypes_BothVisible()
     {
         await InodeTestData.EnsureTypeAsync(Client, EntityType);
+        await InodeTestData.EnsureTypeAsync(Client, EntityType + "B");
         var inodeId = NewInodeId();
 
         var a = await CreateInodeBindingAsync(inodeId, EntityType, "第一次");
-        var b = await CreateInodeBindingAsync(inodeId, EntityType, "第二次");
+        var b = await CreateInodeBindingAsync(inodeId, EntityType + "B", "第二次");
 
         // 两条绑定数据各自独立
         await Client.PutAsJsonAsync(InodeBindingUrl(inodeId, a.BindingId),
@@ -59,23 +61,23 @@ public class InodeBindingNamingTests : IntegrationTestBase
     }
 
     // ============================================================
-    // 唯一性
+    // 同节点同类型 1:1
     // ============================================================
 
     [Fact]
-    public async Task DuplicateName_SameInodeSameType_Returns400()
+    public async Task SecondBinding_SameInodeSameType_Returns400()
     {
         await InodeTestData.EnsureTypeAsync(Client, EntityType);
         var inodeId = NewInodeId();
 
-        await CreateInodeBindingAsync(inodeId, EntityType, "重复名");
+        await CreateInodeBindingAsync(inodeId, EntityType, "第一次");
 
         var resp = await Client.PostAsJsonAsync(
             $"/api/inode/{inodeId}/bindings",
-            new CreateBindingRequest { EntityType = EntityType, Name = "重复名" });
+            new CreateBindingRequest { EntityType = EntityType, Name = "第二次" });
 
         Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
-        Assert.Contains("重复名", await resp.Content.ReadAsStringAsync());
+        Assert.Contains("只能有一份", await resp.Content.ReadAsStringAsync());
     }
 
     [Fact]
@@ -103,16 +105,17 @@ public class InodeBindingNamingTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task EmptyName_Returns400()
+    public async Task EmptyName_FallsBackToTypeDisplayName()
     {
         await InodeTestData.EnsureTypeAsync(Client, EntityType);
         var inodeId = NewInodeId();
 
-        var resp = await Client.PostAsJsonAsync(
-            $"/api/inode/{inodeId}/bindings",
-            new CreateBindingRequest { EntityType = EntityType, Name = "  " });
+        var binding = await CreateInodeBindingAsync(inodeId, EntityType, "  ");
 
-        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+        var dto = await Client.GetEavAsync<InodeBindingDetailDto>(
+            InodeBindingUrl(inodeId, binding.BindingId));
+        Assert.NotNull(dto);
+        Assert.Equal(EntityType, dto!.Name);
     }
 
     // ============================================================
@@ -139,31 +142,6 @@ public class InodeBindingNamingTests : IntegrationTestBase
         var dto = await Client.GetEavAsync<InodeBindingDetailDto>(
             InodeBindingUrl(inodeId, binding.BindingId));
         Assert.Equal("新名", dto!.Name);
-    }
-
-    [Fact]
-    public async Task Rename_ToExistingName_Returns400()
-    {
-        await InodeTestData.EnsureTypeAsync(Client, EntityType);
-        var inodeId = NewInodeId();
-
-        await CreateInodeBindingAsync(inodeId, EntityType, "甲");
-        var b = await CreateInodeBindingAsync(inodeId, EntityType, "乙");
-
-        using var req = new HttpRequestMessage(
-            HttpMethod.Patch,
-            $"{InodeBindingUrl(inodeId, b.BindingId)}/name")
-        {
-            Content = JsonContent.Create(new RenameBindingRequest { Name = "甲" })
-        };
-        var resp = await Client.SendAsync(req);
-
-        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
-
-        // 名字保持原样
-        var dto = await Client.GetEavAsync<InodeBindingDetailDto>(
-            InodeBindingUrl(inodeId, b.BindingId));
-        Assert.Equal("乙", dto!.Name);
     }
 
     [Fact]

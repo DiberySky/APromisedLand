@@ -11,7 +11,7 @@ public static class TreeGraphWasmExtension
             throw new InvalidOperationException("AddTreeGraphBlazorWasm 必须先声明 TreeGraphEavApi 与 Keycloak");
 
         var keycloak = context.Keycloak.GetEndpoint("http");
-        var wasm = builder.AddProject<Projects.TreeGraph_Blazor_WebHost>("treegraphblazorwasm")
+        var wasm = builder.AddDotnetProject("treegraphblazorwasm", "../TreeGraph.Blazor.WebHost/TreeGraph.Blazor.WebHost.csproj")
             .WithHttpsEndpoint(port: 5787, name: "https")
             .WithExternalHttpEndpoints()
             // 显式传播宿主环境：静态宿主依赖 Development 下的静态 Web 资产清单。

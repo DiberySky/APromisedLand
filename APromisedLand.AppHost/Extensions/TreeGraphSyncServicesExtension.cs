@@ -23,7 +23,7 @@ public static class TreeGraphSyncServicesExtension
                 "AddTreeGraphSyncServices 必须在 AddTreeGraphEavApi 之后调用");
 
         var syncServices = builder
-            .AddProject<Projects.TreeGraph_SyncServices>("treegraphsyncservices")
+            .AddDotnetProject("treegraphsyncservices", "../TreeGraph.SyncServices/TreeGraph.SyncServices.csproj")
             .WithHttpEndpoint(port: HttpPort, name: "http")
             .WithReference(context.TreeGraphDb)
             .WaitFor(context.TreeGraphDb)

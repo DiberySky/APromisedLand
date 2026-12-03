@@ -297,11 +297,6 @@ public class EavTreeService(
         if (hasEntities)
             throw new InvalidOperationException("该节点仍有挂载的实体数据，无法删除。请先清空其全部实体数据。");
 
-        var declarations = await dbContext.InodeEntityTypes
-            .Where(x => x.InodeId == nodeId)
-            .ToListAsync(cancellationToken);
-        dbContext.InodeEntityTypes.RemoveRange(declarations);
-
         dbContext.EavTrees.Remove(node);
 
         var nodeRow = await dbContext.Nodes.FindAsync([nodeId], cancellationToken);

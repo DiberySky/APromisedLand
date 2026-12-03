@@ -42,8 +42,6 @@ else
     {
         _date = DefItemDto?.DateTimeValue?.ToLocalTime().DateTime;
         _selectedTime = DefItemDto?.DateTimeValue?.ToLocalTime().TimeOfDay;
-        
-        StateHasChanged();
     }
 
     private DateTimeOffset? Combine(DateTime? date, TimeSpan? time)

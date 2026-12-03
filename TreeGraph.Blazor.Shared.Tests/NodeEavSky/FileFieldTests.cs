@@ -55,7 +55,7 @@ public class FileFieldTests : BunitTestBase
     }
 
     private static AttributeSchemaDto FileAttr() =>
-        new("attachment", "附件", EavDataTypes.File,
+        new("attachment", "附件", "file",
             false, false, false, 150, null, null, null);
 
     private static JsonElement BuildValue(string docId, string fileName,
@@ -89,6 +89,7 @@ public class FileFieldTests : BunitTestBase
             p.Add(x => x.Value, value);
         });
 
+        ExpandRow(cut);
         var markup = cut.Markup;
         Assert.Contains("手机使用说明书.pdf", markup);
         Assert.Contains("application/pdf", markup);
@@ -97,6 +98,92 @@ public class FileFieldTests : BunitTestBase
         Assert.Contains("v1", markup);
 
         _storage.VerifyNoOtherCalls();
+    }
+
+    // ============================================================
+    // 1b. 渲染：JSON 数组（多文件列表）逐项展示，每项可独立删除
+    // ============================================================
+
+    [Fact]
+    public void Renders_FileArray_ShowsEveryItem()
+    {
+        var value = JsonSerializer.SerializeToElement(new[]
+        {
+            new { docId = "m1", fileName = "one.pdf", contentType = "application/pdf",
+                  size = 1L, sha256 = (string?)null, version = 1, status = "active" },
+            new { docId = "m2", fileName = "two.pdf", contentType = "application/pdf",
+                  size = 2L, sha256 = (string?)null, version = 1, status = "active" },
+        }, WebOpt);
+
+        var cut = RenderFileField(p =>
+        {
+            p.Add(x => x.Attr, FileAttr());
+            p.Add(x => x.Value, value);
+        });
+
+        Assert.Contains("one.pdf", cut.Markup);
+        Assert.Contains("two.pdf", cut.Markup);
+        Assert.Equal(2, cut.FindAll("button")
+            .Count(b => IsAction(b, "删除")));
+    }
+
+    // ============================================================
+    // 1c. 文件类型约束：来自文件实体定义（Rule），accept 收窄 + 上传前逐文件拦截
+    // ============================================================
+
+    private static JsonElement CustomPdfRule(long maxBytes) =>
+        JsonSerializer.SerializeToElement(new
+        {
+            fileCategory = "custom",
+            allowedExtensions = new[] { "pdf" },
+            maxSizeBytes = maxBytes
+        }, WebOpt);
+
+    [Fact]
+    public async Task Upload_WithEntityRule_RejectsDisallowedExtensionBeforeStorage()
+    {
+        JsonElement? captured = null;
+        var cut = RenderFileField(p =>
+        {
+            p.Add(x => x.Attr, FileAttr());
+            p.Add(x => x.Rule, CustomPdfRule(1024));
+            p.Add(x => x.ValueChanged,
+                EventCallback.Factory.Create<JsonElement?>(this, v => captured = v));
+        });
+
+        // accept 由文件实体定义的约束派生
+        Assert.Equal(".pdf", cut.Find("input").GetAttribute("accept"));
+
+        var input = cut.FindComponent<InputFile>();
+        var fakeFile = new FakeBrowserFile("bad.txt", 10, "text/plain");
+        await cut.InvokeAsync(async () =>
+            await input.Instance.OnChange.InvokeAsync(
+                new InputFileChangeEventArgs(new IBrowserFile[] { fakeFile })));
+
+        Assert.Contains("不支持的文件类型", cut.Markup);
+        Assert.Null(captured);
+        _storage.Verify(s => s.InitiateUploadAsync(
+            It.IsAny<InitiateUploadRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Upload_WithEntityRule_RejectsOversizeBeforeStorage()
+    {
+        var cut = RenderFileField(p =>
+        {
+            p.Add(x => x.Attr, FileAttr());
+            p.Add(x => x.Rule, CustomPdfRule(1024));
+        });
+
+        var input = cut.FindComponent<InputFile>();
+        var fakeFile = new FakeBrowserFile("big.pdf", 2048, "application/pdf");
+        await cut.InvokeAsync(async () =>
+            await input.Instance.OnChange.InvokeAsync(
+                new InputFileChangeEventArgs(new IBrowserFile[] { fakeFile })));
+
+        Assert.Contains("文件大小超过限制", cut.Markup);
+        _storage.Verify(s => s.InitiateUploadAsync(
+            It.IsAny<InitiateUploadRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // ============================================================
@@ -172,14 +259,16 @@ public class FileFieldTests : BunitTestBase
 
         Assert.NotNull(captured);
         var root = captured!.Value;
-        Assert.Equal(JsonValueKind.Object, root.ValueKind);
-        Assert.Equal("up-1",            root.GetProperty("docId").GetString());
-        Assert.Equal("t.pdf",           root.GetProperty("fileName").GetString());
-        Assert.Equal("application/pdf",  root.GetProperty("contentType").GetString());
-        Assert.Equal(1024L,             root.GetProperty("size").GetInt64());
-        Assert.Equal("sha-1",           root.GetProperty("sha256").GetString());
-        Assert.Equal(1,                 root.GetProperty("version").GetInt32());
-        Assert.Equal("active",          root.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Array, root.ValueKind);
+        Assert.Equal(1, root.GetArrayLength());
+        var item = root[0];
+        Assert.Equal("up-1",            item.GetProperty("docId").GetString());
+        Assert.Equal("t.pdf",           item.GetProperty("fileName").GetString());
+        Assert.Equal("application/pdf",  item.GetProperty("contentType").GetString());
+        Assert.Equal(1024L,             item.GetProperty("size").GetInt64());
+        Assert.Equal("sha-1",           item.GetProperty("sha256").GetString());
+        Assert.Equal(1,                 item.GetProperty("version").GetInt32());
+        Assert.Equal("active",          item.GetProperty("status").GetString());
     }
 
     // ============================================================
@@ -225,7 +314,7 @@ public class FileFieldTests : BunitTestBase
     }
 
     // ============================================================
-    // 4. 删除：确认 → DeleteFileAsync → ValueChanged(null)
+    // 4. 删除：确认 → 从列表移除 → ValueChanged([])
     // ============================================================
 
     [Fact]
@@ -243,20 +332,6 @@ public class FileFieldTests : BunitTestBase
             .ReturnsAsync((bool?)true);
         Services.AddSingleton<IDialogService>(dialogMock.Object);
 
-        _storage.Setup(s => s.GetFileByDocIdAsync("d2", 1, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new FileMetadataDto
-            {
-                Id = fileGuid,
-                DocId = "d2",
-                Version = 1,
-                FileName = "to-delete.pdf",
-                ContentType = "application/pdf",
-                Size = 50,
-                Status = "active"
-            });
-        _storage.Setup(s => s.DeleteFileAsync(fileGuid, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
-
         JsonElement? captured = null;
         var cut = RenderFileField(p =>
         {
@@ -271,11 +346,14 @@ public class FileFieldTests : BunitTestBase
         // 删除按钮是第二个（download 在前）
         await cut.InvokeAsync(() => DeleteButton(cut).Click());
 
-        _storage.Verify(s => s.DeleteFileAsync(fileGuid, It.IsAny<CancellationToken>()),
-            Times.Once);
+        // 文件对象由后端在 payload 提交后级联删除，前端只清空值
+        _storage.Verify(s => s.DeleteFileAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
 
-        // ValueChanged 被调用且参数为 null（清空）
-        Assert.Null(captured);
+        // ValueChanged 被调用且参数为空数组（清空列表）
+        Assert.NotNull(captured);
+        Assert.Equal(JsonValueKind.Array, captured!.Value.ValueKind);
+        Assert.Equal(0, captured.Value.GetArrayLength());
 
         // 删除后不再显示文件名
         Assert.DoesNotContain("to-delete.pdf", cut.Markup);
@@ -504,7 +582,9 @@ public class FileFieldTests : BunitTestBase
         _storage.Verify(s => s.DeleteFileAsync(
                 It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         Assert.True(changed, "ValueChanged 应被触发以清空 EAV 值");
-        Assert.Null(captured);
+        Assert.NotNull(captured);
+        Assert.Equal(JsonValueKind.Array, captured!.Value.ValueKind);
+        Assert.Equal(0, captured.Value.GetArrayLength());
         Assert.DoesNotContain("orphan.pdf", cut.Markup);
     }
 
@@ -724,13 +804,16 @@ public class FileFieldTests : BunitTestBase
 
         Assert.NotNull(captured);
         var root = captured!.Value;
-        Assert.Equal("fb-doc",         root.GetProperty("docId").GetString());
-        Assert.Equal("fallback.doc",   root.GetProperty("fileName").GetString());
-        Assert.Equal("application/pdf", root.GetProperty("contentType").GetString());
-        Assert.Equal(1024L,           root.GetProperty("size").GetInt64());
-        Assert.Equal("fb-sha",        root.GetProperty("sha256").GetString());
-        Assert.Equal(2,               root.GetProperty("version").GetInt32());
-        Assert.Equal("active",        root.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Array, root.ValueKind);
+        Assert.Equal(1, root.GetArrayLength());
+        var item = root[0];
+        Assert.Equal("fb-doc",         item.GetProperty("docId").GetString());
+        Assert.Equal("fallback.doc",   item.GetProperty("fileName").GetString());
+        Assert.Equal("application/pdf", item.GetProperty("contentType").GetString());
+        Assert.Equal(1024L,           item.GetProperty("size").GetInt64());
+        Assert.Equal("fb-sha",        item.GetProperty("sha256").GetString());
+        Assert.Equal(2,               item.GetProperty("version").GetInt32());
+        Assert.Equal("active",        item.GetProperty("status").GetString());
     }
 
     // ============================================================
@@ -787,9 +870,25 @@ public class FileFieldTests : BunitTestBase
             p.Add(x => x.Value, value);
         });
 
-        Assert.Contains("上传附件", cut.Markup);
         Assert.Empty(cut.FindAll("button"));
         Assert.NotNull(cut.FindComponent<InputFile>().Instance);
+    }
+
+    // ============================================================
+    // 16b. 实体绑定模式：无 Schema、无 Value、只读 → 用 DisplayName 显示「暂无文件」
+    //      （回归：曾直接读取 Attr.DisplayName 触发 NullReferenceException）
+    // ============================================================
+
+    [Fact]
+    public void Renders_ReadOnlyWithDisplayNameOnly_ShowsEmptyCaption()
+    {
+        var cut = RenderFileField(p =>
+        {
+            p.Add(x => x.DisplayName, "附件");
+            p.Add(x => x.ReadOnly, true);
+        });
+
+        Assert.Contains("附件：暂无文件", cut.Markup);
     }
 
     // ============================================================
@@ -811,6 +910,7 @@ public class FileFieldTests : BunitTestBase
             p.Add(x => x.Value, value);
         });
 
+        ExpandRow(cut);
         Assert.Contains(expected, cut.Markup);
     }
 
@@ -831,6 +931,7 @@ public class FileFieldTests : BunitTestBase
             p.Add(x => x.Value, value);
         });
 
+        ExpandRow(cut);
         var markup = cut.Markup;
         Assert.Contains("partial.bin", markup);
         Assert.Contains("0 B", markup);      // size 缺失 → 0
@@ -854,6 +955,7 @@ public class FileFieldTests : BunitTestBase
             p.Add(x => x.Value, value);
         });
 
+        ExpandRow(cut);
         Assert.Contains("abc12345", cut.Markup);
         Assert.DoesNotContain("…", cut.Markup);
     }
@@ -866,67 +968,19 @@ public class FileFieldTests : BunitTestBase
     public void Renders_RequiredAttribute_ShowsRequiredMarker()
     {
         var requiredAttr = new AttributeSchemaDto(
-            "attachment", "附件", EavDataTypes.File,
+            "attachment", "附件", "file",
             true, false, false, 150, null, null, null);
 
         var cut = RenderFileField(p => p.Add(x => x.Attr, requiredAttr));
 
         Assert.Contains("必填", cut.Markup);
-        Assert.Contains("上传附件", cut.Markup);
+        Assert.True(cut.HasComponent<InputFile>());
     }
 
     // ============================================================
     // 21. 删除边界：DeleteFileAsync 抛异常 → 显示“删除失败”，
     //     文件卡保留、ValueChanged 不触发（不写回 null）
     // ============================================================
-
-    [Fact]
-    public async Task Delete_WhenStorageThrows_ShowsErrorAndKeepsValue()
-    {
-        var fileGuid = Guid.Parse("66666666-6666-6666-6666-666666666666");
-        var value = BuildValue("d8", "locked.pdf", "application/pdf",
-            10L, null, 1, "active");
-
-        var dialogMock = new Mock<IDialogService>();
-        dialogMock.Setup(d => d.ShowMessageBoxAsync(
-                It.IsAny<string>(), It.IsAny<string>(),
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
-                It.IsAny<DialogOptions>()))
-            .ReturnsAsync((bool?)true);
-        Services.AddSingleton<IDialogService>(dialogMock.Object);
-
-        _storage.Setup(s => s.GetFileByDocIdAsync(
-                "d8", 1, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new FileMetadataDto
-            {
-                Id = fileGuid,
-                DocId = "d8",
-                Version = 1,
-                FileName = "locked.pdf",
-                ContentType = "application/pdf",
-                Size = 10,
-                Status = "active"
-            });
-        _storage.Setup(s => s.DeleteFileAsync(
-                fileGuid, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("object lock"));
-
-        var changed = false;
-        var cut = RenderFileField(p =>
-        {
-            p.Add(x => x.Attr, FileAttr());
-            p.Add(x => x.Value, value);
-            p.Add(x => x.ValueChanged,
-                EventCallback.Factory.Create<JsonElement?>(this, _ => changed = true));
-        });
-
-        await cut.InvokeAsync(() => DeleteButton(cut).Click());
-
-        Assert.Contains("删除失败", cut.Markup);
-        Assert.Contains("object lock", cut.Markup);
-        Assert.False(changed, "删除失败时不应清空 EAV 值");
-        Assert.Contains("locked.pdf", cut.Markup);
-    }
 
     // ============================================================
     // 22. 上传：浏览器未给出 ContentType（空字符串）时
@@ -1210,9 +1264,19 @@ public class FileFieldTests : BunitTestBase
     // ============================================================
 
     private static IElement DownloadButton(IRenderedComponent<FileField> cut)
-        => cut.FindAll("button").First(b => b.TextContent.Contains("下载"));
+        => cut.FindAll("button").First(b => IsAction(b, "下载"));
     private static IElement DeleteButton(IRenderedComponent<FileField> cut)
-        => cut.FindAll("button").First(b => b.TextContent.Contains("删除"));
+        => cut.FindAll("button").First(b => IsAction(b, "删除"));
+
+    /// <summary>展开首行二级明细（类型 / 大小 / 版本 / SHA256）。</summary>
+    private static void ExpandRow(IRenderedComponent<FileField> cut)
+        => cut.FindAll("button").First(b => IsAction(b, "展开/收起明细")).Click();
+
+    /// <summary>行内操作按钮：图标按钮只有 title/aria-label，文本按钮用文本匹配。</summary>
+    private static bool IsAction(IElement button, string action)
+        => button.GetAttribute("title") == action
+           || button.GetAttribute("aria-label") == action
+           || button.TextContent.Contains(action);
 
     // ============================================================
     // 辅助：最小可工作的 IBrowserFile 假实现

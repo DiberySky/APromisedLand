@@ -17,12 +17,6 @@
                ArrowBackVisible="true"
                OnArrowBackClick="BackToList">
     <Actions>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                   Size="Size.Small"
-                   StartIcon="@Icons.Material.Outlined.Add"
-                   OnClick="OpenAttachDialog">
-            声明新类型
-        </MudButton>
         <MudButton Variant="Variant.Outlined" Color="Color.Primary"
                    Size="Size.Small"
                    StartIcon="@Icons.Material.Outlined.AddCircleOutline"
@@ -60,16 +54,11 @@
 else if (_cards is null || _cards.Count == 0)
 {
     <EmptyStateSky Icon="@Icons.Material.Outlined.Inbox"
-                   Title="该 iNode 尚未声明任何类型">
+                   Title="尚未定义任何实体类型">
         <Description>
-            <text>点击下方按钮，为该 iNode 声明它会使用的属性定义</text>
+            <text>请先在「实体类型定义管理」中创建类型，再为当前 iNode 新建绑定</text>
         </Description>
         <Action>
-            <MudButton Variant="Variant.Filled" Color="Color.Success"
-                       StartIcon="@Icons.Material.Outlined.Add"
-                       OnClick="OpenAttachDialog">
-                声明新类型
-            </MudButton>
             <MudButton Variant="Variant.Outlined" Color="Color.Primary"
                        StartIcon="@Icons.Material.Outlined.AddCircleOutline"
                        OnClick="OpenCreateBindingAsync">
@@ -107,6 +96,16 @@ else
                             {
                                 <MudChip T="string" Size="Size.Small"
                                          Color="Color.Tertiary" Class="ml-2">组合</MudChip>
+                            }
+                            else if (captured.Kind == "file")
+                            {
+                                <MudChip T="string" Size="Size.Small"
+                                         Color="Color.Secondary" Class="ml-2">文件</MudChip>
+                            }
+                            else if (captured.Kind == "location")
+                            {
+                                <MudChip T="string" Size="Size.Small"
+                                         Color="Color.Secondary" Class="ml-2">定位</MudChip>
                             }
                             @if (captured.HasEntity)
                             {
@@ -168,12 +167,6 @@ else
                                    Disabled="@(!captured.HasEntity)">
                             历史
                         </MudButton>
-                        <MudSpacer />
-                        <MudIconButton Icon="@Icons.Material.Outlined.Delete"
-                                       Size="Size.Medium"
-                                       Color="Color.Error"
-                                       OnClick="@(async () => await DetachAsync(captured))"
-                                       title="取消声明" />
                     </MudCardActions>
                 </MudCard>
             </MudItem>
@@ -283,7 +276,6 @@ else
     /// <summary>该 iNode 下的全部命名绑定（用于卡片跳转到编辑/历史页）。</summary>
     private IReadOnlyList<InodeBindingDto>? _bindings;
 
-    private IReadOnlyList<EntityTypeSummaryDto>? _allTypes;
     private bool _loading;
     private bool _initialized;
 
@@ -318,8 +310,6 @@ else
 
             _cards = cardsTask.Result;
             _bindings = bindingsTask.Result;
-
-            _allTypes = await Api.ListEntityTypesAsync();
         }
         finally
         {
@@ -524,7 +514,11 @@ else
     {
         var parameters = new DialogParameters
         {
-            { nameof(BindingCreateDialog.NodeId), InodeId }
+            { nameof(BindingCreateDialog.NodeId), InodeId },
+            {
+                nameof(BindingCreateDialog.BoundEntityTypes),
+                (_bindings ?? []).Select(b => b.EntityType).ToList()
+            }
         };
 
         var dialog = await DialogService.ShowAsync<BindingCreateDialog>(
@@ -546,71 +540,4 @@ else
         StateHasChanged();
     }
 
-    private async Task OpenAttachDialog()
-    {
-        var declared = _cards?.Select(c => c.EntityType).ToHashSet()
-                       ?? new HashSet<string>();
-        var available = _allTypes?
-            .Where(t => !declared.Contains(t.EntityType))
-            .ToList();
-
-        var parameters = new DialogParameters
-        {
-            { nameof(AttachTypeDialog.AvailableTypes), available }
-        };
-
-        var dialog = await DialogService.ShowAsync<AttachTypeDialog>("声明新类型", parameters);
-        var result = await dialog.Result;
-
-        if (result?.Canceled != false || result.Data is not string entityType)
-            return;
-
-        var (ok, error) = await Api.AttachInodeTypeAsync(InodeId, entityType);
-        if (!ok)
-        {
-            Snackbar.Add($"声明失败：{error ?? "未知错误"}", Severity.Error);
-            return;
-        }
-
-        Snackbar.Add("声明成功", Severity.Success);
-        await LoadAsync();
-
-        // 抽屉开着时也刷新 JSON
-        if (_jsonDrawerOpen) await LoadJsonAsync();
-
-        StateHasChanged();
     }
-
-    private async Task DetachAsync(InodeTypeCardDto card)
-    {
-        if (card.HasEntity)
-        {
-            Snackbar.Add("该类型下仍有绑定，请先删除全部绑定", Severity.Warning);
-            return;
-        }
-
-        var confirmed = await DialogService.ShowMessageBoxAsync(
-            "确认取消声明",
-            $"确定取消类型「{card.DisplayName}」的声明？",
-            yesText: "取消声明", cancelText: "关闭");
-
-        if (confirmed != true) return;
-
-        var (ok, error) = await Api.DetachInodeTypeAsync(
-            InodeId, card.EntityType);
-        if (!ok)
-        {
-            Snackbar.Add($"取消失败：{error ?? "未知错误"}", Severity.Error);
-            return;
-        }
-
-        Snackbar.Add("已取消声明", Severity.Success);
-        await LoadAsync();
-
-        // 抽屉开着时也刷新 JSON
-        if (_jsonDrawerOpen) await LoadJsonAsync();
-
-        StateHasChanged();
-    }
-
-}

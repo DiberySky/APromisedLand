@@ -49,25 +49,12 @@ public interface IInodeEntityService
     /// </summary>
     Task<bool> ExistsBindingsByHostAsync(
         string hostId, CancellationToken ct = default);
-
-    // ============================================================
-    // 声明层
-    // ============================================================
-
-    Task<IReadOnlyList<InodeEntityType>> ListDeclarationsAsync(
-        string inodeId, CancellationToken ct = default);
-
-    Task AttachAsync(
-        string inodeId, string entityType, CancellationToken ct = default);
-
-    Task<bool> DetachAsync(
-        string inodeId, string entityType, CancellationToken ct = default);
 }
 
 /// <summary>
 /// iNode ↔ 实体绑定服务。
 ///
-/// 不触碰任何 EAV 表，只操作 inode_entitytype / inode_entity。
+/// 不触碰任何 EAV 表，只操作 inode_entity。
 /// inode_entity 为「命名绑定」表：每条绑定拥有独立名字与独立 entity_id，
 /// 因此同一 iNode 同一类型可建多条绑定，绑定之间数据互不共享。
 /// </summary>
@@ -176,7 +163,6 @@ public class InodeEntityService : IInodeEntityService
             AttachedAt = now
         });
 
-        await EnsureDeclarationAsync(inodeId, entityType, now, ct);
         await _db.SaveChangesAsync(ct);
         return (bindingId, entityId);
     }
@@ -267,76 +253,4 @@ public class InodeEntityService : IInodeEntityService
     public Task<bool> ExistsBindingsByHostAsync(
         string hostId, CancellationToken ct = default)
         => _db.InodeEntities.AnyAsync(x => x.InodeId == hostId, ct);
-
-    // ============================================================
-    // 声明层
-    // ============================================================
-
-    public async Task<IReadOnlyList<InodeEntityType>> ListDeclarationsAsync(
-        string inodeId, CancellationToken ct = default)
-    {
-        return await _db.InodeEntityTypes
-            .Where(x => x.InodeId == inodeId)
-            .OrderBy(x => x.EntityType)
-            .AsNoTracking()
-            .ToListAsync(ct);
-    }
-
-    public async Task AttachAsync(
-        string inodeId, string entityType, CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(inodeId))
-            throw new ArgumentException("inodeId 不能为空", nameof(inodeId));
-        if (string.IsNullOrWhiteSpace(entityType))
-            throw new ArgumentException("entityType 不能为空", nameof(entityType));
-
-        // 幂等
-        var exists = await _db.InodeEntityTypes
-            .AnyAsync(x => x.InodeId == inodeId && x.EntityType == entityType, ct);
-        if (exists) return;
-
-        _db.InodeEntityTypes.Add(new InodeEntityType
-        {
-            InodeId = inodeId,
-            EntityType = entityType,
-            AttachedAt = DateTimeOffset.UtcNow
-        });
-        await _db.SaveChangesAsync(ct);
-    }
-
-    public async Task<bool> DetachAsync(
-        string inodeId, string entityType, CancellationToken ct = default)
-    {
-        // 仍有绑定存在时拒绝，避免留下悬空绑定
-        var hasBinding = await _db.InodeEntities
-            .AnyAsync(x => x.InodeId == inodeId && x.EntityType == entityType, ct);
-        if (hasBinding)
-            throw new InvalidOperationException(
-                "该 iNode 下仍存在该类型的绑定，请先删除全部绑定后再取消声明");
-
-        var link = await _db.InodeEntityTypes
-            .FirstOrDefaultAsync(
-                x => x.InodeId == inodeId && x.EntityType == entityType, ct);
-        if (link is null) return false;
-
-        _db.InodeEntityTypes.Remove(link);
-        await _db.SaveChangesAsync(ct);
-        return true;
-    }
-
-    /// <summary>绑定存在时必须同时存在类型声明（混合模式：自动补声明）。</summary>
-    private async Task EnsureDeclarationAsync(
-        string inodeId, string entityType, DateTimeOffset now, CancellationToken ct)
-    {
-        var declared = await _db.InodeEntityTypes.AnyAsync(
-            x => x.InodeId == inodeId && x.EntityType == entityType, ct);
-        if (declared) return;
-
-        _db.InodeEntityTypes.Add(new InodeEntityType
-        {
-            InodeId = inodeId,
-            EntityType = entityType,
-            AttachedAt = now
-        });
-    }
 }

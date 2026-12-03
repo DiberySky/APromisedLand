@@ -68,8 +68,6 @@ else
         _selectedTime = Value?.ToLocalTime().TimeOfDay;
 
         JsonValue = Value is not null ? JsonSerializer.SerializeToElement(Value) : null;
-        
-        StateHasChanged();
     }
 
     private DateTimeOffset? Combine(DateTime? date, TimeSpan? time)

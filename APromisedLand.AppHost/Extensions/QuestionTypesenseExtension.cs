@@ -10,7 +10,7 @@ public static class QuestionTypesenseExtension
             resourceContext.Typesense is null || resourceContext.TypesenseApiKey is null) return builder;
 
         // Typesense-Service
-        resourceContext.TypesenseService = builder.AddProject<Projects.SearchService>("Typesense-question")
+        resourceContext.TypesenseService = builder.AddDotnetProject("Typesense-question", "../SearchService/SearchService.csproj")
             .WithEnvironment("typesense-api-key", resourceContext.TypesenseApiKey)
             .WithReference(resourceContext.TypesenseEndpoint)
             .WithReference(resourceContext.RabbitMq)

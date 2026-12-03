@@ -1,5 +1,6 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Dotnet;
 using Microsoft.Extensions.Configuration;
 
 namespace APromisedLand.AppHost.Extensions;
@@ -37,7 +38,7 @@ public static class TreeGraphFileStorageApiExtension
         // ★ 资源名小写，与 TreeGraphEavApiExtension("treegrapheavapi") 风格一致。
         //   Blazor 端用 "https+http://treegraphfilestorageapi" 解析。
         var api = builder
-            .AddProject<Projects.TreeGraph_FileStorageApi>("treegraphfilestorageapi")
+            .AddDotnetProject("treegraphfilestorageapi", "../TreeGraph.FileStorageApi/TreeGraph.FileStorageApi.csproj")
             .WithHttpEndpoint(port: TreeGraphFileStorageApiHttpPort, name: "http");
 
         ConfigureDatabase(api, resourceContext);
@@ -63,7 +64,7 @@ public static class TreeGraphFileStorageApiExtension
     //    AddNpgsqlDbContext<FileStorageContext>("FileMetadataDb") 对应。
     // ══════════════════════════════════════════════════════════
     private static void ConfigureDatabase(
-        IResourceBuilder<ProjectResource> api,
+        IResourceBuilder<DotnetProjectResource> api,
         AppHostResourceContext ctx)
     {
         if (ctx.FileMetadataDb is null) return;
@@ -77,7 +78,7 @@ public static class TreeGraphFileStorageApiExtension
     //    SeaweedFS 凭证由 FileStorageApi 内部使用，调用方不需要感知。
     // ══════════════════════════════════════════════════════════
     private static void ConfigureObjectStorage(
-        IResourceBuilder<ProjectResource> api,
+        IResourceBuilder<DotnetProjectResource> api,
         AppHostResourceContext ctx)
     {
         if (ctx.SeaweedS3 is null) return;
@@ -108,7 +109,7 @@ public static class TreeGraphFileStorageApiExtension
     //   设环境变量 TG_FSA_CLEANUP_DISABLED=true（AppHost 进程级即可）。
     // ══════════════════════════════════════════════════════════
     private static void ConfigureUploadCleanup(
-        IResourceBuilder<ProjectResource> api)
+        IResourceBuilder<DotnetProjectResource> api)
     {
         var disabled = IsTruthy(Environment.GetEnvironmentVariable(EnvCleanupDisabled));
 
@@ -140,7 +141,7 @@ public static class TreeGraphFileStorageApiExtension
     //   - 手动覆盖：TG_FSA_OTLP_ENABLED=true / false
     // ══════════════════════════════════════════════════════════
     private static void ConfigureObservability(
-        IResourceBuilder<ProjectResource> api)
+        IResourceBuilder<DotnetProjectResource> api)
     {
         // 探针用 /alive（仅存活，不查 DB）：冷启动 Postgres 未就绪时不会反复超时取消。
         // DB 就绪性由 /health 单独暴露给监控。

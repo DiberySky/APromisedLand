@@ -354,7 +354,7 @@
             await Task.WhenAll(cardsTask, bindingsTask);
 
             // 卡片用于绑定类型的展示名（TypeDisplayOf）与种类（表格 / 组合 / 普通）
-            _cards = cardsTask.Result?.Where(c => c.Declared).ToList() ?? [];
+            _cards = cardsTask.Result ?? [];
             _kindByType.Clear();
             foreach (var c in _cards)
                 _kindByType[c.EntityType] = c.Kind;
@@ -518,7 +518,11 @@
     {
         var parameters = new DialogParameters
         {
-            { nameof(BindingCreateDialog.NodeId), NodeId }
+            { nameof(BindingCreateDialog.NodeId), NodeId },
+            {
+                nameof(BindingCreateDialog.BoundEntityTypes),
+                _bindings.Select(b => b.EntityType).ToList()
+            }
         };
 
         var dialog = await DialogService.ShowAsync<BindingCreateDialog>(

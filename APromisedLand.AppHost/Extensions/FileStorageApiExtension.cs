@@ -1,5 +1,6 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Dotnet;
 
 namespace APromisedLand.AppHost.Extensions;
 
@@ -26,7 +27,7 @@ public static class FileStorageApiExtension
         AppHostResourceContext resourceContext)
     {
         var api = builder
-            .AddProject<Projects.FileStorageApi>("FileStorageApi")
+            .AddDotnetProject("FileStorageApi", "../FileStorageApi/FileStorageApi.csproj")
             .WithHttpEndpoint(port: FileStorageApiHttpPort, name: "http");
 
         ConfigureDatabase(api, resourceContext);
@@ -44,7 +45,7 @@ public static class FileStorageApiExtension
     //    对应，Aspire 会注入 ConnectionStrings__FileMetadataDb。
     // ══════════════════════════════════════════════════════════
     private static void ConfigureDatabase(
-        IResourceBuilder<ProjectResource> api,
+        IResourceBuilder<DotnetProjectResource> api,
         AppHostResourceContext ctx)
     {
         if (ctx.FileMetadataDb is null) return;
@@ -57,7 +58,7 @@ public static class FileStorageApiExtension
     // 2. SeaweedS3：容器资源，无连接字符串 → WaitFor + 显式 env
     // ══════════════════════════════════════════════════════════
     private static void ConfigureObjectStorage(
-        IResourceBuilder<ProjectResource> api,
+        IResourceBuilder<DotnetProjectResource> api,
         AppHostResourceContext ctx)
     {
         if (ctx.SeaweedS3 is null) return;
@@ -88,7 +89,7 @@ public static class FileStorageApiExtension
     //   设环境变量 FSA_CLEANUP_DISABLED=true（AppHost 进程级即可）。
     // ══════════════════════════════════════════════════════════
     private static void ConfigureUploadCleanup(
-        IResourceBuilder<ProjectResource> api)
+        IResourceBuilder<DotnetProjectResource> api)
     {
         var disabled = IsTruthy(Environment.GetEnvironmentVariable(EnvCleanupDisabled));
 
@@ -120,7 +121,7 @@ public static class FileStorageApiExtension
     //   - 手动覆盖：FSA_OTLP_ENABLED=true / false
     // ══════════════════════════════════════════════════════════
     private static void ConfigureObservability(
-        IResourceBuilder<ProjectResource> api)
+        IResourceBuilder<DotnetProjectResource> api)
     {
         api.WithHttpHealthCheck("/health", 200, "http");
 

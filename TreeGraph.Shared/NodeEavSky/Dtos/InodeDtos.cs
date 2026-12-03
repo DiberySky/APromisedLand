@@ -10,7 +10,6 @@ public record InodeTypeCardDto(
     string DisplayName,                   // 中文显示名
     string? EntityTypeId,                 // 对应 entity_type_catalog 的 ID（可空）
     string? Description,
-    bool Declared,                        // 是否已声明
     bool HasEntity,                       // 该类型下是否已存在命名绑定
     DateTimeOffset? EntityUpdatedAt,
     int BindingCount = 0,                 // 该类型下的命名绑定数量（表格 = 行数）
@@ -27,7 +26,8 @@ public record InodeBindingDto(
     int DisplayOrder,
     DateTimeOffset? UpdatedAt,
     string Kind = "manual",
-    int? RowCount = null);
+    int? RowCount = null,
+    JsonElement? ValidationRule = null);
 
 /// <summary>
 /// 表格行（table_row + 行实体的属性值）。
@@ -50,7 +50,8 @@ public record InodeBindingDetailDto(
     string EntityId,
     Dictionary<string, JsonElement> Properties,
     DateTimeOffset? UpdatedAt,
-    string Kind = "manual");
+    string Kind = "manual",
+    JsonElement? ValidationRule = null);
 
 /// <summary>
 /// 新建命名绑定请求。

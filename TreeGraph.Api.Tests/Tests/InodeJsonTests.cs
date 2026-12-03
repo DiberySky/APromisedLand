@@ -16,7 +16,7 @@ public class InodeJsonTests : IntegrationTestBase
 
     /// <summary>
     /// 从全景 JSON 的 entities 字典中取出该类型唯一条目
-    /// （N:N 后 key 为 "entityType/entityId"）。
+    /// （命名绑定后 key 为 "entityType/entityId"）。
     /// </summary>
     private static JsonElement SingleEntityForType(
         JsonElement root, string entityType)

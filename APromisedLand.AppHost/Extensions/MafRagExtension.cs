@@ -1,4 +1,5 @@
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Dotnet;
 
 namespace APromisedLand.AppHost.Extensions;
 
@@ -16,7 +17,7 @@ public static class MafRagExtension
     {
         // ★ 固定宿主机端口 5100
         resourceContext.MafRagService = builder
-            .AddProject<Projects.MAFRagService>("MafRagService")
+            .AddDotnetProject("MafRagService", "../MAFRagService/MAFRagService.csproj")
             .WithHttpEndpoint(port: MafRagHttpPort, name: "http");
 
         // ========== 内部资源：走标准 WithReference ==========
@@ -82,7 +83,7 @@ public static class MafRagExtension
     }
 
     private static void WireExternalService(
-        IResourceBuilder<ProjectResource> service,
+        IResourceBuilder<DotnetProjectResource> service,
         IResourceBuilder<IResourceWithEndpoints>? resource,
         string endpointName,
         string connectionStringName,

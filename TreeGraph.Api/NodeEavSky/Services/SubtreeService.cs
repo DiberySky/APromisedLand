@@ -386,11 +386,6 @@ public sealed class SubtreeService
             .AsNoTracking()
             .ToDictionaryAsync(v => v.AttributeId, ct);
 
-        var locations = await _db.LocationAttributeValues
-            .Where(l => l.EntityId == entityId)
-            .AsNoTracking()
-            .ToDictionaryAsync(l => l.AttributeId, ct);
-
         // property_tree：挂载关系走 eav_tree_roots 映射表（attributeId → 根节点名，join nodes）
         var treeRootRows = await _db.EavTreeRoots
             .Where(x => x.EntityId == entityId)
@@ -411,7 +406,7 @@ public sealed class SubtreeService
         foreach (var def in defs)
         {
             var text = await FormatAttributeAsync(
-                def, values, locations, treeRoots,
+                def, values, treeRoots,
                 entityId, entityType, ct);
 
             if (!string.IsNullOrWhiteSpace(text))
@@ -422,28 +417,16 @@ public sealed class SubtreeService
     }
 
     // ═══════════════════════════════════════════════════════
-    // 属性渲染（覆盖 14 种类型）
+    // 属性渲染（覆盖值类型）
     // ═══════════════════════════════════════════════════════
 
     private async Task<string?> FormatAttributeAsync(
         AttributeDefinition def,
         Dictionary<string, AttributeValue> values,
-        Dictionary<string, LocationAttributeValue> locations,
         Dictionary<string, string> treeRoots,
         string entityId, string entityType,
         CancellationToken ct)
     {
-        // location：独立表
-        if (def.DataType == EavDataTypes.Location)
-        {
-            if (!locations.TryGetValue(def.AttributeId, out var loc)) return null;
-            var parts = new List<string>();
-            if (!string.IsNullOrEmpty(loc.Label)) parts.Add(loc.Label);
-            if (!string.IsNullOrEmpty(loc.Address)) parts.Add(loc.Address);
-            parts.Add($"({loc.Latitude:F4}, {loc.Longitude:F4})");
-            return string.Join(" ", parts);
-        }
-
         // property_tree：映射表，已挂载则显示根节点名（截断）
         if (def.DataType == EavDataTypes.PropertyTree)
             return treeRoots.TryGetValue(def.AttributeId, out var rootName)
@@ -466,7 +449,6 @@ public sealed class SubtreeService
             EavDataTypes.Time => v.ValueTime?.ToString("HH:mm:ss"),
 
             EavDataTypes.Json => FormatJson(v.ValueJsonb, 300),
-            EavDataTypes.File => FormatFile(v.ValueFileMeta),
 
             _ => null
         };

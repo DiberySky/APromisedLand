@@ -184,16 +184,9 @@ public sealed class SpaceNodeService
                 return new SpaceNodeDeleteResult(true,
                     "该节点仍有挂载的实体数据，无法删除。请先清空其全部实体数据。");
 
-            // EAV 属性值/位置值 = 节点自身数据（非外部引用）：级联删除，不拦截。
-            // 文件型属性值的孤儿对象由 OrphanedFileCleanupService 兜底清理。
+            // EAV 属性值 = 节点自身数据（非外部引用）：级联删除，不拦截。
             var attrValues = await _db.AttributeValues.Where(v => v.EntityId == id).ToListAsync(ct);
             _db.AttributeValues.RemoveRange(attrValues);
-            var locationValues = await _db.LocationAttributeValues.Where(l => l.EntityId == id).ToListAsync(ct);
-            _db.LocationAttributeValues.RemoveRange(locationValues);
-
-            // 类型声明（inode_entitytypes）不含业务数据，随宿主一并清理，避免孤儿声明
-            var declarations = await _db.InodeEntityTypes.Where(x => x.InodeId == id).ToListAsync(ct);
-            _db.InodeEntityTypes.RemoveRange(declarations);
 
             _db.SpaceNodes.Remove(host);
             _db.Nodes.Remove(node);

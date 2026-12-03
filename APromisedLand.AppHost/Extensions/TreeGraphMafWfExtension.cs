@@ -23,7 +23,7 @@ public static class TreeGraphMafWfExtension
     {
         // ─── 项目声明与固定端口 ────────────────────────────────────
         context.TreeGraphMafWfApi = builder
-            .AddProject<Projects.TreeGraph_MafWfApi>("TreeGraphMafWfApi")
+            .AddDotnetProject("TreeGraphMafWfApi", "../TreeGraph.MafWfApi/TreeGraph.MafWfApi.csproj")
             .WithHttpEndpoint(port: HttpPort, name: "http");
 
         // ─── 内部资源：链式 WireIfPresent ──────────────────────────

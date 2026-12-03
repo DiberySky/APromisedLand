@@ -1,5 +1,9 @@
 using APromisedLand.AppHost;
 using APromisedLand.AppHost.Extensions;
+using Aspire.Hosting;
+using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Eventing;
+using Aspire.Hosting.Lifecycle;
 using Microsoft.Extensions.Configuration;
 
 var builder = DistributedApplication.CreateBuilder(args);
@@ -7,6 +11,13 @@ var builder = DistributedApplication.CreateBuilder(args);
 var context = new AppHostResourceContext();
 
 TreeGraph();
+
+// ★ Aspire 17.0.0 的协调构建（AddDotnetProject）在 Windows 上也会注入 -mt（MSBuild 多线程），
+//   而 WebAssembly SDK 的 ReadWasmProps 使用自定义 TaskFactory，无法在进程外 TaskHost 执行，
+//   导致 TreeGraph.Blazor.Wasm 构建失败（microsoft/aspire#22430）。
+//   直接 builder.Eventing.Subscribe 会先于 DI 注册的订阅者触发，必须在所有扩展声明之后再注册，
+//   以保证我们的参数改写回调排在 Aspire 注入 -mt 的回调之后。
+builder.Services.AddEventingSubscriber<SingleThreadedDotnetBuildSubscriber>();
 
 // MafRagApi();
 //MafWorkFlowService();
@@ -241,4 +252,46 @@ void AddService()
 //     // builder.AddElasticKibana(context); // Kibana
 //     // builder.AddRabbitMq(context); // RabbitMQ
 //     // builder.AddBlazorWasm(context); // Blazor, BlazorGateway, BlazorWasmAppResource
+}
+
+/// <summary>标记协调构建资源已改为单线程 MSBuild（规避 WebAssembly SDK 自定义 TaskFactory 限制）。</summary>
+internal sealed class SingleThreadedBuildAnnotation : IResourceAnnotation
+{
+    public static SingleThreadedBuildAnnotation Instance { get; } = new();
+}
+
+/// <summary>
+/// 把 Aspire 协调构建资源上的 <c>-mt</c> 改写为 <c>-mt:false</c>。
+/// 通过 <see cref="IDistributedApplicationEventingSubscriber"/> 注册，确保订阅顺序位于
+/// Aspire 内置订阅者之后，从而在参数收集时覆盖其注入的多线程开关。
+/// </summary>
+internal sealed class SingleThreadedDotnetBuildSubscriber : IDistributedApplicationEventingSubscriber
+{
+    public Task SubscribeAsync(
+        IDistributedApplicationEventing eventing,
+        DistributedApplicationExecutionContext executionContext,
+        CancellationToken cancellationToken)
+    {
+        eventing.Subscribe<BeforeResourceStartedEvent>((evt, _ct) =>
+        {
+            if (evt.Resource is ExecutableResource { Command: "dotnet" } resource
+                && resource.Name.StartsWith("__dotnet-project-build", StringComparison.Ordinal)
+                && !resource.TryGetLastAnnotation<SingleThreadedBuildAnnotation>(out _))
+            {
+                resource.Annotations.Add(new CommandLineArgsCallbackAnnotation(args =>
+                {
+                    for (var i = 0; i < args.Count; i++)
+                    {
+                        if (args[i] is "-mt")
+                            args[i] = "-mt:false";
+                    }
+                }));
+                resource.Annotations.Add(SingleThreadedBuildAnnotation.Instance);
+            }
+
+            return Task.CompletedTask;
+        });
+
+        return Task.CompletedTask;
+    }
 }

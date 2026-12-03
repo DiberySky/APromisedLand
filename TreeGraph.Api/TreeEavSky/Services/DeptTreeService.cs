@@ -291,11 +291,6 @@ public class DeptTreeService(TreeGraphDbContext dbContext) : ITreeService<DeptTr
         if (hasEntities)
             throw new InvalidOperationException("该部门仍有挂载的实体数据，无法删除。请先清空其全部实体数据。");
 
-        var declarations = await dbContext.InodeEntityTypes
-            .Where(x => x.InodeId == nodeId)
-            .ToListAsync(cancellationToken);
-        dbContext.InodeEntityTypes.RemoveRange(declarations);
-
         dbContext.DeptTrees.Remove(node);
 
         var nodeRow = await dbContext.Nodes.FindAsync([nodeId], cancellationToken);

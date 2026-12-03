@@ -1,6 +1,8 @@
 @* BindingCreateDialog.razor — 为节点新建命名绑定（选实体类型 + 输入绑定名）。
    打开参数：NodeId / NodeName（宿主节点）、DialogContext（用途说明）。
-   提交后调用 POST /api/inode/{nodeId}/bindings 维护 node ↔ entityType 的 N:N 关系，
+   提交后调用 POST /api/inode/{nodeId}/bindings 创建一条绑定：
+   宿主 ↔ 绑定为 1:N，绑定 ↔ 实体数据（entityId）为 1:1，
+   同一宿主同一实体类型最多一条绑定。
    成功关闭并返回 CreatedBinding(BindingId, EntityType, Name)。 *@
 @using TreeGraph.Blazor.Shared.Common
 @using TreeGraph.Blazor.Shared.NodeEavSky.Services
@@ -28,7 +30,7 @@
         else if (_types.Count == 0)
         {
             <MudAlert Severity="Severity.Warning" Dense="true">
-                暂无可用属性定义，请先在「属性定义管理」中创建。
+                暂无可绑定的实体类型：该节点已绑定全部类型，或尚未创建任何实体类型。
             </MudAlert>
         }
         else
@@ -71,11 +73,17 @@
     /// <summary>提交按钮文字。</summary>
     [Parameter] public string SubmitText { get; set; } = "创建";
 
-    /// <summary>宿主节点 ID（node.Id，绑定的 N:N 关系一端）。</summary>
+    /// <summary>宿主节点 ID（node.Id，绑定归属的一端；一个宿主可有多条绑定）。</summary>
     [Parameter, EditorRequired] public string NodeId { get; set; } = default!;
 
     /// <summary>宿主节点名称（仅用于展示）。</summary>
     [Parameter] public string? NodeName { get; set; }
+
+    /// <summary>
+    /// 该宿主已绑定的实体类型。同一宿主同一类型只能有一份绑定，
+    /// 这些类型需从下拉中排除，避免选到后服务端报「该类型只能有一份」。
+    /// </summary>
+    [Parameter] public IReadOnlyCollection<string>? BoundEntityTypes { get; set; }
 
     private IReadOnlyList<EntityTypeSummaryDto> _types = [];
     private bool _loadingTypes = true;
@@ -94,7 +102,10 @@
     {
         try
         {
-            _types = await EavApi.ListEntityTypesAsync() ?? [];
+            var all = await EavApi.ListEntityTypesAsync() ?? [];
+            var bound = BoundEntityTypes?.ToHashSet(StringComparer.Ordinal)
+                        ?? new HashSet<string>(StringComparer.Ordinal);
+            _types = all.Where(t => !bound.Contains(t.EntityType)).ToList();
         }
         catch (Exception ex)
         {

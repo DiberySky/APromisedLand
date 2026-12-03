@@ -48,7 +48,6 @@ public class EntityVectorTests
             {
                 e.HasKey(x => x.ValueId);
                 e.Ignore(x => x.Attribute);
-                e.Ignore(x => x.ValueFileMeta);
                 e.Ignore(x => x.ValueJsonb);
             });
 

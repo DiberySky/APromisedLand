@@ -18,7 +18,7 @@ public static class MafRagApiExtension
     {
         // ─── 项目声明与固定端口 ────────────────────────────────────
         context.MafSampleApi = builder
-            .AddProject<Projects.MafRagApi>("MafRagApi")
+            .AddDotnetProject("MafRagApi", "../MafRagApi/MafRagApi.csproj")
             .WithHttpEndpoint(port: MafSampleApiHttpPort, name: "http");
 
         // ─── 内部资源：链式 WireIfPresent ──────────────────────────

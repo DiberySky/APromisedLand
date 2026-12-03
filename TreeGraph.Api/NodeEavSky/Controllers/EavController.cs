@@ -379,8 +379,6 @@ public class EavController : ControllerBase
             EavDataTypes.Time => TimeOnly.Parse(elem.GetString()!),
             EavDataTypes.String => elem.GetString(),
             EavDataTypes.Json => JsonDocument.Parse(elem.GetRawText()),
-            EavDataTypes.File => JsonDocument.Parse(elem.GetRawText()),
-            EavDataTypes.Location => EavRequestBodyConverter.ParseLocation(elem),
             EavDataTypes.PropertyTree => EavRequestBodyConverter.ParsePropertyTree(elem),
             _ => elem.GetString()
         };

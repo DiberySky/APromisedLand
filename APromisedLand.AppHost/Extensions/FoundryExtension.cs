@@ -9,7 +9,7 @@ public static class FoundryExtension
         AppHostResourceContext resourceContext)
     {
 
-        builder.AddProject<Projects.FoundryLocalService>("AIFoundryLocal")
+        builder.AddDotnetProject("AIFoundryLocal", "../FoundryLocalService/FoundryLocalService.csproj")
             .WithOtlpExporter();
 
         return builder;

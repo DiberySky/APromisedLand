@@ -6,13 +6,17 @@
 @namespace TreeGraph.Blazor.Shared.TreeEavSky.Nodes
 
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.FieldRenderers
 @using TreeGraph.Blazor.Shared.NodeEavSky.Services
+@using TreeGraph.Shared.NodeEavSky
 @using TreeGraph.Shared.NodeEavSky.Dtos
 @using System.Text.Json
 @using System.Threading
 
 @inject EavApiClient EavApi
 @inject MessageService Message
+@inject IDialogService DialogService
 
 <style>
     /* 属性绑定折叠面板：内容区及内部表单组件底色均设为纯黑 */
@@ -28,24 +32,70 @@
     }
 </style>
 
-<MudExpansionPanel Elevation="0" Outlined="true" Class="nbs-expansion mb-1"
-                   Expanded="false"
-                   ExpandIcon="@Icons.Material.Outlined.ExpandMore"
-                   CollapseIcon="@Icons.Material.Outlined.ExpandLess"
-                   ExpandedChanged="OnExpandedChanged">
-    <TitleContent>
+@if (Binding.Kind == EntityTypeKinds.File)
+{
+    @* 文件实体：与表格实例一致，普通汇总卡片 + 管理对话框，不再使用折叠面板 *@
+    var fileCount = FileCount;
+    <MudPaper Elevation="0" Outlined="true" Class="mb-1 pa-3">
         <MudStack Row AlignItems="AlignItems.Center">
-            <MudIcon Icon="@Icons.Material.Outlined.Link"
-                     Color="@(_entity is not null ? Color.Success : Color.Default)"
+            <MudIcon Icon="@Icons.Material.Outlined.Folder"
+                     Color="@(fileCount > 0 ? Color.Success : Color.Default)"
                      Size="Size.Small" />
             <MudText Typo="Typo.subtitle2">@Binding.Name</MudText>
+            <MudChip T="string" Size="Size.Small" Color="Color.Info">文件</MudChip>
+            <MudChip T="string" Size="Size.Small"
+                     Color="@(fileCount > 0 ? Color.Success : Color.Default)">
+                @($"{fileCount} 个")
+            </MudChip>
+            <MudSpacer />
+            <MudButton Variant="Variant.Text"
+                       Size="Size.Small"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Outlined.FolderOpen"
+                       OnClick="OpenFileManageAsync">
+                @(ReadOnly ? "查看文件" : "管理文件")
+            </MudButton>
         </MudStack>
-    </TitleContent>
-    <ChildContent>
-        @if (_loading)
-        {
-            <MudProgressLinear Indeterminate="true" />
-        }
+    </MudPaper>
+}
+else
+{
+    <MudExpansionPanel Elevation="0" Outlined="true" Class="nbs-expansion mb-1"
+                       Expanded="false"
+                       ExpandIcon="@Icons.Material.Outlined.ExpandMore"
+                       CollapseIcon="@Icons.Material.Outlined.ExpandLess"
+                       ExpandedChanged="OnExpandedChanged">
+        <TitleContent>
+            <MudStack Row AlignItems="AlignItems.Center">
+                <MudIcon Icon="@Icons.Material.Outlined.Link"
+                         Color="@(_entity is not null ? Color.Success : Color.Default)"
+                         Size="Size.Small" />
+                <MudText Typo="Typo.subtitle2">@Binding.Name</MudText>
+            </MudStack>
+        </TitleContent>
+        <ChildContent>
+            @if (_loading)
+            {
+                <MudProgressLinear Indeterminate="true" />
+            }
+            else if (IsPayloadKind)
+            {
+                @if (_entity is null)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
+                        绑定数据加载失败或已被删除。
+                    </MudAlert>
+                }
+                else
+                {
+                    <div class="pb-3">
+                        <LocationField DisplayName="@Binding.Name"
+                                       Value="@GetLocation("location")"
+                                       ValueChanged="SaveLocationAsync"
+                                       ReadOnly="@ReadOnly" />
+                    </div>
+                }
+            }
         else if (_schema is null || _schema.Count == 0)
         {
             <MudText Typo="Typo.caption" Color="Color.Secondary" Class="pb-3">
@@ -74,6 +124,7 @@
         }
     </ChildContent>
 </MudExpansionPanel>
+}
 
 @code {
     /// <summary>宿主节点 ID（iNode Id）。</summary>
@@ -94,6 +145,9 @@
     private DynamicForm? _form;
     private IReadOnlyList<AttributeSchemaDto>? _schema;
     private InodeBindingDetailDto? _entity;
+
+    /// <summary>文件 / 定位实体：不走 DynamicForm，直接渲染专用编辑器。</summary>
+    private bool IsPayloadKind => EntityTypeKinds.IsPayload(Binding.Kind);
     private DateTimeOffset? _updatedAt;
 
     private bool _loading;
@@ -117,7 +171,7 @@
         return Task.CompletedTask;
     }
 
-    protected override Task OnParametersSetAsync()
+    protected override async Task OnParametersSetAsync()
     {
         // 绑定被删除重建（BindingId 变化）时重置状态，等待再次展开加载
         if (_trackedBindingId is not null && Binding.BindingId != _trackedBindingId)
@@ -128,7 +182,9 @@
             _form = null;
         }
 
-        return Task.CompletedTask;
+        // 文件实体不走折叠面板，无展开事件可触发，需在此直接加载（汇总行依赖数量与规则）
+        if (Binding.Kind == EntityTypeKinds.File && !_loaded)
+            await ReloadAsync();
     }
 
     private async Task OnExpandedChanged(bool expanded)
@@ -157,16 +213,26 @@
         {
             _loading = true;
 
-            var schemaTask = EavApi.GetSchemaAsync(Binding.EntityType);
-            var entityTask = EavApi.GetInodeBindingAsync(InodeId, Binding.BindingId);
-            await Task.WhenAll(schemaTask, entityTask);
+            if (IsPayloadKind)
+            {
+                _schema = [];
+                _entity = await EavApi.GetInodeBindingAsync(InodeId, Binding.BindingId);
+                _pendingLoad = false;
+            }
+            else
+            {
+                var schemaTask = EavApi.GetSchemaAsync(Binding.EntityType);
+                var entityTask = EavApi.GetInodeBindingAsync(InodeId, Binding.BindingId);
+                await Task.WhenAll(schemaTask, entityTask);
 
-            _schema = schemaTask.Result ?? [];
-            _entity = entityTask.Result;
+                _schema = schemaTask.Result ?? [];
+                _entity = entityTask.Result;
+                _pendingLoad = true;
+            }
+
             _updatedAt = _entity?.UpdatedAt;
             _trackedBindingId = Binding.BindingId;
             _loaded = true;
-            _pendingLoad = true;
         }
         catch (Exception ex)
         {
@@ -184,6 +250,7 @@
     /// </summary>
     public async Task<bool> SubmitAsync()
     {
+        if (IsPayloadKind) return true;
         if (_form is null || _schema is null || _schema.Count == 0)
             return true;
         if (_entity is null) return true;
@@ -209,6 +276,119 @@
         catch (TaskCanceledException)
         {
             // 连续变化被后续变更取消，属正常
+        }
+    }
+
+    private JsonElement? GetJson(string key)
+        => _entity is not null
+           && _entity.Properties.TryGetValue(key, out var value)
+           && value.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined
+            ? value
+            : null;
+
+    private EavLocationValue? GetLocation(string key)
+    {
+        var elem = GetJson(key);
+        if (elem is not { ValueKind: JsonValueKind.Object } obj) return null;
+        if (!obj.TryGetProperty("latitude", out var la)
+            || la.ValueKind != JsonValueKind.Number) return null;
+        if (!obj.TryGetProperty("longitude", out var lo)
+            || lo.ValueKind != JsonValueKind.Number) return null;
+
+        return new EavLocationValue
+        {
+            Latitude = la.GetDouble(),
+            Longitude = lo.GetDouble(),
+            Label = obj.TryGetProperty("label", out var lb)
+                && lb.ValueKind == JsonValueKind.String ? lb.GetString() : null,
+            Address = obj.TryGetProperty("address", out var ad)
+                && ad.ValueKind == JsonValueKind.String ? ad.GetString() : null,
+            CoordinateSystem = obj.TryGetProperty("coordinateSystem", out var cs)
+                && cs.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(cs.GetString())
+                    ? cs.GetString()! : "gcj02"
+        };
+    }
+
+    /// <summary>当前文件数量（files 数组长度；旧单对象视为 1）。</summary>
+    private int FileCount
+    {
+        get
+        {
+            if (_entity is null || !_entity.Properties.TryGetValue("files", out var value))
+                return 0;
+            return value.ValueKind switch
+            {
+                JsonValueKind.Array => value.GetArrayLength(),
+                JsonValueKind.Object => 1,
+                _ => 0
+            };
+        }
+    }
+
+    /// <summary>打开文件列表管理对话框（上传 / 预览 / 下载 / 删除）。</summary>
+    private async Task OpenFileManageAsync()
+    {
+        if (_entity is null) return;
+
+        var parameters = new DialogParameters
+        {
+            { nameof(FileManageDialog.DisplayName), Binding.Name },
+            { nameof(FileManageDialog.Rule), _entity.ValidationRule ?? Binding.ValidationRule },
+            { nameof(FileManageDialog.Value), GetJson("files") },
+            { nameof(FileManageDialog.ReadOnly), ReadOnly },
+            { nameof(FileManageDialog.ValueChanged),
+              EventCallback.Factory.Create<JsonElement?>(this, SaveFileAsync) }
+        };
+
+        var dialog = await DialogService.ShowAsync<FileManageDialog>(
+            Binding.Name, parameters,
+            new DialogOptions
+            {
+                Position = DialogPosition.TopCenter,
+                MaxWidth = MaxWidth.Small,
+                FullWidth = true
+            });
+
+        await dialog.Result;
+        await ReloadAsync();
+    }
+
+    private Task SaveFileAsync(JsonElement? value)
+        => SavePayloadAsync(EntityTypeKinds.File, value);
+
+    private Task SaveLocationAsync(EavLocationValue? value)
+        => SavePayloadAsync(EntityTypeKinds.Location, value);
+
+    /// <summary>文件 / 定位实体即时保存到绑定 payload。</summary>
+    private async Task SavePayloadAsync(string kind, object? value)
+    {
+        if (_entity is null || ReadOnly) return;
+
+        var key = kind == EntityTypeKinds.File ? "files" : "location";
+        var payload = new Dictionary<string, object?> { [key] = value };
+
+        try
+        {
+            var (ok, error, current) = await EavApi.PatchInodeBindingAsync(
+                InodeId, Binding.BindingId, payload, _updatedAt);
+
+            if (ok)
+            {
+                Message.Success($"【{Binding.Name}】已保存");
+                await ReloadAsync();
+                if (OnDataSaved.HasDelegate)
+                    await OnDataSaved.InvokeAsync(Binding.EntityType);
+            }
+            else
+            {
+                if (current is not null) _updatedAt = current;
+                Message.Details("保存失败", error ?? "未知错误");
+            }
+        }
+        catch (Exception ex)
+        {
+            Message.Details("保存失败", ex.Message);
         }
     }
 

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TreeGraph.Persistence.Data;
@@ -136,7 +137,8 @@ public class EavEntityTypesController : ControllerBase
             statsMap.GetValueOrDefault(t.EntityType, 0),
             t.Kind,
             t.IsRecordTable,
-            t.HasTimeColumn));
+            t.HasTimeColumn,
+            ToElement(t.ValidationRule)));
 
         return Ok(result);
     }
@@ -159,7 +161,7 @@ public class EavEntityTypesController : ControllerBase
         return Ok(new EntityTypeDetailDto(
             t.EntityTypeId, t.EntityType, t.DisplayName, t.Description,
             t.DisplayOrder, t.CreatedAt, t.UpdatedAt, attrCount,
-            t.Kind, t.IsRecordTable, t.HasTimeColumn));
+            t.Kind, t.IsRecordTable, t.HasTimeColumn, ToElement(t.ValidationRule)));
     }
 
     // ============================================================
@@ -220,7 +222,9 @@ public class EavEntityTypesController : ControllerBase
             DisplayOrder = req.DisplayOrder,
             Kind = kind,
             IsRecordTable = isRecordTable,
-            HasTimeColumn = isRecordTable && req.HasTimeColumn
+            HasTimeColumn = isRecordTable && req.HasTimeColumn,
+            ValidationRule = kind == EntityTypeKinds.File
+                ? ToDocument(req.ValidationRule) : null
         };
         _db.EntityTypes.Add(entity);
 
@@ -272,6 +276,16 @@ public class EavEntityTypesController : ControllerBase
     private static string GenerateEntityTypeId()
         => "et_" + Guid.NewGuid().ToString("N")[..12];
 
+    /// <summary>jsonb 文档 → DTO 值（克隆隔离文档生命周期）。</summary>
+    private static JsonElement? ToElement(JsonDocument? doc)
+        => doc is null ? null : doc.RootElement.Clone();
+
+    /// <summary>DTO 值 → jsonb 文档；非对象视为无约束。</summary>
+    private static JsonDocument? ToDocument(JsonElement? element)
+        => element is { ValueKind: JsonValueKind.Object } e
+            ? JsonDocument.Parse(e.GetRawText())
+            : null;
+
     // ============================================================
     // 更新
     // ============================================================
@@ -286,6 +300,11 @@ public class EavEntityTypesController : ControllerBase
         if (req.DisplayName is not null) e.DisplayName = req.DisplayName.Trim();
         if (req.Description is not null) e.Description = req.Description;
         if (req.DisplayOrder is not null) e.DisplayOrder = req.DisplayOrder.Value;
+
+        // 文件约束仅对文件类型有效；null 表示清空
+        if (e.Kind == EntityTypeKinds.File)
+            e.ValidationRule = ToDocument(req.ValidationRule);
+
         e.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
         return NoContent();
@@ -320,16 +339,7 @@ public class EavEntityTypesController : ControllerBase
                 error = $"该实体类型已产生实体实例（{e.EntityType}），请先删除其实例数据"
             });
 
-        // 节点声明：上面两道已确认无属性、无绑定实例，此处残留的声明只是历史遗留
-        // （节点曾建过该类型实例后又删除，声明未随之清理）。
-        // 按实际引用结果处理：仍有绑定/实例时已在上面拒绝，否则直接清理残留声明再删除。
-        var staleDeclarations = await _db.InodeEntityTypes
-            .Where(d => d.EntityType == e.EntityType)
-            .ToListAsync(ct);
-        if (staleDeclarations.Count > 0)
-            _db.InodeEntityTypes.RemoveRange(staleDeclarations);
-
-        // 硬删除：物理移除类型定义（与残留声明同一事务提交）
+        // 硬删除：物理移除类型定义
         _db.EntityTypes.Remove(e);
         await _db.SaveChangesAsync(ct);
         return NoContent();

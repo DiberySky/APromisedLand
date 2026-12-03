@@ -1,5 +1,5 @@
-@* FileField.razor — EAV file 属性渲染器 *@
-@* 存储 JSON shape：docId/fileName/contentType/size/sha256/version/status *@
+@* FileField.razor — 文件实体绑定渲染器（一个绑定 = 一组文件） *@
+@* 存储 JSON shape：files: [{ docId/fileName/contentType/size/sha256/version/status }] *@
 @* ★ InputFile 必须始终在 DOM 中（d-none 切可见性），否则 Blazor WASM JS 侧文件注册表清空 *@
 @* ★ 上传流程委托给 UploadProgressDialog —— 对话框自己管进度/心跳/完成/取消 *@
 
@@ -8,126 +8,149 @@
 @inject TreeGraph.Blazor.Shared.Platform.IPlatformContext Platform
 @using TreeGraph.Blazor.Shared.FileStorageSky.Services
 @using TreeGraph.Blazor.Shared.Common
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
 @using TreeGraph.Shared.FileStorageSky.Contracts
 @using Microsoft.AspNetCore.Components.Forms
 
-@* InputFile 专用 wrapper：始终在 DOM 中，用 d-none 切可见性 *@
-<div class="@(ShowInputFile ? "" : "d-none")">
-    <label class="mud-button-root mud-button mud-button-filled mud-button-filled-size-medium
-                 mud-button-filled-primary mud-button-filled">
-        <InputFile OnChange="OnFileSelected" accept="@AcceptAttr" class="d-none" />
-        <span class="mud-button-label">@($"上传{Attr.DisplayName}")</span>
-    </label>
-    @if (Attr.IsRequired)
-    {
-        <MudText Typo="Typo.caption" Color="Color.Error">必填</MudText>
-    }
-    @if (!string.IsNullOrEmpty(_constraintHint))
-    {
-        <MudText Typo="Typo.caption" Color="Color.Secondary">@_constraintHint</MudText>
-    }
-</div>
-
-@if (_meta is null)
+@* InputFile 始终在 DOM 中（d-none）；可见上传入口由宿主通过 label[for] 触发 *@
+<InputFile id="@InputId" OnChange="OnFilesSelected" accept="@AcceptAttr" multiple class="d-none" />
+@if (Attr?.IsRequired == true && _items.Count == 0)
 {
-    @if (ReadOnly)
-    {
-        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-2">
-            @Attr.DisplayName：暂无文件
-        </MudText>
-    }
+    <MudText Typo="Typo.caption" Color="Color.Error" Class="mb-2">必填</MudText>
 }
-else
-{
-    <MudPaper Class="pa-2 mb-2" Elevation="0" Outlined="true">
-        <MudText Typo="Typo.body2">@_meta!.FileName</MudText>
-        <MudText Typo="Typo.caption" Color="Color.Secondary">
-            类型: @_meta!.ContentType | 大小: @FormatSize(_meta!.Size) | 版本: v@_meta!.Version
-        </MudText>
-        @if (!string.IsNullOrEmpty(_meta.Sha256))
-        {
-            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                SHA256: @(_meta.Sha256!.Length > 16 ? _meta.Sha256![..16] + "…" : _meta.Sha256)
-            </MudText>
-        }
-        <div class="d-flex gap-2 mt-2">
-            @if (CanPreview)
-            {
-                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Inherit"
-                           StartIcon="@Icons.Material.Outlined.Visibility"
-                           OnClick="OnPreviewAsync">预览</MudButton>
-            }
-            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Outlined.Download"
-                       OnClick="OnDownloadAsync">下载</MudButton>
+
+@* 列表呈现：一级仅 序号 / 文件名 / 操作；类型、大小、版本、SHA256 收进二级明细 *@
+<MudTable T="FileMeta" Items="_items" Dense="true" Hover="true"
+          Breakpoint="Breakpoint.None">
+    <HeaderContent>
+        <MudTh Style="width:56px">序号</MudTh>
+        <MudTh>文件名</MudTh>
+        <MudTh Style="white-space:nowrap;text-align:right">操作</MudTh>
+        @* 明细展开列：单独一列，窄列仅放图标 *@
+        <MudTh Style="width:28px;padding:0"></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd Class="mud-text-secondary">@(_items.IndexOf(context) + 1)</MudTd>
+        <MudTd>@context.FileName</MudTd>
+        <MudTd Style="white-space:nowrap;text-align:right;padding-right:4px">
+            <MudIconButton Icon="@Icons.Material.Outlined.Download" Size="Size.Small"
+                           Color="Color.Warning" Title="下载"
+                           OnClick="@(() => OnDownloadAsync(context))" />
             @if (!ReadOnly)
             {
-                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error"
-                           StartIcon="@Icons.Material.Outlined.Delete"
-                           OnClick="OnDeleteAsync">删除</MudButton>
+                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small"
+                               Color="Color.Error" Title="删除"
+                               OnClick="@(() => OnDeleteAsync(context))" />
             }
-        </div>
-    </MudPaper>
-}
+            @if (IsPreviewable(context))
+            {
+                <MudIconButton Icon="@Icons.Material.Outlined.Visibility" Size="Size.Small"
+                               Color="Color.Info" Title="预览"
+                               OnClick="@(() => OnPreviewAsync(context))" />
+            }
+        </MudTd>
+        <MudTd Style="width:28px;padding:0;text-align:center">
+            <MudIconButton Icon="@(IsExpanded(context)
+                                       ? Icons.Material.Outlined.ExpandLess
+                                       : Icons.Material.Outlined.ExpandMore)"
+                           Size="Size.Small"
+                           Color="Color.Info"
+                           Title="展开/收起明细"
+                           OnClick="@(() => ToggleExpand(context))" />
+        </MudTd>
+    </RowTemplate>
+    <ChildRowContent>
+        @if (IsExpanded(context))
+        {
+            <MudTr>
+                <td colspan="4" class="pa-0">
+                    <EavRowDetail Rows="BuildDetailRows(context)" />
+                </td>
+            </MudTr>
+        }
+    </ChildRowContent>
+    <NoRecordsContent>
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="py-4" Align="Align.Center">
+            @($"{Title}：暂无文件")
+        </MudText>
+    </NoRecordsContent>
+</MudTable>
+
 @if (_errorMessage is not null)
 {
     <MudText Typo="Typo.caption" Color="Color.Error" Class="mb-2">@_errorMessage</MudText>
 }
 
 @code {
-    [Parameter, EditorRequired] public AttributeSchemaDto Attr { get; set; } = null!;
+    /// <summary>属性模式下的 Schema；文件实体绑定模式可只传 DisplayName。</summary>
+    [Parameter] public AttributeSchemaDto? Attr { get; set; }
+
+    /// <summary>单独使用时展示的名称（文件实体绑定）。</summary>
+    [Parameter] public string? DisplayName { get; set; }
+
+    private string Title => DisplayName ?? Attr?.DisplayName ?? "文件";
+
+    /// <summary>文件列表（JSON 数组）；兼容旧的单对象值，读取时视为一项。</summary>
     [Parameter] public JsonElement? Value { get; set; }
     [Parameter] public EventCallback<JsonElement?> ValueChanged { get; set; }
     [Parameter] public bool ReadOnly { get; set; }
 
-    private FileMeta? _meta;
+    /// <summary>文件约束规则（文件实体绑定模式）；未传时回退 Attr.ValidationRule。</summary>
+    [Parameter] public JsonElement? Rule { get; set; }
+
+    /// <summary>InputFile 的 DOM id；宿主用 label[for] 触发文件选择。</summary>
+    [Parameter] public string? InputId { get; set; }
+
+    private JsonElement? EffectiveRule => Rule ?? Attr?.ValidationRule;
+
+    private readonly List<FileMeta> _items = new();
     private string? _errorMessage;
 
-    private bool ShowInputFile => !ReadOnly && _meta is null;
-
     /// <summary>InputFile accept：由属性 ValidationRule 派生；无约束为 */*。</summary>
-    private string AcceptAttr => FileConstraints.GetAcceptAttribute(Attr.ValidationRule) ?? "*/*";
-
-    /// <summary>上传区下方的约束提示（有约束时显示）。</summary>
-    private string? _constraintHint;
+    private string AcceptAttr => FileConstraints.GetAcceptAttribute(EffectiveRule) ?? "*/*";
 
     private static readonly JsonSerializerOptions WebJsonOpt = new(JsonSerializerDefaults.Web);
 
     protected override void OnParametersSet()
     {
-        // 重算约束提示（属性规则可能变化）
-        var allowed = FileConstraints.GetAllowedExtensions(Attr.ValidationRule);
-        var max = FileConstraints.GetMaxSizeBytes(Attr.ValidationRule);
-        var parts = new List<string>();
-        if (allowed.Length > 0)
-            parts.Add("允许类型：" + string.Join("、", allowed.Select(e => "." + e)));
-        if (max is { } m)
-            parts.Add($"最大 {FileConstraints.FormatSize(m)}");
-        _constraintHint = parts.Count > 0 ? string.Join("；", parts) : null;
-
-        if (Value is { ValueKind: JsonValueKind.Object } obj
-            && obj.TryGetProperty("docId", out var d)
-            && !string.IsNullOrWhiteSpace(d.GetString()))
+        // 解析 Value：数组 → 多项；旧单对象 → 一项
+        _items.Clear();
+        if (Value is { ValueKind: JsonValueKind.Array } arr)
         {
-            _meta = new FileMeta
+            foreach (var item in arr.EnumerateArray())
             {
-                DocId = d.GetString()!,
-                FileName = obj.TryGetProperty("fileName", out var fn) ? fn.GetString() ?? "" : "",
-                ContentType = obj.TryGetProperty("contentType", out var ct) ? ct.GetString() ?? "" : "",
-                Size = obj.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var s) ? s : 0,
-                Sha256 = obj.TryGetProperty("sha256", out var sh) ? sh.GetString() : null,
-                Version = obj.TryGetProperty("version", out var v) && v.TryGetInt32(out var vi) ? vi : 1,
-                Status = obj.TryGetProperty("status", out var st) ? st.GetString() ?? "active" : "active",
-            };
+                if (ToMeta(item) is { } meta) _items.Add(meta);
+            }
         }
-        else _meta = null;
+        else if (ToMeta(Value) is { } single)
+        {
+            _items.Add(single);
+        }
+    }
+
+    private static FileMeta? ToMeta(JsonElement? element)
+    {
+        if (element is not { ValueKind: JsonValueKind.Object } obj) return null;
+        if (!obj.TryGetProperty("docId", out var d)
+            || d.ValueKind != JsonValueKind.String
+            || string.IsNullOrWhiteSpace(d.GetString()))
+            return null;
+
+        return new FileMeta
+        {
+            DocId = d.GetString()!,
+            FileName = obj.TryGetProperty("fileName", out var fn) ? fn.GetString() ?? "" : "",
+            ContentType = obj.TryGetProperty("contentType", out var ct) ? ct.GetString() ?? "" : "",
+            Size = obj.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var s) ? s : 0,
+            Sha256 = obj.TryGetProperty("sha256", out var sh) ? sh.GetString() : null,
+            Version = obj.TryGetProperty("version", out var v) && v.TryGetInt32(out var vi) ? vi : 1,
+            Status = obj.TryGetProperty("status", out var st) ? st.GetString() ?? "active" : "active",
+        };
     }
 
     // ============================================================
     // 预览分类
     // ============================================================
-
-    private bool CanPreview => _meta is not null && IsPreviewable(_meta);
 
     private static bool IsPreviewable(FileMeta m)
     {
@@ -150,13 +173,12 @@ else
         };
     }
 
-    private async Task OnPreviewAsync()
+    private async Task OnPreviewAsync(FileMeta meta)
     {
-        if (_meta is null) return;
         var parameters = new DialogParameters
         {
             { nameof(FilePreviewDialog.FileMeta), new FilePreviewDialog.FilePreviewMeta(
-                _meta.DocId, _meta.FileName, _meta.ContentType, _meta.Version, _meta.Size) }
+                meta.DocId, meta.FileName, meta.ContentType, meta.Version, meta.Size) }
         };
         var options = DialogOptionsSky.FullScreen(maximizeButton: false);
         options.CloseOnEscapeKey = true;
@@ -164,69 +186,74 @@ else
     }
 
     // ============================================================
-    // 上传：开 UploadProgressDialog，等 DialogResult.Ok(FileMeta)
-    //     对话框自己管 Initiate → Heartbeat → Chunks → Complete → CloseWith
+    // 上传：可一次选多个文件，逐个走 UploadProgressDialog
     // ============================================================
 
-    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    private async Task OnFilesSelected(InputFileChangeEventArgs e)
     {
         _errorMessage = null;
+        var errors = new List<string>();
+        var added = false;
 
-        // 客户端预校验：扩展名 / 体积不匹配则直接提示，不进入上传流程
-        var errs = FileConstraints.Validate(e.File.Name, e.File.Size, Attr.ValidationRule);
-        if (errs.Count > 0)
+        foreach (var file in e.GetMultipleFiles(maximumFileCount: 50))
         {
-            _errorMessage = string.Join("；", errs);
-            return;
-        }
-
-        var request = new UploadProgressDialog.UploadRequest(e.File);
-        var parameters = new DialogParameters
-        {
-            { nameof(UploadProgressDialog.Request), request }
-        };
-        var options = new DialogOptionsEx
-        {
-            FullScreen = false, FullWidth = false, MaxWidth = MaxWidth.Small,
-            CloseButton = true, BackdropClick = false, CloseOnEscapeKey = true,
-            Position = DialogPosition.Center,
-        };
-        var dialogRef = await Dialog.ShowExAsync<UploadProgressDialog>(
-            string.Empty, parameters, options);
-        var result = await dialogRef.Result;
-
-        if (result?.Data is UploadProgressDialog.UploadDialogResult r)
-        {
-            if (r.Meta is not null)
+            // 客户端预校验：扩展名 / 体积不匹配则跳过该文件
+            var errs = FileConstraints.Validate(file.Name, file.Size, EffectiveRule);
+            if (errs.Count > 0)
             {
-                _meta = new FileMeta
+                errors.Add($"{file.Name}：{string.Join("；", errs)}");
+                continue;
+            }
+
+            var request = new UploadProgressDialog.UploadRequest(file);
+            var parameters = new DialogParameters
+            {
+                { nameof(UploadProgressDialog.Request), request }
+            };
+            var options = new DialogOptionsEx
+            {
+                FullScreen = false, FullWidth = false, MaxWidth = MaxWidth.Small,
+                CloseButton = true, BackdropClick = false, CloseOnEscapeKey = true,
+                Position = DialogPosition.Center,
+            };
+            var dialogRef = await Dialog.ShowExAsync<UploadProgressDialog>(
+                string.Empty, parameters, options);
+            var result = await dialogRef.Result;
+
+            if (result?.Data is UploadProgressDialog.UploadDialogResult r)
+            {
+                if (r.Meta is not null)
                 {
-                    DocId = r.Meta.DocId, FileName = r.Meta.FileName, ContentType = r.Meta.ContentType,
-                    Size = r.Meta.Size, Sha256 = r.Meta.Sha256, Version = r.Meta.Version, Status = r.Meta.Status,
-                };
-                var json = JsonSerializer.SerializeToElement(_meta, WebJsonOpt);
-                await ValueChanged.InvokeAsync(json);
+                    _items.Add(new FileMeta
+                    {
+                        DocId = r.Meta.DocId, FileName = r.Meta.FileName, ContentType = r.Meta.ContentType,
+                        Size = r.Meta.Size, Sha256 = r.Meta.Sha256, Version = r.Meta.Version, Status = r.Meta.Status,
+                    });
+                    added = true;
+                }
+                else if (r.Error is not null)
+                {
+                    errors.Add($"{file.Name}：{r.Error}");
+                }
             }
-            else if (r.Error is not null)
-            {
-                _errorMessage = r.Error;
-            }
+            // DialogResult.Cancel（用户取消）→ 不处理
         }
-        // DialogResult.Cancel（用户取消）→ 不处理
+
+        if (added) await EmitAsync();
+        if (errors.Count > 0) _errorMessage = string.Join("；", errors);
     }
 
     // ============================================================
     // 下载 / 删除
     // ============================================================
 
-    private async Task OnDownloadAsync()
+    private async Task OnDownloadAsync(FileMeta meta)
     {
-        if (_meta is null) return;
         _errorMessage = null;
         var parameters = new DialogParameters
         {
             { nameof(DownloadProgressDialog.Request), new DownloadProgressDialog.DownloadRequest(
-                _meta.DocId, _meta.Version, _meta.FileName, _meta.Size) }
+                meta.DocId, meta.Version, meta.FileName, meta.Size) }
         };
         var options = new DialogOptionsEx
         {
@@ -245,9 +272,8 @@ else
         // DialogResult.Cancel（用户取消）→ 不处理
     }
 
-    private async Task OnDeleteAsync()
+    private async Task OnDeleteAsync(FileMeta meta)
     {
-        if (_meta is null) return;
         var ok = await Dialog.ShowMessageBoxAsync("删除文件", "确认删除该文件？",
             yesText: "删除", cancelText: "取消");
         if (ok != true) return;
@@ -255,12 +281,41 @@ else
         _errorMessage = null;
         try
         {
-            var full = await FileStorage.GetFileByDocIdAsync(_meta.DocId, _meta.Version, CancellationToken.None);
-            if (full is not null) await FileStorage.DeleteFileAsync(full.Id, CancellationToken.None);
-            _meta = null;
-            await ValueChanged.InvokeAsync(null);
+            // 后端在 payload 更新提交后级联删除从列表移除的文件对象（失败由孤儿清理兜底）
+            _items.Remove(meta);
+            if (_expandedDocId == meta.DocId) _expandedDocId = null;
+            await EmitAsync();
         }
         catch (Exception ex) { _errorMessage = $"删除失败: {ex.Message}"; }
+    }
+
+    /// <summary>回写整个文件数组；清空时写 []，让服务端据此级联删除旧文件。</summary>
+    private Task EmitAsync()
+        => ValueChanged.InvokeAsync(JsonSerializer.SerializeToElement(_items, WebJsonOpt));
+
+    // ============================================================
+    // 二级明细（类型 / 大小 / 版本 / SHA256）
+    // ============================================================
+
+    /// <summary>当前展开明细的文件 DocId（同时只展开一行）。</summary>
+    private string? _expandedDocId;
+
+    private bool IsExpanded(FileMeta meta) => _expandedDocId == meta.DocId;
+
+    private void ToggleExpand(FileMeta meta)
+        => _expandedDocId = IsExpanded(meta) ? null : meta.DocId;
+
+    private static IReadOnlyList<(string Label, string Value)> BuildDetailRows(FileMeta meta)
+    {
+        var rows = new List<(string Label, string Value)>
+        {
+            ("类型", meta.ContentType),
+            ("大小", FormatSize(meta.Size)),
+            ("版本", $"v{meta.Version}"),
+        };
+        if (!string.IsNullOrEmpty(meta.Sha256))
+            rows.Add(("SHA256", meta.Sha256!));
+        return rows;
     }
 
     private static string FormatSize(long bytes) =>

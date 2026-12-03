@@ -44,7 +44,6 @@
     {
         _date = Value?.ToLocalTime().DateTime;
         JsonValue = Value is not null ? JsonSerializer.SerializeToElement(Value) : null;
-        StateHasChanged();
     }
 
     private void OnDateChanged(DateTime? value)

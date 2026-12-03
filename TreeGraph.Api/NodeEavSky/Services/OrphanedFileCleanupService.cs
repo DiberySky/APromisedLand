@@ -9,17 +9,16 @@ namespace TreeGraph.Api.NodeEavSky.Services;
 /// 孤儿文件清理后台服务。
 ///
 /// 核心算法：
-///   1. 查 EAV：遍历 attribute_values 中 DataType="file" 的值，
-///      从 value_file_meta (jsonb) 提取 docId → EavDocIds HashSet
+///   1. 查 EAV：遍历 binding_payload 中的 file 数据，
+///      从 payload.files[].docId 提取 docId → EavDocIds HashSet
 ///   2. 查 FileStorageApi：GET /Files/all-doc-ids → StorageDocIds HashSet
 ///   3. 差集 StorageDocIds - EavDocIds = 孤儿 docId
 ///   4. 逐个调 DELETE /Files/by-doc/{docId}（version=null，删最新版本）
 ///
 /// 触发场景：
 ///   - 级联删除失败（SaveChanges 后 FileStorageApi HTTP 超时）
-///   - 前端 FileField 直接调 DeleteFileAsync + ValueChanged(null)，
-///     但 FileStorageApi 删成功了，而 EAV 层 value_file_meta 没清（理论上不会，
-///     但如果用户在浏览器关闭前只完成了前一半，就会出现孤儿）
+///   - 前端 FileField 从列表移除文件并写回 payload，
+///     但 FileStorageApi 删除失败（仅 payload 已更新，二进制残留）
 ///
 /// 安全网：
 ///   - 每次只删差集，不会误删被引用的文件
@@ -93,27 +92,25 @@ public sealed class OrphanedFileCleanupService : BackgroundService
             var inventory = scope.ServiceProvider.GetRequiredService<IFileInventoryClient>();
             var deleter = scope.ServiceProvider.GetRequiredService<IFileStorageDeleter>();
 
-            // 1. EAV 侧：收集所有被引用的 docId
+            // 1. 绑定侧：收集所有被引用的 docId（文件实体数据存 binding_payload）
             var eavDocIds = new HashSet<string>();
-            var fileAttrIds = await db.AttributeCatalog
-                .Where(a => a.DataType == EavDataTypes.File)
-                .Select(a => a.AttributeId)
+            var payloads = await db.BindingPayloads
+                .Select(x => x.PayloadJson)
                 .ToListAsync(stoppingToken);
 
-            if (fileAttrIds.Count > 0)
+            foreach (var json in payloads)
             {
-                var fileValues = await db.AttributeValues
-                    .Where(v => fileAttrIds.Contains(v.AttributeId)
-                             && v.ValueFileMeta != null)
-                    .Select(v => v.ValueFileMeta!)
-                    .ToListAsync(stoppingToken);
-
-                foreach (var meta in fileValues)
+                try
                 {
-                    try
+                    using var doc = System.Text.Json.JsonDocument.Parse(json);
+                    if (!doc.RootElement.TryGetProperty("files", out var files)
+                        || files.ValueKind != System.Text.Json.JsonValueKind.Array)
+                        continue;
+                    foreach (var file in files.EnumerateArray())
                     {
-                        var root = meta.RootElement;
-                        if (root.TryGetProperty("docId", out var el)
+                        if (file.ValueKind != System.Text.Json.JsonValueKind.Object)
+                            continue;
+                        if (file.TryGetProperty("docId", out var el)
                             && el.ValueKind == System.Text.Json.JsonValueKind.String)
                         {
                             var id = el.GetString();
@@ -121,10 +118,10 @@ public sealed class OrphanedFileCleanupService : BackgroundService
                                 eavDocIds.Add(id);
                         }
                     }
-                    catch
-                    {
-                        // 损坏的 JSON，跳过
-                    }
+                }
+                catch
+                {
+                    // 损坏的 JSON，跳过
                 }
             }
 

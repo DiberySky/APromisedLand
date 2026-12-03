@@ -1,4 +1,5 @@
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Dotnet;
 using Microsoft.Extensions.Logging;
 
 namespace APromisedLand.AppHost.Extensions;
@@ -23,7 +24,7 @@ internal sealed record ExternalServiceBinding(
 
     public void Apply(
         IDistributedApplicationBuilder builder,
-        IResourceBuilder<ProjectResource> consumer,
+        IResourceBuilder<DotnetProjectResource> consumer,
         ILogger logger)
     {
         if (Resource is null)

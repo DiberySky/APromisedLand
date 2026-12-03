@@ -28,7 +28,7 @@ public class AttributeValueConfiguration : IEntityTypeConfiguration<AttributeVal
         e.Property(x => x.ValueDatetime).HasColumnName("value_datetime").HasColumnType("timestamptz");
         e.Property(x => x.ValueDateOnly).HasColumnName("value_dateonly").HasColumnType("date");
         e.Property(x => x.ValueTime).HasColumnName("value_time").HasColumnType("time(0)");
-        e.Property(x => x.ValueFileMeta).HasColumnName("value_file_meta").HasColumnType("jsonb");
+        
         e.Property(x => x.ValueJsonb).HasColumnName("value_jsonb").HasColumnType("jsonb");
         e.Property(x => x.CreatedAt).HasColumnName("created_at");
         e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
@@ -62,10 +62,6 @@ public class AttributeValueConfiguration : IEntityTypeConfiguration<AttributeVal
         e.HasIndex(x => x.ValueJsonb)
             .HasDatabaseName("ix_av_jsonb").HasMethod("GIN")
             .HasFilter("value_jsonb IS NOT NULL");
-        e.HasIndex(x => x.ValueFileMeta)
-            .HasDatabaseName("ix_av_file_meta").HasMethod("GIN")
-            .HasFilter("value_file_meta IS NOT NULL");
-
         e.HasOne(x => x.Attribute).WithMany()
             .HasForeignKey(x => x.AttributeId).OnDelete(DeleteBehavior.Restrict);
     }

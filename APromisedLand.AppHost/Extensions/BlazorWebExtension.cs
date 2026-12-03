@@ -8,7 +8,7 @@ public static class BlazorWebExtension
         AppHostResourceContext resourceContext)
     {
         var blazorApp = builder
-            .AddProject<Projects.DiberyBlazorWebSky>("BlazorWeb")
+            .AddDotnetProject("BlazorWeb", "../DiberyBlazorWebSky/DiberyBlazorWebSky.csproj")
             .WithExternalHttpEndpoints()
             .WithOtlpExporter();
 

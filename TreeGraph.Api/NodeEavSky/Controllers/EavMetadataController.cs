@@ -250,8 +250,7 @@ public class EavMetadataController : ControllerBase
 
         // 子项为空方可删除本项（不采用级联删除）：该属性已产生实例数据时拒绝
         var hasValues = await _db.AttributeValues.AnyAsync(v => v.AttributeId == id, ct);
-        var hasLocations = await _db.LocationAttributeValues.AnyAsync(l => l.AttributeId == id, ct);
-        if (hasValues || hasLocations)
+        if (hasValues)
             return BadRequest(new { error = "该属性已产生实例数据，无法删除。请先清空该属性的全部数据。" });
 
         _db.AttributeCatalog.Remove(def);

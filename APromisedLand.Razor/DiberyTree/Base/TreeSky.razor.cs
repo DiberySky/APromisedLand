@@ -30,11 +30,7 @@ public partial class TreeSky<TItem>
     {
         try
         {
-            StateHasChanged();
-
             _items = await LoadInitialDataAsync();
-
-            StateHasChanged();
 
             SetSelected();
 

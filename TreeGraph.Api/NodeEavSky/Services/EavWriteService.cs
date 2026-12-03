@@ -126,19 +126,15 @@ public class EavWriteService
         // ---- 1. 乐观锁检测（用 UtcDateTime 语义比较）----
         if (expectedUpdatedAt is { } expected)
         {
-            // ★ 位置值存独立表 location_attribute_values，UpdatedAt 上界需合并两表。
             var currentMaxValues = await _db.AttributeValues
                 .Where(v => v.EntityId == entityId)
                 .MaxAsync(v => (DateTimeOffset?)v.UpdatedAt, ct);
-            var currentMaxLocations = await _db.LocationAttributeValues
-                .Where(l => l.EntityId == entityId)
-                .MaxAsync(l => (DateTimeOffset?)l.UpdatedAt, ct);
             // property_tree 挂载/卸载也改变实体状态：合并映射表 CreatedAt 上界
             var currentMaxTreeRoots = await _db.EavTreeRoots
                 .Where(x => x.EntityId == entityId)
                 .MaxAsync(x => (DateTimeOffset?)x.CreatedAt, ct);
             DateTimeOffset? currentMax = null;
-            foreach (var m in new[] { currentMaxValues, currentMaxLocations, currentMaxTreeRoots })
+            foreach (var m in new[] { currentMaxValues, currentMaxTreeRoots })
             {
                 if (m is { } v && (currentMax is null || v > currentMax)) currentMax = v;
             }
@@ -187,20 +183,8 @@ public class EavWriteService
             .ToListAsync(ct);
         var existingMap = existing.ToDictionary(v => v.AttributeId);
 
-        // location 类型值存独立表，单独加载已存在的坐标点
-        var existingLocations = await _db.LocationAttributeValues
-            .Where(l => l.EntityId == entityId)
-            .ToListAsync(ct);
-        var existingLocationMap = existingLocations.ToDictionary(l => l.AttributeId);
-
         var audits = new List<AttributeAuditLog>();
         var now = DateTimeOffset.UtcNow;
-
-        // ★ 待级联删除的 file 对象：收集所有即将被"删除"或"替换"的旧 file 值 docId/version
-        // 在 SaveChanges 成功后统一调 FileStorageApi DELETE（最终一致性）。
-        // 为什么 SaveChanges 之后：DB 提交失败时文件还在也没关系——防僵尸文件是单向的（删 DB 后删文件），
-        //   反向（删文件后 DB 回滚）会导致数据丢失。
-        var pendingFileDeletes = new List<(string DocId, int? Version)>();
 
         // ---- 3. 处理显式提供的值 ----
         foreach (var (name, rawValue) in values)
@@ -213,14 +197,6 @@ public class EavWriteService
             {
                 valueToWrite = _optionSetCache.GetSet(osid)
                     .Items.FirstOrDefault(i => i.IsDefault)?.Value;
-            }
-
-            // location 走独立坐标表，显式 null 同样表示删除该坐标点
-            if (def.DataType == EavDataTypes.Location)
-            {
-                ApplyLocation(entityId, def, valueToWrite,
-                    existingLocationMap, audits, changedBy, correlationId, now);
-                continue;
             }
 
             // property_tree：容器型，值不落 attribute_values，挂载关系走 eav_tree_roots 映射表。
@@ -239,11 +215,6 @@ public class EavWriteService
             {
                 if (existingValue is not null)
                 {
-                    // ★ 路径 A：显式 null 删除 file 值 → 收集级联删除目标
-                    if (def.DataType == EavDataTypes.File
-                        && TryExtractFileDocId(existingValue.ValueFileMeta, out var docIdA, out var verA))
-                        pendingFileDeletes.Add((docIdA, verA));
-
                     _db.AttributeValues.Remove(existingValue);
                     audits.Add(CreateAudit(entityId, def,
                         SerializeForAudit(existingValue, def), null, "Delete",
@@ -278,15 +249,6 @@ public class EavWriteService
                 var newSerialized = SerializeForAudit(existingValue, def);
                 if (oldSerialized != newSerialized)
                 {
-                    // ★ 路径 C：file 值被替换且内容变化 → 收集旧 file 的级联删除目标
-                    if (def.DataType == EavDataTypes.File
-                        && TryExtractFileDocId(
-                            // ClearValueColumns 已清了 ValueFileMeta，需要从 oldSerialized 反解 docId
-                            // 但 oldSerialized 是 GetRawText()（纯 JSON 原文），可直接 parse
-                            TryParseFileMetaFromAudit(oldSerialized),
-                            out var docIdC, out var verC))
-                        pendingFileDeletes.Add((docIdC, verC));
-
                     audits.Add(CreateAudit(entityId, def,
                         oldSerialized, newSerialized, "Update",
                         changedBy, correlationId, now));
@@ -301,17 +263,6 @@ public class EavWriteService
             {
                 if (values.ContainsKey(def.AttributeName)) continue;
 
-                // location 未提供：删除独立坐标表中的坐标点
-                if (def.DataType == EavDataTypes.Location)
-                {
-                    if (existingLocationMap.ContainsKey(def.AttributeId))
-                    {
-                        ApplyLocation(entityId, def, null,
-                            existingLocationMap, audits, changedBy, correlationId, now);
-                    }
-                    continue;
-                }
-
                 // property_tree 未提供：卸载（有子节点守卫拒删，空树连根清除）
                 if (def.DataType == EavDataTypes.PropertyTree)
                 {
@@ -322,11 +273,6 @@ public class EavWriteService
 
                 if (existingMap.TryGetValue(def.AttributeId, out var oldVal))
                 {
-                    // ★ 路径 B：fullReplace 删除 file 值 → 收集级联删除目标
-                    if (def.DataType == EavDataTypes.File
-                        && TryExtractFileDocId(oldVal.ValueFileMeta, out var docIdB, out var verB))
-                        pendingFileDeletes.Add((docIdB, verB));
-
                     _db.AttributeValues.Remove(oldVal);
                     audits.Add(CreateAudit(entityId, def,
                         SerializeForAudit(oldVal, def), null, "Delete",
@@ -338,74 +284,7 @@ public class EavWriteService
         _db.AttributeAuditLogs.AddRange(audits);
         await _db.SaveChangesAsync(ct);
 
-        // ★ 请求事务提交成功后：统一级联删除 FileStorageApi 中的孤儿文件对象
-        if (pendingFileDeletes.Count > 0)
-        {
-            await _requestTransaction.AfterCommitAsync(async cleanupCt =>
-            {
-                try
-                {
-                    var distinct = pendingFileDeletes
-                        .GroupBy(x => (x.DocId, x.Version))
-                        .Select(g => g.Key)
-                        .ToList();
-
-                    _logger.LogInformation(
-                        "EAV SaveCore 级联删除 {Count} 个文件对象：entityId={EntityId}, entityType={EntityType}",
-                        distinct.Count, entityId, entityType);
-
-                    await _fileDeleter.DeleteBatchAsync(distinct, cleanupCt);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex,
-                        "EAV SaveCore 级联删除失败，将留后台补偿：entityId={EntityId}", entityId);
-                }
-            }, ct);
         }
-    }
-
-    // ─────────────────────────────────────────────────────────
-    // 级联删除辅助方法
-    // ─────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// 从 value_file_meta JSON 里提取 docId + version。
-    /// 返回 false 表示该 file 值无法解析（不应级联删除）。
-    /// </summary>
-    private static bool TryExtractFileDocId(
-        JsonDocument? doc, out string docId, out int? version)
-    {
-        docId = "";
-        version = null;
-        if (doc is null) return false;
-
-        var root = doc.RootElement;
-        if (!root.TryGetProperty("docId", out var docIdEl)
-            || docIdEl.ValueKind != JsonValueKind.String) return false;
-
-        docId = docIdEl.GetString()!;
-        if (string.IsNullOrWhiteSpace(docId)) return false;
-
-        if (root.TryGetProperty("version", out var verEl)
-            && verEl.ValueKind == JsonValueKind.Number
-            && verEl.TryGetInt32(out var v))
-            version = v;
-
-        return true;
-    }
-
-    /// <summary>
-    /// 从审计序列化原文（GetRawText）反解析出 JsonDocument。
-    /// 供 "替换路径 C" 使用——此时 ClearValueColumns 已清了 ValueFileMeta 字段，
-    /// 必须从审计用的 oldSerialized 字符串里解析 docId。
-    /// </summary>
-    private static JsonDocument? TryParseFileMetaFromAudit(string? rawJson)
-    {
-        if (string.IsNullOrWhiteSpace(rawJson)) return null;
-        try { return JsonDocument.Parse(rawJson); }
-        catch { return null; }
-    }
 
     /// <summary>
     /// property_tree：值不落 attribute_values，挂载关系存 eav_tree_roots 映射表
@@ -549,87 +428,6 @@ public class EavWriteService
                 { new(attributeName, "属性树存在子节点，不能删除；请先清空树内容") });
     }
 
-    /// <summary>
-    /// location 类型独立坐标表的 upsert / delete，并写审计。
-    /// value 为 null 表示删除坐标点；与 AttributeValue 写入在同一 SaveChanges 事务提交。
-    /// </summary>
-    private void ApplyLocation(
-        string entityId, AttributeDefinition def, object? value,
-        Dictionary<string, LocationAttributeValue> existingMap,
-        List<AttributeAuditLog> audits,
-        string changedBy, string? correlationId, DateTimeOffset now)
-    {
-        existingMap.TryGetValue(def.AttributeId, out var oldLoc);
-
-        if (value is null)
-        {
-            if (oldLoc is not null)
-            {
-                _db.LocationAttributeValues.Remove(oldLoc);
-                existingMap.Remove(def.AttributeId);
-                audits.Add(CreateAudit(entityId, def,
-                    SerializeLocation(oldLoc), null, "Delete",
-                    changedBy, correlationId, now));
-            }
-            return;
-        }
-
-        if (value is not EavLocationValue loc)
-            throw new InvalidOperationException("location 值类型错误");
-
-        var cs = string.IsNullOrWhiteSpace(loc.CoordinateSystem)
-            ? "gcj02" : loc.CoordinateSystem;
-
-        if (oldLoc is null)
-        {
-            var row = new LocationAttributeValue
-            {
-                EntityId = entityId,
-                AttributeId = def.AttributeId,
-                Latitude = loc.Latitude,
-                Longitude = loc.Longitude,
-                Label = loc.Label,
-                Address = loc.Address,
-                CoordinateSystem = cs,
-                CreatedAt = now,
-                UpdatedAt = now
-            };
-            _db.LocationAttributeValues.Add(row);
-            existingMap[def.AttributeId] = row;
-            audits.Add(CreateAudit(entityId, def,
-                null, SerializeLocation(row), "Insert",
-                changedBy, correlationId, now));
-        }
-        else
-        {
-            var oldJson = SerializeLocation(oldLoc);
-            oldLoc.Latitude = loc.Latitude;
-            oldLoc.Longitude = loc.Longitude;
-            oldLoc.Label = loc.Label;
-            oldLoc.Address = loc.Address;
-            oldLoc.CoordinateSystem = cs;
-            oldLoc.UpdatedAt = now;
-
-            var newJson = SerializeLocation(oldLoc);
-            if (oldJson != newJson)
-            {
-                audits.Add(CreateAudit(entityId, def,
-                    oldJson, newJson, "Update",
-                    changedBy, correlationId, now));
-            }
-        }
-    }
-
-    private static string SerializeLocation(LocationAttributeValue l) =>
-        JsonSerializer.Serialize(new
-        {
-            latitude = l.Latitude,
-            longitude = l.Longitude,
-            label = l.Label,
-            address = l.Address,
-            coordinateSystem = l.CoordinateSystem
-        });
-
     private void SetTypedValue(
         AttributeValue target, AttributeDefinition def, object? value)
     {
@@ -683,11 +481,6 @@ public class EavWriteService
                     ? t
                     : TimeOnly.Parse(value.ToString()!, CultureInfo.InvariantCulture);
                 break;
-            case EavDataTypes.File:
-                target.ValueFileMeta = value is JsonDocument fd
-                    ? fd
-                    : JsonDocument.Parse(JsonSerializer.Serialize(value));
-                break;
             case EavDataTypes.Json:
                 target.ValueJsonb = value is JsonDocument jd
                     ? jd
@@ -706,7 +499,6 @@ public class EavWriteService
         v.ValueDatetime = null;
         v.ValueDateOnly = null;
         v.ValueTime = null;
-        v.ValueFileMeta = null;
         v.ValueJsonb = null;
     }
 
@@ -744,7 +536,6 @@ public class EavWriteService
             EavDataTypes.Datetime => v.ValueDatetime?.ToString("o"),
             EavDataTypes.Date => v.ValueDateOnly?.ToString("yyyy-MM-dd"),
             EavDataTypes.Time => v.ValueTime?.ToString("HH:mm:ss"),
-            EavDataTypes.File => v.ValueFileMeta?.RootElement.GetRawText(),
             EavDataTypes.Json => v.ValueJsonb?.RootElement.GetRawText(),
             _ => null
         };
@@ -796,16 +587,11 @@ public class EavWriteService
         var hasValues = await _db.AttributeValues
             .AnyAsync(v => v.EntityId == entityId, ct);
 
-        var hasLocations = await _db.LocationAttributeValues
-            .AnyAsync(l => l.EntityId == entityId, ct);
-
         var hasTreeRoots = await _db.EavTreeRoots
             .AnyAsync(x => x.EntityId == entityId, ct);
 
-        if (!hasValues && !hasLocations && !hasTreeRoots)
+        if (!hasValues && !hasTreeRoots)
             return false;
-
-        List<(string DocId, int? Version)> pendingFileDeletes = new();
 
         // 删除、审计与后续事件由请求级中间件纳入同一事务。
         {
@@ -820,15 +606,6 @@ public class EavWriteService
             {
                 var definitions = _attrCache.GetDefinitions(entityType)
                     .ToDictionary(d => d.AttributeId);
-
-                // ★ 收集待级联删除的 file 对象（RemoveRange 前从旧值提取）
-                foreach (var v in values)
-                {
-                    if (!definitions.TryGetValue(v.AttributeId, out var def)) continue;
-                    if (def.DataType == EavDataTypes.File
-                        && TryExtractFileDocId(v.ValueFileMeta, out var docId, out var ver))
-                        pendingFileDeletes.Add((docId, ver));
-                }
 
                 var audits = new List<AttributeAuditLog>(values.Count);
                 foreach (var v in values)
@@ -897,60 +674,7 @@ public class EavWriteService
                 _db.AttributeAuditLogs.AddRange(ptAudits);
             }
 
-            // 删除位置坐标点（独立表）并写审计
-            var locations = await _db.LocationAttributeValues
-                .Where(l => l.EntityId == entityId)
-                .ToListAsync(ct);
-            if (locations.Count > 0)
-            {
-                var locDefs = _attrCache.GetDefinitions(entityType)
-                    .ToDictionary(d => d.AttributeId);
-                var locAudits = new List<AttributeAuditLog>(locations.Count);
-                foreach (var l in locations)
-                {
-                    if (!locDefs.TryGetValue(l.AttributeId, out var def)) continue;
-                    locAudits.Add(new AttributeAuditLog
-                    {
-                        EntityId = entityId,
-                        AttributeId = def.AttributeId,
-                        AttributeName = def.AttributeName,
-                        OldValue = SerializeLocation(l),
-                        NewValue = null,
-                        ChangeType = "Delete",
-                        ChangedBy = changedBy,
-                        ChangedAt = now,
-                        CorrelationId = correlationId
-                    });
-                }
-                _db.AttributeAuditLogs.AddRange(locAudits);
-            }
-            _db.LocationAttributeValues.RemoveRange(locations);
-
             await _db.SaveChangesAsync(ct);
-        }
-
-        // ★ 请求事务提交成功后：级联删除 FileStorageApi 中的孤儿文件对象
-        if (pendingFileDeletes.Count > 0)
-        {
-            await _requestTransaction.AfterCommitAsync(async cleanupCt =>
-            {
-                try
-                {
-                    var distinct = pendingFileDeletes
-                        .GroupBy(x => (x.DocId, x.Version))
-                        .Select(g => g.Key)
-                        .ToList();
-                    _logger.LogInformation(
-                        "DeleteEntity 级联删除 {Count} 个文件对象：entityId={EntityId}, entityType={EntityType}",
-                        distinct.Count, entityId, entityType);
-                    await _fileDeleter.DeleteBatchAsync(distinct, cleanupCt);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex,
-                        "DeleteEntity 级联删除失败，将留后台补偿：entityId={EntityId}", entityId);
-                }
-            }, ct);
         }
 
         return true;
@@ -985,14 +709,7 @@ public class EavWriteService
             .Distinct()
             .ToListAsync(ct);
 
-        var hasLocations = await _db.LocationAttributeValues
-            .Where(l => requested.Contains(l.EntityId))
-            .Select(l => l.EntityId)
-            .Distinct()
-            .ToListAsync(ct);
-
-        var existingSet = hasValues.Union(hasLocations)
-            .ToHashSet();
+        var existingSet = hasValues.ToHashSet();
         var toDelete = requested.Where(id => existingSet.Contains(id)).ToList();
         var notFound = requested.Where(id => !existingSet.Contains(id)).ToList();
 
@@ -1001,7 +718,6 @@ public class EavWriteService
                 Array.Empty<string>(), notFound, 0);
 
         int totalAttributesDeleted = 0;
-        var pendingFileDeletes = new List<(string DocId, int? Version)>();
 
         // 批量删除、审计与后续事件由请求级中间件纳入同一事务。
         {
@@ -1017,15 +733,6 @@ public class EavWriteService
             {
                 var definitions = _attrCache.GetDefinitions(entityType)
                     .ToDictionary(d => d.AttributeId);
-
-                // ★ 批量收集待级联删除的 file 对象
-                foreach (var v in values)
-                {
-                    if (!definitions.TryGetValue(v.AttributeId, out var def)) continue;
-                    if (def.DataType != EavDataTypes.File) continue;
-                    if (TryExtractFileDocId(v.ValueFileMeta, out var docId, out var ver))
-                        pendingFileDeletes.Add((docId, ver));
-                }
 
                 var audits = new List<AttributeAuditLog>(values.Count);
                 foreach (var v in values)
@@ -1052,60 +759,7 @@ public class EavWriteService
             // 3. 删除属性值
             _db.AttributeValues.RemoveRange(values);
 
-            // 3b. 删除位置坐标点（独立表）并写审计
-            var locations = await _db.LocationAttributeValues
-                .Where(l => toDelete.Contains(l.EntityId))
-                .ToListAsync(ct);
-            if (locations.Count > 0)
-            {
-                var locDefs = _attrCache.GetDefinitions(entityType)
-                    .ToDictionary(d => d.AttributeId);
-                var locAudits = new List<AttributeAuditLog>(locations.Count);
-                foreach (var l in locations)
-                {
-                    if (!locDefs.TryGetValue(l.AttributeId, out var def)) continue;
-                    locAudits.Add(new AttributeAuditLog
-                    {
-                        EntityId = l.EntityId,
-                        AttributeId = def.AttributeId,
-                        AttributeName = def.AttributeName,
-                        OldValue = SerializeLocation(l),
-                        NewValue = null,
-                        ChangeType = "Delete",
-                        ChangedBy = changedBy,
-                        ChangedAt = now,
-                        CorrelationId = correlationId
-                    });
-                }
-                _db.AttributeAuditLogs.AddRange(locAudits);
-            }
-            _db.LocationAttributeValues.RemoveRange(locations);
-
             await _db.SaveChangesAsync(ct);
-        }
-
-        // ★ 批量删除请求事务提交成功后：级联删除 FileStorageApi 中的孤儿文件对象
-        if (pendingFileDeletes.Count > 0)
-        {
-            await _requestTransaction.AfterCommitAsync(async cleanupCt =>
-            {
-                try
-                {
-                    var distinct = pendingFileDeletes
-                        .GroupBy(x => (x.DocId, x.Version))
-                        .Select(g => g.Key)
-                        .ToList();
-                    _logger.LogInformation(
-                        "DeleteEntities 级联删除 {Count} 个文件对象：entityType={EntityType}, entityCount={EntityCount}",
-                        distinct.Count, entityType, toDelete.Count);
-                    await _fileDeleter.DeleteBatchAsync(distinct, cleanupCt);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex,
-                        "DeleteEntities 级联删除失败，将留后台补偿：entityType={EntityType}", entityType);
-                }
-            }, ct);
         }
 
         return new BatchDeleteResult(toDelete, notFound, totalAttributesDeleted);

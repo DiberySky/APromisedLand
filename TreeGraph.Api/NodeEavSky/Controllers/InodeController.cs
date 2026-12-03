@@ -14,7 +14,8 @@ namespace TreeGraph.Api.NodeEavSky.Controllers;
 /// iNode 聚合端点。
 ///
 /// 定位方式：
-///   - 声明：/api/inode/{inodeId}/types/{entityType}
+///   - 类型卡片：/api/inode/{inodeId}/types
+///   - 绑定：/api/inode/{inodeId}/bindings
 ///   - 绑定：/api/inode/{inodeId}/bindings/{bindingId}
 ///
 /// 命名绑定：每条绑定（binding_id + name）拥有自己的一条私有 EAV 数据，
@@ -50,13 +51,12 @@ public class InodeController : ControllerBase
     // ============================================================
 
     /// <summary>
-    /// 列出该 iNode 下所有类型卡片（声明的 + 未声明的但全局可用的）。
+    /// 列出全部实体类型卡片，并附带该 iNode 上各类型的绑定情况。
     /// </summary>
     [HttpGet("types")]
     public async Task<IActionResult> ListTypes(
         string inodeId, CancellationToken ct)
     {
-        var declarations = await _inodeEntities.ListDeclarationsAsync(inodeId, ct);
         var bindings = await _inodeEntities.ListBindingsAsync(inodeId, ct);
         var bindingsByType = bindings
             .GroupBy(m => m.EntityType)
@@ -64,15 +64,15 @@ public class InodeController : ControllerBase
 
         // 全局类型（直接查 entity_type_catalog）
         var globalTypes = await _db.EntityTypes
+            .OrderBy(t => t.EntityType)
             .ToListAsync(ct);
 
         var cards = new List<InodeTypeCardDto>();
 
-        foreach (var decl in declarations)
+        foreach (var gt in globalTypes)
         {
-            var typeBindings = bindingsByType.GetValueOrDefault(decl.EntityType);
+            var typeBindings = bindingsByType.GetValueOrDefault(gt.EntityType);
             var bindingCount = typeBindings?.Count ?? 0;
-            var gt = globalTypes.FirstOrDefault(t => t.EntityType == decl.EntityType);
 
             // 实体最近更新时间（取该类型下所有绑定实体的最大值）
             DateTimeOffset? entityUpdatedAt = null;
@@ -91,60 +91,20 @@ public class InodeController : ControllerBase
             }
 
             cards.Add(new InodeTypeCardDto(
-                decl.EntityType,
-                HostTypeCatalog.DisplayNameOrSelf(decl.EntityType, gt?.DisplayName),
-                gt?.EntityTypeId,
-                gt?.Description,
-                Declared: true,
+                gt.EntityType,
+                HostTypeCatalog.DisplayNameOrSelf(gt.EntityType, gt.DisplayName),
+                gt.EntityTypeId,
+                gt.Description,
                 HasEntity: bindingCount > 0,
                 EntityUpdatedAt: entityUpdatedAt,
-                BindingCount: gt?.Kind == EntityTypeKinds.Table && typeBindings is { Count: > 0 }
+                BindingCount: gt.Kind == EntityTypeKinds.Table && typeBindings is { Count: > 0 }
                     ? await _db.TableRows.CountAsync(
                         x => x.TableEntityId == typeBindings[0].EntityId, ct)
                     : bindingCount,
-                Kind: gt?.Kind ?? EntityTypeKinds.Manual));
+                Kind: gt.Kind ?? EntityTypeKinds.Manual));
         }
 
         return Ok(cards);
-    }
-
-    [HttpPost("types/{entityType}")]
-    public async Task<IActionResult> Attach(
-        string inodeId, string entityType, CancellationToken ct)
-    {
-        try
-        {
-            await _inodeEntities.AttachAsync(inodeId, entityType, ct);
-            return NoContent();
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
-        catch (EavValidationException ex)
-        {
-            return BadRequest(new { errors = ex.Errors });
-        }
-    }
-
-    [HttpDelete("types/{entityType}")]
-    public async Task<IActionResult> Detach(
-        string inodeId, string entityType, CancellationToken ct)
-    {
-        try
-        {
-            var ok = await _inodeEntities.DetachAsync(inodeId, entityType, ct);
-            if (!ok) return NotFound();
-            return NoContent();
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
     }
 
     // ============================================================
@@ -160,12 +120,13 @@ public class InodeController : ControllerBase
         if (bindings.Count == 0) return Ok(Array.Empty<InodeBindingDto>());
 
         var typeNames = bindings.Select(b => b.EntityType).Distinct().ToList();
-        var kinds = await _db.EntityTypes
+        var defs = await _db.EntityTypes
             .Where(t => typeNames.Contains(t.EntityType))
-            .ToDictionaryAsync(t => t.EntityType, t => t.Kind, ct);
+            .Select(t => new { t.EntityType, t.Kind, t.ValidationRule })
+            .ToDictionaryAsync(t => t.EntityType, ct);
 
         var tableEntityIds = bindings
-            .Where(b => kinds.GetValueOrDefault(b.EntityType) == EntityTypeKinds.Table)
+            .Where(b => defs.GetValueOrDefault(b.EntityType)?.Kind == EntityTypeKinds.Table)
             .Select(b => b.EntityId)
             .ToList();
         var rowCounts = tableEntityIds.Count == 0
@@ -180,14 +141,16 @@ public class InodeController : ControllerBase
         foreach (var b in bindings)
         {
             var entity = await _facade.LoadAsync(inodeId, b.BindingId, ct);
-            var kind = kinds.GetValueOrDefault(b.EntityType, EntityTypeKinds.Manual);
+            var def = defs.GetValueOrDefault(b.EntityType);
+            var kind = def?.Kind ?? EntityTypeKinds.Manual;
             result.Add(new InodeBindingDto(
                 b.BindingId, b.Name, b.EntityType, b.EntityId,
                 b.DisplayOrder, entity?.UpdatedAt,
                 kind,
                 kind == EntityTypeKinds.Table
                     ? rowCounts.GetValueOrDefault(b.EntityId)
-                    : null));
+                    : null,
+                ToElement(def?.ValidationRule)));
         }
         return Ok(result);
     }
@@ -231,10 +194,11 @@ public class InodeController : ControllerBase
         if (binding is null) return NotFound();
 
         var entity = await _facade.LoadAsync(inodeId, bindingId, ct);
-        var kind = await _db.EntityTypes
+        var def = await _db.EntityTypes
             .Where(t => t.EntityType == binding.EntityType)
-            .Select(t => t.Kind)
-            .FirstOrDefaultAsync(ct) ?? EntityTypeKinds.Manual;
+            .Select(t => new { t.Kind, t.ValidationRule })
+            .FirstOrDefaultAsync(ct);
+        var kind = def?.Kind ?? EntityTypeKinds.Manual;
 
         return Ok(new InodeBindingDetailDto(
             binding.BindingId,
@@ -243,7 +207,8 @@ public class InodeController : ControllerBase
             binding.EntityId,
             entity is null ? new Dictionary<string, JsonElement>() : ToJsonDict(entity),
             entity?.UpdatedAt,
-            kind));
+            kind,
+            ToElement(def?.ValidationRule)));
     }
 
     /// <summary>PUT 全量替换绑定数据。</summary>
@@ -371,7 +336,15 @@ public class InodeController : ControllerBase
 
         try
         {
-            var typed = ConvertBody(binding.EntityType, values);
+            var kind = await _db.EntityTypes
+                .Where(t => t.EntityType == binding.EntityType)
+                .Select(t => t.Kind)
+                .FirstOrDefaultAsync(ct) ?? EntityTypeKinds.Manual;
+
+            // 文件 / 定位实体：payload 保持原始 JSON 结构，不走属性类型转换
+            var typed = EntityTypeKinds.IsPayload(kind)
+                ? values.ToDictionary(kv => kv.Key, kv => (object?)kv.Value)
+                : ConvertBody(binding.EntityType, values);
 
             if (replaceAll)
             {
@@ -449,6 +422,10 @@ public class InodeController : ControllerBase
         }
         return dict;
     }
+
+    /// <summary>jsonb 文档 → DTO 值（克隆隔离文档生命周期）。</summary>
+    private static JsonElement? ToElement(JsonDocument? doc)
+        => doc is null ? null : doc.RootElement.Clone();
 
     // ============================================================
     // 全景 JSON

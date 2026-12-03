@@ -34,11 +34,6 @@ public class EavReadService
             .AsNoTracking()
             .ToListAsync(ct);
 
-        var locRows = await _db.LocationAttributeValues
-            .Where(l => l.EntityId == entityId)
-            .AsNoTracking()
-            .ToListAsync(ct);
-
         // property_tree：挂载关系走 eav_tree_roots 映射表（值 = { rootId, name }）
         var treeRoots = await _db.EavTreeRoots
             .Where(x => x.EntityId == entityId)
@@ -49,12 +44,11 @@ public class EavReadService
 
         var result = new DynamicEntity(entityId, entityType);
 
-        // ★ #3：填充 UpdatedAt（供乐观锁使用），需合并类型化值表、位置表与属性树映射表
+        // ★ #3：填充 UpdatedAt（供乐观锁使用），合并类型化值表与属性树映射表
         var valuesMax = rows.Count > 0 ? rows.Max(r => r.UpdatedAt) : (DateTimeOffset?)null;
-        var locMax = locRows.Count > 0 ? locRows.Max(r => r.UpdatedAt) : (DateTimeOffset?)null;
         var treeRootMax = treeRoots.Count > 0 ? treeRoots.Max(x => x.CreatedAt) : (DateTimeOffset?)null;
         DateTimeOffset? overallMax = null;
-        foreach (var m in new[] { valuesMax, locMax, treeRootMax })
+        foreach (var m in new[] { valuesMax, treeRootMax })
         {
             if (m is { } v && (overallMax is null || v > overallMax)) overallMax = v;
         }
@@ -65,15 +59,6 @@ public class EavReadService
             if (!defMap.TryGetValue(row.AttributeId, out var def)) continue;
             var value = ExtractTypedValue(row, def);
             result.SetProperty(def.AttributeName, value);
-        }
-
-        foreach (var loc in locRows)
-        {
-            if (defMap.TryGetValue(loc.AttributeId, out var def)
-                && def.DataType == EavDataTypes.Location)
-            {
-                result.SetProperty(def.AttributeName, ToLocationValue(loc));
-            }
         }
 
         foreach (var tr in treeRoots)
@@ -102,11 +87,6 @@ public class EavReadService
             .AsNoTracking()
             .ToListAsync(ct);
 
-        var allLocRows = await _db.LocationAttributeValues
-            .Where(l => ids.Contains(l.EntityId))
-            .AsNoTracking()
-            .ToListAsync(ct);
-
         // property_tree：挂载关系走 eav_tree_roots 映射表
         var allTreeRoots = await _db.EavTreeRoots
             .Where(x => ids.Contains(x.EntityId))
@@ -116,8 +96,6 @@ public class EavReadService
         var rootNames = await LoadRootNamesAsync(allTreeRoots.Select(x => x.Id), ct);
 
         var grouped = allRows.GroupBy(r => r.EntityId);
-        var locGrouped = allLocRows.GroupBy(l => l.EntityId)
-            .ToDictionary(g => g.Key, g => g.ToList());
         var treeRootGrouped = allTreeRoots.GroupBy(x => x.EntityId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
@@ -127,9 +105,8 @@ public class EavReadService
             .Select((id, idx) => (id, idx))
             .ToDictionary(x => x.id, x => x.idx);
 
-        // 普通值表、位置表与属性树映射表出现过的实体并集
+        // 普通值表与属性树映射表出现过的实体并集
         var allEntityIds = grouped.Select(g => g.Key)
-            .Union(locGrouped.Keys)
             .Union(treeRootGrouped.Keys)
             .ToList();
 
@@ -146,20 +123,6 @@ public class EavReadService
                 {
                     if (defMap.TryGetValue(row.AttributeId, out var def))
                         entity.SetProperty(def.AttributeName, ExtractTypedValue(row, def));
-                }
-            }
-
-            if (locGrouped.TryGetValue(entityId, out var locs))
-            {
-                var locMax = locs.Max(l => l.UpdatedAt);
-                maxUpdated = maxUpdated is null || locMax > maxUpdated ? locMax : maxUpdated;
-                foreach (var loc in locs)
-                {
-                    if (defMap.TryGetValue(loc.AttributeId, out var def)
-                        && def.DataType == EavDataTypes.Location)
-                    {
-                        entity.SetProperty(def.AttributeName, ToLocationValue(loc));
-                    }
                 }
             }
 
@@ -198,15 +161,6 @@ public class EavReadService
             .ToDictionaryAsync(n => n.Id, n => (string?)n.Name, ct);
     }
 
-    private static EavLocationValue ToLocationValue(LocationAttributeValue l) => new()
-    {
-        Latitude = l.Latitude,
-        Longitude = l.Longitude,
-        Label = l.Label,
-        Address = l.Address,
-        CoordinateSystem = l.CoordinateSystem
-    };
-
     private object? ExtractTypedValue(AttributeValue row, AttributeDefinition def)
     {
         return def.DataType switch
@@ -225,7 +179,6 @@ public class EavReadService
             EavDataTypes.Datetime => row.ValueDatetime,
             EavDataTypes.Date => row.ValueDateOnly,
             EavDataTypes.Time => row.ValueTime,
-            EavDataTypes.File => row.ValueFileMeta,
             EavDataTypes.Json => row.ValueJsonb,
             _ => null
         };

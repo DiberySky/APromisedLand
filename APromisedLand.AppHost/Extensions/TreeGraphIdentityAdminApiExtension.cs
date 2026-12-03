@@ -10,7 +10,7 @@ public static class TreeGraphIdentityAdminApiExtension
             throw new InvalidOperationException("IdentityAdmin.Api 需要 Keycloak、Redis 与 IdentityAdminDb。");
 
         var keycloakEndpoint = context.Keycloak.GetEndpoint("http");
-        var api = builder.AddProject<Projects.TreeGraph_IdentityAdmin_Api>("treegraphidentityadminapi")
+        var api = builder.AddDotnetProject("treegraphidentityadminapi", "../TreeGraph.IdentityAdmin.Api/TreeGraph.IdentityAdmin.Api.csproj")
             .WithHttpEndpoint(port: 5785, name: "http")
             .WithExternalHttpEndpoints()
             // 显式传播宿主环境：保证开发期健康端点与详细错误页行为一致。

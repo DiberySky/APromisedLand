@@ -534,7 +534,7 @@ public class EdgeApiTests : IntegrationTestBase
         Assert.Equal(newParentId, moved![0].SrcVid);
 
         // 方案 A：结构派生边同样计为引用，有边时删除节点被拒绝（不做级联删除）
-        Assert.Equal(HttpStatusCode.BadRequest, (await Client.DeleteAsync($"/UnitTree/{childId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Client.DeleteAsync($"/UnitTree/{childId}")).StatusCode);
 
         // 先删边，再删节点即可成功
         var dropEdge = await Client.DeleteAsync(

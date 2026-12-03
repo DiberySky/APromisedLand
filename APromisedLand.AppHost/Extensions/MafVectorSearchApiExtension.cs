@@ -18,7 +18,7 @@ public static class MafVectorSearchApiExtension
     {
         // ─── 项目声明与固定端口 ────────────────────────────────────
         context.MafVectorSearchApi = builder
-            .AddProject<Projects.MafVectorSearchApi>("MafVectorSearchApi")
+            .AddDotnetProject("MafVectorSearchApi", "../MafVectorSearchApi/MafVectorSearchApi.csproj")
             .WithHttpEndpoint(port: VectorSearchHttpPort, name: "http");
 
         // ══════════════════════════════════════════════════════════

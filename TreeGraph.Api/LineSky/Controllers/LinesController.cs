@@ -134,12 +134,6 @@ public class LinesController : ControllerBase
         if (hasEntities)
             return Conflict(new { error = "该线路仍有挂载的实体数据，无法删除。请先清空其全部实体数据。" });
 
-        // 类型声明（inode_entitytypes）不含业务数据，随宿主一并清理，避免孤儿声明
-        var declarations = await _db.InodeEntityTypes
-            .Where(x => x.InodeId == id)
-            .ToListAsync(ct);
-        _db.InodeEntityTypes.RemoveRange(declarations);
-
         // R7：双删——lines 行 + nodes 注册行
         var nodeRow = await _db.Nodes.FindAsync([id], ct);
         if (nodeRow is not null)

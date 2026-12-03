@@ -17,7 +17,7 @@ public static class TreeGraphEavApiExtension
     {
         // ★ 修复 P1-1：资源名统一小写，与 Blazor 端 https+http://treegrapheavapi 一致
         context.TreeGraphEavApi = builder
-            .AddProject<Projects.TreeGraph_Api>("treegrapheavapi")
+            .AddDotnetProject("treegrapheavapi", "../TreeGraph.Api/TreeGraph.Api.csproj")
             .WithHttpEndpoint(port: TreeGraphEavApiHttpPort, name: "http");
 
         if (context.TreeGraphDb is null)

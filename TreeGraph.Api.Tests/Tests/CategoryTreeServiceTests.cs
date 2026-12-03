@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TreeGraph.Persistence.Auditing;
 using TreeGraph.Persistence.Data;
 using TreeGraph.Persistence.EdgeSky.Entities;
 using TreeGraph.Persistence.NodeEavSky.Entities;
@@ -69,7 +70,7 @@ public class CategoryTreeServiceTests
                                   && t.ClrType != typeof(Edge)
                                   && t.ClrType != typeof(EdgeType)
                                   && t.ClrType != typeof(InodeEntity)
-                                  && t.ClrType != typeof(InodeEntityType))
+                                  && t.ClrType != typeof(DeleteAuditLog))
                          .ToList())
             {
                 mb.Ignore(entityType.ClrType);
@@ -96,7 +97,14 @@ public class CategoryTreeServiceTests
             // parent_of 派生边写入器依赖：边类型存在性检查（TreeParentEdgeWriter）
             mb.Entity<EdgeType>(e => e.HasKey(x => new { x.SpaceId, x.Name }));
             mb.Entity<InodeEntity>(e => e.HasKey(x => new { x.InodeId, x.EntityType }));
-            mb.Entity<InodeEntityType>(e => e.HasKey(x => new { x.InodeId, x.EntityType }));
+            // 基类 SaveChanges 会为被删除实体补写审计行（InMemory 需自生成主键）
+            mb.Entity<DeleteAuditLog>(e =>
+            {
+                e.HasKey(x => x.AuditId);
+                e.Property(x => x.AuditId)
+                    .HasSentinel("")
+                    .HasValueGenerator<InMemoryAuditIdGenerator>();
+            });
         }
     }
 

@@ -13,8 +13,8 @@ using TreeGraph.Persistence.Data;
 namespace TreeGraph.Api.Migrations;
 
 [DbContext(typeof(TreeGraphDbContext))]
-[Migration("20261202033734_InitialCreate")]
-partial class _20261202033734_InitialCreate
+[Migration("20261203001516_InitialCreate")]
+partial class _20261203001516_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -501,10 +501,6 @@ partial class _20261202033734_InitialCreate
                     .HasColumnType("numeric(38,15)")
                     .HasColumnName("value_decimal");
 
-                b.Property<JsonDocument>("ValueFileMeta")
-                    .HasColumnType("jsonb")
-                    .HasColumnName("value_file_meta");
-
                 b.Property<long?>("ValueInt")
                     .HasColumnType("bigint")
                     .HasColumnName("value_int");
@@ -527,17 +523,11 @@ partial class _20261202033734_InitialCreate
                 b.HasIndex("EntityId")
                     .HasDatabaseName("ix_av_entity");
 
-                var index = b.HasIndex("ValueFileMeta")
-                    .HasDatabaseName("ix_av_file_meta")
-                    .HasFilter("value_file_meta IS NOT NULL");
-
-                NpgsqlIndexBuilderExtensions.HasMethod(index, "GIN");
-
-                var index0 = b.HasIndex("ValueJsonb")
+                var index = b.HasIndex("ValueJsonb")
                     .HasDatabaseName("ix_av_jsonb")
                     .HasFilter("value_jsonb IS NOT NULL");
 
-                NpgsqlIndexBuilderExtensions.HasMethod(index0, "GIN");
+                NpgsqlIndexBuilderExtensions.HasMethod(index, "GIN");
 
                 b.HasIndex("AttributeId", "ValueBool")
                     .HasDatabaseName("ix_av_attr_bool")
@@ -576,6 +566,34 @@ partial class _20261202033734_InitialCreate
                     .HasDatabaseName("ix_av_entity_updated");
 
                 b.ToTable("attribute_values");
+            });
+
+        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.BindingPayload", b =>
+            {
+                b.Property<string>("EntityId")
+                    .HasMaxLength(36)
+                    .HasColumnType("character varying(36)")
+                    .HasColumnName("entity_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("PayloadJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("payload");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("EntityId");
+
+                b.HasIndex("UpdatedAt")
+                    .HasDatabaseName("ix_binding_payload_updated");
+
+                b.ToTable("binding_payload");
             });
 
         modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.EavTreeRoot", b =>
@@ -672,6 +690,10 @@ partial class _20261202033734_InitialCreate
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("updated_at");
 
+                b.Property<JsonDocument>("ValidationRule")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("validation_rule");
+
                 b.HasKey("EntityTypeId");
 
                 b.HasIndex("EntityType")
@@ -734,106 +756,6 @@ partial class _20261202033734_InitialCreate
                     .HasDatabaseName("ux_inode_entity_name");
 
                 b.ToTable("inode_entity");
-            });
-
-        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.InodeEntityType", b =>
-            {
-                b.Property<string>("InodeId")
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("inode_id");
-
-                b.Property<string>("EntityType")
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)")
-                    .HasColumnName("entity_type");
-
-                b.Property<DateTimeOffset>("AttachedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("attached_at");
-
-                b.HasKey("InodeId", "EntityType");
-
-                b.HasIndex("EntityType")
-                    .HasDatabaseName("ix_inode_et_type");
-
-                b.HasIndex("InodeId")
-                    .HasDatabaseName("ix_inode_et_inode");
-
-                b.ToTable("inode_entitytype");
-            });
-
-        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.LocationAttributeValue", b =>
-            {
-                b.Property<string>("ValueId")
-                    .ValueGeneratedOnAdd()
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("value_id")
-                    .HasDefaultValueSql("gen_random_uuid()::text");
-
-                b.Property<string>("Address")
-                    .HasMaxLength(500)
-                    .HasColumnType("character varying(500)")
-                    .HasColumnName("address");
-
-                b.Property<string>("AttributeId")
-                    .IsRequired()
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("attribute_id");
-
-                b.Property<string>("CoordinateSystem")
-                    .IsRequired()
-                    .ValueGeneratedOnAdd()
-                    .HasMaxLength(20)
-                    .HasColumnType("character varying(20)")
-                    .HasDefaultValue("gcj02")
-                    .HasColumnName("coordinate_system");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("created_at");
-
-                b.Property<string>("EntityId")
-                    .IsRequired()
-                    .HasMaxLength(36)
-                    .HasColumnType("character varying(36)")
-                    .HasColumnName("entity_id");
-
-                b.Property<string>("Label")
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("label");
-
-                b.Property<double>("Latitude")
-                    .HasColumnType("double precision")
-                    .HasColumnName("latitude");
-
-                b.Property<double>("Longitude")
-                    .HasColumnType("double precision")
-                    .HasColumnName("longitude");
-
-                b.Property<DateTimeOffset>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("updated_at");
-
-                b.HasKey("ValueId");
-
-                b.HasIndex("AttributeId");
-
-                b.HasIndex("EntityId")
-                    .HasDatabaseName("ix_lav_entity");
-
-                b.HasIndex("EntityId", "AttributeId")
-                    .IsUnique()
-                    .HasDatabaseName("uq_lav_entity_attr");
-
-                b.HasIndex("EntityId", "UpdatedAt")
-                    .IsDescending(false, true)
-                    .HasDatabaseName("ix_lav_entity_updated");
-
-                b.ToTable("location_attribute_values");
             });
 
         modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.OptionItem", b =>
@@ -2834,17 +2756,6 @@ partial class _20261202033734_InitialCreate
                     .OnDelete(DeleteBehavior.Restrict);
 
                 b.Navigation("Binding");
-            });
-
-        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.LocationAttributeValue", b =>
-            {
-                b.HasOne("TreeGraph.Persistence.NodeEavSky.Entities.AttributeDefinition", "Attribute")
-                    .WithMany()
-                    .HasForeignKey("AttributeId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-
-                b.Navigation("Attribute");
             });
 
         modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.OptionItem", b =>

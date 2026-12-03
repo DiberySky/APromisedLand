@@ -15,7 +15,7 @@ public static class MafWorkFlowExtension
     {
         // ─── 项目声明与固定端口 ────────────────────────────────────
         context.MafWorkFlowApi = builder
-            .AddProject<Projects.MAFWorkFlowApi>("MAFWorkFlowApi")
+            .AddDotnetProject("MAFWorkFlowApi", "../MAFWorkFlowApi/MAFWorkFlowApi.csproj")
             .WithHttpEndpoint(port: MafWorkFlowHttpPort, name: "http");
 
         // ─── 内部资源：链式 WireIfPresent ──────────────────────────

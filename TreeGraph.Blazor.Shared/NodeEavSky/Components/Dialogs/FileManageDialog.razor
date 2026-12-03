@@ -1,0 +1,96 @@
+@* FileManageDialog.razor — 文件实体绑定的文件列表管理（对话框）
+   借鉴「管理表格」：工具栏显示数量，内容为行列表，行内提供预览/下载/删除；
+   上传入口与约束提示由 FileField 提供，文件变化即时回写绑定 payload。 *@
+@namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
+@using System.Text.Json
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.FieldRenderers
+
+<DialogSky Title="@DisplayName"
+           SubmitButtonVisible="false"
+           CancelButtonVisible="true"
+           CancelButtonText="关闭">
+    <ToolBarContent>
+        <MudText Typo="Typo.body2" Color="Color.Info">
+            文件 · @Count 个
+        </MudText>
+    </ToolBarContent>
+    <ToolBarRightContent>
+        @if (!ReadOnly)
+        {
+            @* 图标按钮仅作视觉外壳；点击穿透到 label，由其 for 触发 FileField 内隐藏的 InputFile *@
+            <label for="@_uploadInputId" title="上传" style="cursor:pointer;display:inline-flex">
+                <MudIconButton Icon="@Icons.Material.Outlined.Upload"
+                               Variant="Variant.Text"
+                               Color="Color.Warning"
+                               Size="Size.Medium"
+                               Style="pointer-events:none" />
+            </label>
+        }
+    </ToolBarRightContent>
+    <DialogContent>
+        <FileField DisplayName="@DisplayName"
+                   Rule="@Rule"
+                   InputId="@_uploadInputId"
+                   Value="@_value"
+                   ValueChanged="OnValueChanged"
+                   ReadOnly="@ReadOnly" />
+    </DialogContent>
+    <DialogLeftActions>
+        @* 只读/查看模式不显示约束提示；可编辑时用 primary 色 *@
+        @if (!ReadOnly && !string.IsNullOrEmpty(ConstraintHint))
+        {
+            <MudText Typo="Typo.caption" Color="Color.Primary">@ConstraintHint</MudText>
+        }
+    </DialogLeftActions>
+</DialogSky>
+
+@code {
+    /// <summary>绑定名（对话框标题）。</summary>
+    [Parameter] public string? DisplayName { get; set; }
+
+    /// <summary>文件约束（来自文件实体类型定义）。</summary>
+    [Parameter] public JsonElement? Rule { get; set; }
+
+    /// <summary>当前文件列表（JSON 数组；兼容旧单对象）。</summary>
+    [Parameter] public JsonElement? Value { get; set; }
+
+    /// <summary>文件列表变化时回写绑定 payload（父级负责持久化）。</summary>
+    [Parameter] public EventCallback<JsonElement?> ValueChanged { get; set; }
+
+    [Parameter] public bool ReadOnly { get; set; }
+
+    private JsonElement? _value;
+
+    /// <summary>隐藏 InputFile 的 DOM id（工具栏 label[for] 触发选择文件）。</summary>
+    private readonly string _uploadInputId = $"file-upload-{Guid.NewGuid():N}";
+
+    /// <summary>本地镜像：上传/删除后即时更新工具栏数量。</summary>
+    protected override void OnParametersSet() => _value = Value;
+
+    private int Count => _value is { ValueKind: JsonValueKind.Array } arr
+        ? arr.GetArrayLength()
+        : _value is { ValueKind: JsonValueKind.Object } ? 1 : 0;
+
+    /// <summary>底部工具栏左侧的约束提示（允许类型 / 最大体积）。</summary>
+    private string? ConstraintHint
+    {
+        get
+        {
+            var allowed = FileConstraints.GetAllowedExtensions(Rule);
+            var max = FileConstraints.GetMaxSizeBytes(Rule);
+            var parts = new List<string>();
+            if (allowed.Length > 0)
+                parts.Add("允许类型：" + string.Join("、", allowed.Select(e => "." + e)));
+            if (max is { } m)
+                parts.Add($"最大 {FileConstraints.FormatSize(m)}");
+            return parts.Count > 0 ? string.Join("；", parts) : null;
+        }
+    }
+
+    private async Task OnValueChanged(JsonElement? value)
+    {
+        _value = value;
+        if (ValueChanged.HasDelegate)
+            await ValueChanged.InvokeAsync(value);
+    }
+}

@@ -338,8 +338,7 @@ public class LineNodeController : ControllerBase
             return Conflict(new { error = "该节点仍是线路结构的外部连接端子，无法删除。请先移除该端子。" });
 
         // 自身 EAV 值
-        var hasValues = await _db.AttributeValues.AnyAsync(v => v.EntityId == id, ct)
-            || await _db.LocationAttributeValues.AnyAsync(l => l.EntityId == id, ct);
+        var hasValues = await _db.AttributeValues.AnyAsync(v => v.EntityId == id, ct);
         if (hasValues)
             return Conflict(new { error = "该节点仍有属性数据，无法删除。请先清空其全部属性数据。" });
 
@@ -353,12 +352,6 @@ public class LineNodeController : ControllerBase
         var referencedAsParent = await _db.Nodes.AnyAsync(n => n.LineId == id, ct);
         if (referencedAsParent)
             return Conflict(new { error = "该节点仍被作为线路锚点引用，无法删除" });
-
-        // 类型声明不含业务数据，随宿主一并清理，避免孤儿声明
-        var declarations = await _db.InodeEntityTypes
-            .Where(x => x.InodeId == id)
-            .ToListAsync(ct);
-        _db.InodeEntityTypes.RemoveRange(declarations);
 
         _db.Nodes.Remove(node);
         await _db.SaveChangesAsync(ct);

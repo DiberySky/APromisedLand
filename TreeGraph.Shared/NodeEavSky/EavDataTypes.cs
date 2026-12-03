@@ -13,9 +13,11 @@ public static class EntityTypeKinds
     public const string Manual = "manual";
     public const string Table = "table";
     public const string Composite = "composite";
+    public const string File = "file";
+    public const string Location = "location";
 
     public static readonly HashSet<string> All =
-        new(StringComparer.Ordinal) { Manual, Table, Composite };
+        new(StringComparer.Ordinal) { Manual, Table, Composite, File, Location };
 
     public static bool IsValid(string? kind)
         => !string.IsNullOrWhiteSpace(kind) && All.Contains(kind);
@@ -23,6 +25,11 @@ public static class EntityTypeKinds
     /// <summary>是否表格类型（行存 table_row，不再是多条绑定）。</summary>
     public static bool IsTable(string? kind)
         => string.Equals(kind, Table, StringComparison.Ordinal);
+
+    /// <summary>是否「单值专用实体」：文件 / 定位。数据按绑定 entity_id 存 binding_payload。</summary>
+    public static bool IsPayload(string? kind)
+        => string.Equals(kind, File, StringComparison.Ordinal)
+           || string.Equals(kind, Location, StringComparison.Ordinal);
 }
 
 /// <summary>EAV 类型层级。</summary>
@@ -61,15 +68,8 @@ public static class EavDataTypes
     public const string Datetime = "datetime";
     public const string Date = "date";
     public const string Time = "time";
-    public const string File = "file";
     public const string Json = "json";
     public const string SingleChoice = "single_choice";
-
-    /// <summary>
-    /// 位置（经纬度坐标）：值存独立表 location_attribute_values，
-    /// 单属性单坐标点，坐标系统一 GCJ-02。
-    /// </summary>
-    public const string Location = "location";
 
     /// <summary>
     /// 属性树：引用类型。保存该属性时自动在 eav_trees 建专属 rootNode，
@@ -84,7 +84,10 @@ public static class EavDataTypes
     /// </summary>
     public const string OrgArchitecture = "org_architecture";
 
-    /// <summary>全部 13 个值类型；插入顺序即前端下拉展示顺序。</summary>
+    /// <summary>
+    /// 全部 11 个值类型；插入顺序即前端下拉展示顺序。
+    /// 文件 / 定位不再是值类型，改由实体类型 Kind=file/location + 绑定 payload 表达。
+    /// </summary>
     public static readonly IReadOnlyDictionary<string, EavDataTypeInfo> Catalog =
         new Dictionary<string, EavDataTypeInfo>(StringComparer.Ordinal)
         {
@@ -96,8 +99,6 @@ public static class EavDataTypes
             [Date]         = new(Date,         EavTypeLayer.Scalar,      EavRefKind.None),
             [Time]         = new(Time,         EavTypeLayer.Scalar,      EavRefKind.None),
             [SingleChoice] = new(SingleChoice, EavTypeLayer.RefLeaf,     EavRefKind.OptionSet),
-            [Location]     = new(Location,     EavTypeLayer.SpecialLeaf, EavRefKind.None),
-            [File]         = new(File,         EavTypeLayer.SpecialLeaf, EavRefKind.None),
             [PropertyTree] = new(PropertyTree, EavTypeLayer.SpecialLeaf, EavRefKind.None),
             [Json]         = new(Json,         EavTypeLayer.Scalar,      EavRefKind.None),
             [OrgArchitecture] = new(OrgArchitecture, EavTypeLayer.Scalar, EavRefKind.None),

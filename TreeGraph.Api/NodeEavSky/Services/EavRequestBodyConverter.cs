@@ -51,8 +51,6 @@ public static class EavRequestBodyConverter
             EavDataTypes.PropertyTree => ParsePropertyTree(elem),
             EavDataTypes.SingleChoice => ParseSingleChoice(elem),
             EavDataTypes.Json => JsonDocument.Parse(elem.GetRawText()),
-            EavDataTypes.File => JsonDocument.Parse(elem.GetRawText()),
-            EavDataTypes.Location => ParseLocation(elem),
             _ => elem.GetString()
         };
     }

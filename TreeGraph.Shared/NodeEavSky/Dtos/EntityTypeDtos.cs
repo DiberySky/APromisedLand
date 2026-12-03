@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace TreeGraph.Shared.NodeEavSky.Dtos;
 
 /// <summary>创建实体类型（POST api/eav/entity-types）</summary>
@@ -21,6 +23,9 @@ public class CreateEntityTypeRequest
 
     /// <summary>时序表是否包含时间列（仅 IsRecordTable = true 有效，默认 true）。</summary>
     public bool HasTimeColumn { get; set; } = true;
+
+    /// <summary>文件约束（仅 Kind = file 有效）：fileCategory / allowedExtensions / maxSizeBytes。</summary>
+    public JsonElement? ValidationRule { get; set; }
 }
 
 /// <summary>更新实体类型（PUT api/eav/entity-types/{id}）</summary>
@@ -29,6 +34,9 @@ public class UpdateEntityTypeRequest
     public string? DisplayName { get; set; }
     public string? Description { get; set; }
     public int? DisplayOrder { get; set; }
+
+    /// <summary>文件约束（仅 Kind = file 有效）；null 表示清空。</summary>
+    public JsonElement? ValidationRule { get; set; }
 }
 
 /// <summary>实体类型详情（GET api/eav/entity-types/{id}）</summary>
@@ -43,4 +51,5 @@ public record EntityTypeDetailDto(
     int AttributeCount,
     string Kind = "manual",
     bool IsRecordTable = false,
-    bool HasTimeColumn = false);
+    bool HasTimeColumn = false,
+    JsonElement? ValidationRule = null);

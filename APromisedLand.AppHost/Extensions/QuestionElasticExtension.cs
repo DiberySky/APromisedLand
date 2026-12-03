@@ -10,7 +10,7 @@ public static class QuestionElasticExtension
             resourceContext.Ollama is null) return builder;
         
         // Elastic-Service（业务服务）
-        resourceContext.ElasticService = builder.AddProject<Projects.ElasticsearchService>("Elastic-question")
+        resourceContext.ElasticService = builder.AddDotnetProject("Elastic-question", "../ElasticsearchService/ElasticsearchService.csproj")
             .WithReference(resourceContext.RabbitMq)
             .WithReference(resourceContext.Elasticsearch)
             .WithReference(resourceContext.Ollama)

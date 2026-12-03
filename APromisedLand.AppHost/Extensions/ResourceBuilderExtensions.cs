@@ -1,11 +1,12 @@
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Dotnet;
 
 namespace APromisedLand.AppHost.Extensions;
 
 internal static class ResourceBuilderExtensions
 {
-    internal static IResourceBuilder<ProjectResource> WireIfPresent<T>(
-        this IResourceBuilder<ProjectResource> consumer,
+    internal static IResourceBuilder<DotnetProjectResource> WireIfPresent<T>(
+        this IResourceBuilder<DotnetProjectResource> consumer,
         IResourceBuilder<T>? provider,
         bool waitFor = true)
         where T : class, IResourceWithConnectionString

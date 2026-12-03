@@ -8,7 +8,7 @@ public static class SemanticSearchExtension
         if (resourceContext.Elasticsearch is null || resourceContext.Ollama is null || 
             resourceContext.Nats is null) return builder;
 
-        var semantic = builder.AddProject<Projects.SemanticSearch_Api>("SemanticSearch-Service")
+        var semantic = builder.AddDotnetProject("SemanticSearch-Service", "../SemanticSearch.Api/SemanticSearch.Api.csproj")
             .WithReference(resourceContext.Elasticsearch)
             .WithReference(resourceContext.Ollama)
             .WithReference(resourceContext.Nats)

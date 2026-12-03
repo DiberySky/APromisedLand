@@ -20,7 +20,8 @@
             <tr>
                 <td class="mud-text-secondary"
                     style="width:40%;white-space:nowrap;padding-left:32px">@row.Label</td>
-                <td>@row.Value</td>
+                @* 长值（如 SHA256）允许任意位置换行，避免横向滚动条 *@
+                <td style="word-break:break-all;overflow-wrap:anywhere">@row.Value</td>
             </tr>
         }
     </tbody>

@@ -7,7 +7,7 @@ public static class WeatherExtension
         AppHostResourceContext resourceContext)
     {
         // WeatherApi
-        resourceContext.WeatherApi = builder.AddProject<Projects.WeatherApi>("Weather-Api");
+        resourceContext.WeatherApi = builder.AddDotnetProject("Weather-Api", "../WeatherApi/WeatherApi.csproj");
 
         if (resourceContext.Keycloak is not null)
         {

@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace TreeGraph.Api.Migrations;
 
 /// <inheritdoc />
-public partial class _20261202033734_InitialCreate : Migration
+public partial class _20261203001516_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -33,6 +33,20 @@ public partial class _20261202033734_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_attribute_audit_log", x => x.audit_id);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "binding_payload",
+            columns: table => new
+            {
+                entity_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false),
+                payload = table.Column<string>(type: "jsonb", nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_binding_payload", x => x.entity_id);
             });
 
         migrationBuilder.CreateTable(
@@ -64,6 +78,7 @@ public partial class _20261202033734_InitialCreate : Migration
                 kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false, defaultValue: "manual"),
                 is_record_table = table.Column<bool>(type: "boolean", nullable: false),
                 has_time_column = table.Column<bool>(type: "boolean", nullable: false),
+                validation_rule = table.Column<JsonDocument>(type: "jsonb", nullable: true),
                 display_order = table.Column<int>(type: "integer", nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
@@ -88,19 +103,6 @@ public partial class _20261202033734_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("PK_inode_entity", x => x.binding_id);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "inode_entitytype",
-            columns: table => new
-            {
-                inode_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false),
-                entity_type = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                attached_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("PK_inode_entitytype", x => new { x.inode_id, x.entity_type });
             });
 
         migrationBuilder.CreateTable(
@@ -516,7 +518,6 @@ public partial class _20261202033734_InitialCreate : Migration
                 value_datetime = table.Column<DateTimeOffset>(type: "timestamptz", nullable: true),
                 value_dateonly = table.Column<DateOnly>(type: "date", nullable: true),
                 value_time = table.Column<TimeOnly>(type: "time(0) without time zone", nullable: true),
-                value_file_meta = table.Column<JsonDocument>(type: "jsonb", nullable: true),
                 value_jsonb = table.Column<JsonDocument>(type: "jsonb", nullable: true),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
@@ -526,32 +527,6 @@ public partial class _20261202033734_InitialCreate : Migration
                 table.PrimaryKey("PK_attribute_values", x => x.value_id);
                 table.ForeignKey(
                     name: "FK_attribute_values_attribute_catalog_attribute_id",
-                    column: x => x.attribute_id,
-                    principalTable: "attribute_catalog",
-                    principalColumn: "attribute_id",
-                    onDelete: ReferentialAction.Restrict);
-            });
-
-        migrationBuilder.CreateTable(
-            name: "location_attribute_values",
-            columns: table => new
-            {
-                value_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false, defaultValueSql: "gen_random_uuid()::text"),
-                entity_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false),
-                attribute_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false),
-                latitude = table.Column<double>(type: "double precision", nullable: false),
-                longitude = table.Column<double>(type: "double precision", nullable: false),
-                label = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                address = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                coordinate_system = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false, defaultValue: "gcj02"),
-                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
-            },
-            constraints: table =>
-            {
-                table.PrimaryKey("PK_location_attribute_values", x => x.value_id);
-                table.ForeignKey(
-                    name: "FK_location_attribute_values_attribute_catalog_attribute_id",
                     column: x => x.attribute_id,
                     principalTable: "attribute_catalog",
                     principalColumn: "attribute_id",
@@ -917,13 +892,6 @@ public partial class _20261202033734_InitialCreate : Migration
             descending: new[] { false, true });
 
         migrationBuilder.CreateIndex(
-            name: "ix_av_file_meta",
-            table: "attribute_values",
-            column: "value_file_meta",
-            filter: "value_file_meta IS NOT NULL")
-            .Annotation("Npgsql:IndexMethod", "GIN");
-
-        migrationBuilder.CreateIndex(
             name: "ix_av_jsonb",
             table: "attribute_values",
             column: "value_jsonb",
@@ -935,6 +903,11 @@ public partial class _20261202033734_InitialCreate : Migration
             table: "attribute_values",
             columns: new[] { "entity_id", "attribute_id" },
             unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_binding_payload_updated",
+            table: "binding_payload",
+            column: "updated_at");
 
         migrationBuilder.CreateIndex(
             name: "ix_category_trees_parent",
@@ -1015,16 +988,6 @@ public partial class _20261202033734_InitialCreate : Migration
             unique: true);
 
         migrationBuilder.CreateIndex(
-            name: "ix_inode_et_inode",
-            table: "inode_entitytype",
-            column: "inode_id");
-
-        migrationBuilder.CreateIndex(
-            name: "ix_inode_et_type",
-            table: "inode_entitytype",
-            column: "entity_type");
-
-        migrationBuilder.CreateIndex(
             name: "ix_knowledge_trees_parent",
             table: "knowledge_trees",
             column: "parent_id");
@@ -1043,28 +1006,6 @@ public partial class _20261202033734_InitialCreate : Migration
             name: "ix_lines_space",
             table: "lines",
             column: "space_id");
-
-        migrationBuilder.CreateIndex(
-            name: "ix_lav_entity",
-            table: "location_attribute_values",
-            column: "entity_id");
-
-        migrationBuilder.CreateIndex(
-            name: "ix_lav_entity_updated",
-            table: "location_attribute_values",
-            columns: new[] { "entity_id", "updated_at" },
-            descending: new[] { false, true });
-
-        migrationBuilder.CreateIndex(
-            name: "IX_location_attribute_values_attribute_id",
-            table: "location_attribute_values",
-            column: "attribute_id");
-
-        migrationBuilder.CreateIndex(
-            name: "uq_lav_entity_attr",
-            table: "location_attribute_values",
-            columns: new[] { "entity_id", "attribute_id" },
-            unique: true);
 
         migrationBuilder.CreateIndex(
             name: "ix_nodes_line_id",
@@ -1124,6 +1065,9 @@ public partial class _20261202033734_InitialCreate : Migration
             name: "attribute_values");
 
         migrationBuilder.DropTable(
+            name: "binding_payload");
+
+        migrationBuilder.DropTable(
             name: "category_trees");
 
         migrationBuilder.DropTable(
@@ -1148,16 +1092,10 @@ public partial class _20261202033734_InitialCreate : Migration
             name: "entity_type_catalog");
 
         migrationBuilder.DropTable(
-            name: "inode_entitytype");
-
-        migrationBuilder.DropTable(
             name: "knowledge_trees");
 
         migrationBuilder.DropTable(
             name: "line_terminals");
-
-        migrationBuilder.DropTable(
-            name: "location_attribute_values");
 
         migrationBuilder.DropTable(
             name: "option_items");
@@ -1178,6 +1116,9 @@ public partial class _20261202033734_InitialCreate : Migration
             name: "unit_trees");
 
         migrationBuilder.DropTable(
+            name: "attribute_catalog");
+
+        migrationBuilder.DropTable(
             name: "inode_entity");
 
         migrationBuilder.DropTable(
@@ -1187,15 +1128,12 @@ public partial class _20261202033734_InitialCreate : Migration
             name: "lines");
 
         migrationBuilder.DropTable(
-            name: "attribute_catalog");
-
-        migrationBuilder.DropTable(
             name: "nodes");
 
         migrationBuilder.DropTable(
-            name: "spaces");
+            name: "option_sets");
 
         migrationBuilder.DropTable(
-            name: "option_sets");
+            name: "spaces");
     }
 }

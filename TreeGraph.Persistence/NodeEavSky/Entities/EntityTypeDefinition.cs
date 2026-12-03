@@ -1,5 +1,7 @@
 namespace TreeGraph.Persistence.NodeEavSky.Entities;
 
+using System.Text.Json;
+
 /// <summary>
 /// 实体类型目录（独立于属性定义）。
 ///
@@ -22,6 +24,9 @@ public class EntityTypeDefinition
 
     /// <summary>时序表是否包含时间列（仅 IsRecordTable = true 有效）。</summary>
     public bool HasTimeColumn { get; set; }
+
+    /// <summary>文件约束（JSON 对象，仅 Kind = file 有效），映射 jsonb。</summary>
+    public JsonDocument? ValidationRule { get; set; }
 
     public int DisplayOrder { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

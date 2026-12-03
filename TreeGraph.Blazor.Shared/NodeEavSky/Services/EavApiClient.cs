@@ -778,25 +778,13 @@ public class EavApiClient
     }
 
     // ============================================================
-    // ★ iNode 声明层
+    // ★ iNode 类型卡片（按全局类型汇总绑定情况）
     // ============================================================
 
     public async Task<IReadOnlyList<InodeTypeCardDto>?> ListInodeTypeCardsAsync(
         string inodeId, CancellationToken ct = default)
         => await GetAsync<IReadOnlyList<InodeTypeCardDto>>(
             $"api/inode/{Uri.EscapeDataString(inodeId)}/types", ct);
-
-    public Task<(bool Ok, string? Error)> AttachInodeTypeAsync(
-        string inodeId, string entityType, CancellationToken ct = default)
-        => PostNoBodyAsync(
-            $"api/inode/{Uri.EscapeDataString(inodeId)}/types/" +
-            $"{Uri.EscapeDataString(entityType)}", ct);
-
-    public Task<(bool Ok, string? Error)> DetachInodeTypeAsync(
-        string inodeId, string entityType, CancellationToken ct = default)
-        => DeleteWithErrorAsync(
-            $"api/inode/{Uri.EscapeDataString(inodeId)}/types/" +
-            $"{Uri.EscapeDataString(entityType)}", ct);
 
     // ============================================================
     // ★ iNode 命名绑定 CRUD（bindingId 定位一条绑定）

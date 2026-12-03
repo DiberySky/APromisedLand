@@ -37,8 +37,6 @@
         {
             _processing = true;
 
-            StateHasChanged();
-
             await Task.Yield();
             //await Task.Delay(3000);
 
@@ -50,8 +48,6 @@
         finally
         {
             _processing = false;
-
-            StateHasChanged();
         }
     }
 }

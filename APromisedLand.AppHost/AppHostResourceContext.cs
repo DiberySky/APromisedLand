@@ -1,4 +1,5 @@
 using Aspire.Hosting.DevTunnels;
+using Aspire.Hosting.Dotnet;
 using Aspire.Hosting.Maui;
 using Aspire.Hosting.Python;
 
@@ -60,44 +61,44 @@ public class AppHostResourceContext
     public IResourceBuilder<PostgresDatabaseResource>? IdentityAdminDb { get; set; }
 
     // ── 业务微服务 ──
-    public IResourceBuilder<ProjectResource>? FileStorageApi { get; set; }
-    public IResourceBuilder<ProjectResource>? MafWorkFlowApi { get; set; }
-    public IResourceBuilder<ProjectResource>? MafSampleApi { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? FileStorageApi { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? MafWorkFlowApi { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? MafSampleApi { get; set; }
 
     /// <summary>TreeGraph.MafWfApi（MAF + Workflow 服务 API，vLLM 版，端口 5323，替代旧 MAFWorkFlowApi）。</summary>
-    public IResourceBuilder<ProjectResource>? TreeGraphMafWfApi { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? TreeGraphMafWfApi { get; set; }
 
     /// <summary>TreeGraph.FileStorageApi(独立微服务,端口 5326,复用 FileMetadataDb + SeaweedS3)。</summary>
-    public IResourceBuilder<ProjectResource>? TreeGraphFileStorageApi { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? TreeGraphFileStorageApi { get; set; }
 
     /// <summary>MafRagApiService(泛型树形数据 API,基于 TreeDb,无 ltree,纯递归 CTE + LIKE)。</summary>
-    public IResourceBuilder<ProjectResource>? MafRagApiService { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? MafRagApiService { get; set; }
 
     /// <summary>EAV 动态类型 API(复用 TreeGraphDb,端口 5773)。</summary>
-    public IResourceBuilder<ProjectResource>? TreeGraphEavApi { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? TreeGraphEavApi { get; set; }
 
     /// <summary>TreeGraph.SyncServices（搜索、向量同步/对账、图同步，端口 5775）。</summary>
-    public IResourceBuilder<ProjectResource>? TreeGraphSyncServices { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? TreeGraphSyncServices { get; set; }
 
     /// <summary>Qdrant 向量数据库（语义搜索，gRPC 6334 / REST 6333）。</summary>
     public IResourceBuilder<QdrantServerResource>? Qdrant { get; set; }
 
     /// <summary>TreeGraph 纯 WASM 静态宿主（独立 HTTPS 端口 5787）。</summary>
-    public IResourceBuilder<ProjectResource>? TreeGraphBlazorWasm { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? TreeGraphBlazorWasm { get; set; }
 
     /// <summary>WASM 身份管理 API（端口 5785，独占 Bootstrap 与 IdentityAdminDb 迁移）。</summary>
-    public IResourceBuilder<ProjectResource>? TreeGraphIdentityAdminApi { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? TreeGraphIdentityAdminApi { get; set; }
 
     /// <summary>向量搜索服务（文本向量化 + 语义检索 + 重排序）。</summary>
-    public IResourceBuilder<ProjectResource>? MafVectorSearchApi { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? MafVectorSearchApi { get; set; }
 
 
 
     // ── 前端 ──
-    public IResourceBuilder<ProjectResource>? BlazorWeb { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? BlazorWeb { get; set; }
 
     /// <summary>TreeGraph 前端 Blazor Server 应用(端口 5763,调用 MafRagApiService)。</summary>
-    public IResourceBuilder<ProjectResource>? MafRagTreeGraph { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? MafRagTreeGraph { get; set; }
 
     // Database & RabbitMQ
     public IResourceBuilder<PostgresDatabaseResource>? QuestionDb { get; set; }
@@ -116,7 +117,7 @@ public class AppHostResourceContext
     public IResourceBuilder<ContainerResource>? NebulaConsole { get; set; }
     public EndpointReference? NebulaGraphEndpoint { get; set; }
     public IResourceBuilder<ContainerResource>? NebulaStudio { get; set; }
-    public IResourceBuilder<ProjectResource>? NebulaApiProxy { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? NebulaApiProxy { get; set; }
 
     // Python FastAPI 服务引用
     public IResourceBuilder<PythonAppResource>? NebulaGraphFastApi { get; set; }
@@ -148,15 +149,15 @@ public class AppHostResourceContext
     public IResourceBuilder<ContainerResource>? Kibana { get; set; }
 
     // Business Services
-    public IResourceBuilder<ProjectResource>? DiberyTreeService { get; set; }
-    public IResourceBuilder<ProjectResource>? QuestionService { get; set; }
-    public IResourceBuilder<ProjectResource>? MafRagService { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? DiberyTreeService { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? QuestionService { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? MafRagService { get; set; }
 
-    public IResourceBuilder<ProjectResource>? WeatherApi { get; set; }
-    public IResourceBuilder<ProjectResource>? TypesenseService { get; set; }
-    public IResourceBuilder<ProjectResource>? FileTransService { get; set; }
-    public IResourceBuilder<ProjectResource>? ElasticService { get; set; }
-    public IResourceBuilder<ProjectResource>? OllamaService { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? WeatherApi { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? TypesenseService { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? FileTransService { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? ElasticService { get; set; }
+    public IResourceBuilder<DotnetProjectResource>? OllamaService { get; set; }
 
     // Gateway
     public IResourceBuilder<Aspire.Hosting.Yarp.YarpResource>? YarpGateway { get; set; }

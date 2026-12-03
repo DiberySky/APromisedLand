@@ -17,7 +17,7 @@ public class AttributeValue
     public DateTimeOffset? ValueDatetime { get; set; }
     public DateOnly? ValueDateOnly { get; set; }
     public TimeOnly? ValueTime { get; set; }
-    public JsonDocument? ValueFileMeta { get; set; }
+    
     public JsonDocument? ValueJsonb { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

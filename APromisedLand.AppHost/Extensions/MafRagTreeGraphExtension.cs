@@ -15,7 +15,7 @@ public static class MafRagTreeGraphExtension
         AppHostResourceContext context)
     {
         context.MafRagTreeGraph = builder
-            .AddProject<Projects.MafRagTreeGraph>("MafRagTreeGraph")
+            .AddDotnetProject("MafRagTreeGraph", "../MafRagTreeGraph/MafRagTreeGraph.csproj")
             .WithHttpEndpoint(port: MafRagTreeGraphHttpPort, name: "http");
 
         // 注入 MafRagApiService 端点(由 MafRagApiServiceExtension 声明,端口 5753)

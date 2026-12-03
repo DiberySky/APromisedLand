@@ -107,31 +107,24 @@ public class InodeConstraintTests : IntegrationTestBase
     }
 
     // ============================================================
-    // 声明层与绑定层的独立幂等性
+    // 绑定写入后类型卡片反映实体状态
     // ============================================================
 
     [Fact]
-    public async Task ExplicitAttach_ThenCreateBinding_ReusesDeclaration()
+    public async Task CreateBinding_ThenPut_CardReflectsEntity()
     {
         await InodeTestData.EnsureTypeAsync(Client, EntityType);
         var inodeId = NewInodeId();
 
-        // 显式声明
-        await Client.PostAsync(
-            $"/api/inode/{inodeId}/types/{EntityType}", null);
-
-        // 然后创建绑定并 PUT（声明已存在，不再重复添加）
         var binding = await CreateInodeBindingAsync(inodeId, EntityType, "唯一");
         await Client.PutAsJsonAsync(
             InodeBindingUrl(inodeId, binding.BindingId),
             new Dictionary<string, object?> { ["name"] = "x" });
 
-        // 声明列表里只有 1 条
         var list = await Client.GetEavAsync<List<InodeTypeCardDto>>(
             $"/api/inode/{inodeId}/types");
         Assert.NotNull(list);
-        var card = Assert.Single(list!);
-        Assert.Equal(EntityType, card.EntityType);
+        var card = Assert.Single(list!, c => c.EntityType == EntityType);
         Assert.True(card.HasEntity);
         Assert.Equal(1, card.BindingCount);
     }

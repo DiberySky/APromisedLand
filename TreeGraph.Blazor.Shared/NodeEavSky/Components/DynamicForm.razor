@@ -63,13 +63,6 @@
                                            ValueChanged="v => SetValue(attr.AttributeName, v)" />
                         break;
 
-                    case EavDataTypes.Location:
-                        <LocationField Attr="attr"
-                                       ReadOnly="@ReadOnly"
-                                       Value="GetLocation(attr.AttributeName)"
-                                       ValueChanged="v => SetValue(attr.AttributeName, v)" />
-                        break;
-
                     case EavDataTypes.OrgArchitecture:
                         <OrgArchitectureField Attr="attr"
                                               ReadOnly="@ReadOnly"
@@ -82,13 +75,6 @@
                                            ReadOnly="@ReadOnly"
                                            Value="GetPropertyTree(attr.AttributeName)"
                                            ValueChanged="v => SetValue(attr.AttributeName, v)" />
-                        break;
-
-                    case EavDataTypes.File:
-                        <FileField Attr="attr"
-                                   ReadOnly="@ReadOnly"
-                                   Value="GetJson(attr.AttributeName)"
-                                   ValueChanged="v => SetValue(attr.AttributeName, v)" />
                         break;
 
                     case EavDataTypes.Json:
@@ -196,16 +182,6 @@
     private TimeSpan? GetTime(string key)
         => _values.TryGetValue(key, out var v) && v is TimeSpan t ? t : null;
 
-    // composite/file 的原始 JSON 值（编辑场景由 ConvertElement 写入）
-    private JsonElement? GetJson(string key)
-        => _values.TryGetValue(key, out var v) && v is JsonElement je ? je : null;
-
-    // location：位置坐标对象（手动编辑后为 EavLocationValue；初次加载由 ConvertElement 写入）
-    private TreeGraph.Shared.NodeEavSky.Dtos.EavLocationValue? GetLocation(string key)
-        => _values.TryGetValue(key, out var v)
-            ? v as TreeGraph.Shared.NodeEavSky.Dtos.EavLocationValue
-            : null;
-
     // property_tree：挂载值 { rootId, name }（编辑后为 PropertyTreeValue；初次加载由 ConvertElement 写入）
     private PropertyTreeValue? GetPropertyTree(string key)
         => _values.TryGetValue(key, out var v) ? v as PropertyTreeValue : null;
@@ -263,9 +239,6 @@
                 && elem.TryGetProperty("value", out var v)
                 ? v.GetString()
                 : elem.ValueKind == JsonValueKind.String ? elem.GetString() : null,
-            // file：保留原始 JSON（克隆避免节点归属冲突），由对应组件自行解析
-            EavDataTypes.File => elem.Clone(),
-            EavDataTypes.Location => ConvertLocation(elem),
             // json：以原文本编辑，提交时再尝试解析回 JSON
             EavDataTypes.Json => elem.GetRawText(),
             _ => null
@@ -282,27 +255,6 @@
         var name = elem.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String
             ? n.GetString() : null;
         return new PropertyTreeValue(rootId, name);
-    }
-
-    /// <summary>位置：把后端返回的 { latitude, longitude, label?, address?, coordinateSystem? } 转为 EavLocationValue。</summary>
-    private static TreeGraph.Shared.NodeEavSky.Dtos.EavLocationValue? ConvertLocation(JsonElement elem)
-    {
-        if (elem.ValueKind != JsonValueKind.Object) return null;
-        if (!elem.TryGetProperty("latitude", out var la) || la.ValueKind != JsonValueKind.Number) return null;
-        if (!elem.TryGetProperty("longitude", out var lo) || lo.ValueKind != JsonValueKind.Number) return null;
-
-        return new TreeGraph.Shared.NodeEavSky.Dtos.EavLocationValue
-        {
-            Latitude = la.GetDouble(),
-            Longitude = lo.GetDouble(),
-            Label = elem.TryGetProperty("label", out var lb) && lb.ValueKind == JsonValueKind.String
-                ? lb.GetString() : null,
-            Address = elem.TryGetProperty("address", out var ad) && ad.ValueKind == JsonValueKind.String
-                ? ad.GetString() : null,
-            CoordinateSystem = elem.TryGetProperty("coordinateSystem", out var cs)
-                && cs.ValueKind == JsonValueKind.String
-                ? cs.GetString() ?? "gcj02" : "gcj02"
-        };
     }
 
     /// <summary>数值：恒为裸数字（不再有 { value, unitId } 对象形态）。</summary>

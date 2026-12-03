@@ -6,7 +6,7 @@ public static class QuestionExtension
         this IDistributedApplicationBuilder builder,
         AppHostResourceContext resourceContext)
     {
-        resourceContext.QuestionService = builder.AddProject<Projects.QuestionService>("Question-Service");
+        resourceContext.QuestionService = builder.AddDotnetProject("Question-Service", "../QuestionService/QuestionService.csproj");
         
         if (resourceContext.QuestionDb != null )
         {

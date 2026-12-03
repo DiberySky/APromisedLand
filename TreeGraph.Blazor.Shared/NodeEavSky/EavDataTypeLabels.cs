@@ -14,10 +14,8 @@ public static class EavDataTypeLabels
         EavDataTypes.Datetime => "日期时间",
         EavDataTypes.Date => "日期",
         EavDataTypes.Time => "时间",
-        EavDataTypes.File => "文件",
         EavDataTypes.Json => "JSON",
         EavDataTypes.SingleChoice => "单选",
-        EavDataTypes.Location => "位置",
         EavDataTypes.PropertyTree => "属性树",
         EavDataTypes.OrgArchitecture => "组织架构",
         _ => dataType ?? ""

@@ -10,9 +10,8 @@ namespace TreeGraph.Api.Tests.Tests;
 /// <summary>
 /// iNode 命名绑定（inode_entity）集成测试。
 ///
-/// 契约：每条绑定 = binding_id + name + 一份私有 EAV 数据（独立 entity_id）。
-/// 同一 iNode 同一类型可建多条绑定，绑定之间数据完全隔离。
-/// 覆盖 Create / Get / Put / Patch / Delete / 列表 / 隔离 / 重名。
+/// 契约：每个 (inode_id, entity_type) 只有一条绑定 = binding_id + name + 一份私有 EAV 数据（独立 entity_id）。
+/// 表格的多行由 table_row 表达，不再通过多条绑定。覆盖 Create / Get / Put / Patch / Delete / 列表 / 隔离 / 1:1。
 /// </summary>
 public class InodeEntityTests : IntegrationTestBase
 {
@@ -59,10 +58,9 @@ public class InodeEntityTests : IntegrationTestBase
     public async Task CreateBinding_GeneratesDistinctBindingAndEntityIds()
     {
         await InodeTestData.EnsureTypeAsync(Client, EntityType);
-        var inodeId = NewInodeId();
 
-        var first = await CreateInodeBindingAsync(inodeId, EntityType, "甲");
-        var second = await CreateInodeBindingAsync(inodeId, EntityType, "乙");
+        var first = await CreateInodeBindingAsync(NewInodeId(), EntityType, "甲");
+        var second = await CreateInodeBindingAsync(NewInodeId(), EntityType, "乙");
 
         Assert.NotEqual(first.BindingId, second.BindingId);
         Assert.NotEqual(first.EntityId, second.EntityId);
@@ -340,54 +338,38 @@ public class InodeEntityTests : IntegrationTestBase
     }
 
     // ============================================================
-    // 同节点同类型多条命名绑定
+    // 同节点同类型 1:1（表格多行由 table_row 表达）
     // ============================================================
 
     [Fact]
-    public async Task SameInode_SameType_TwoBindings_HaveIndependentData()
+    public async Task SameInode_SameType_SecondBinding_Returns400()
     {
         await InodeTestData.EnsureTypeAsync(Client, EntityType);
         var inodeId = NewInodeId();
 
-        var a = await CreateInodeBindingAsync(inodeId, EntityType, "工作表");
-        var b = await CreateInodeBindingAsync(inodeId, EntityType, "备用表");
+        await CreateInodeBindingAsync(inodeId, EntityType, "唯一");
 
-        await Client.PutAsJsonAsync(
-            InodeBindingUrl(inodeId, a.BindingId),
-            new Dictionary<string, object?> { ["name"] = "A", ["amount"] = 1L });
-        await Client.PutAsJsonAsync(
-            InodeBindingUrl(inodeId, b.BindingId),
-            new Dictionary<string, object?> { ["name"] = "B", ["amount"] = 2L });
+        var resp = await Client.PostAsJsonAsync(
+            $"/api/inode/{inodeId}/bindings",
+            new CreateBindingRequest { EntityType = EntityType, Name = "第二个" });
 
-        var dtoA = await Client.GetEavAsync<InodeBindingDetailDto>(
-            InodeBindingUrl(inodeId, a.BindingId));
-        var dtoB = await Client.GetEavAsync<InodeBindingDetailDto>(
-            InodeBindingUrl(inodeId, b.BindingId));
-
-        Assert.Equal("A", dtoA!.Properties["name"].GetString());
-        Assert.Equal(1L, dtoA.Properties["amount"].GetInt64());
-        Assert.Equal("B", dtoB!.Properties["name"].GetString());
-        Assert.Equal(2L, dtoB.Properties["amount"].GetInt64());
+        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+        Assert.Contains("只能有一份", await resp.Content.ReadAsStringAsync());
 
         var list = await Client.GetEavAsync<List<InodeBindingDto>>(
             $"/api/inode/{inodeId}/bindings");
-        Assert.Equal(2, list!.Count);
-
-        var cards = await Client.GetEavAsync<List<InodeTypeCardDto>>(
-            $"/api/inode/{inodeId}/types");
-        var card = cards!.Single(c => c.EntityType == EntityType);
-        Assert.True(card.HasEntity);
-        Assert.Equal(2, card.BindingCount);
+        Assert.Single(list!);
     }
 
     [Fact]
-    public async Task DeleteOneBinding_SiblingRemains()
+    public async Task DeleteOneBinding_OtherTypeBindingRemains()
     {
         await InodeTestData.EnsureTypeAsync(Client, EntityType);
+        await InodeTestData.EnsureTypeAsync(Client, EntityType + "B");
         var inodeId = NewInodeId();
 
         var a = await CreateInodeBindingAsync(inodeId, EntityType, "甲");
-        var b = await CreateInodeBindingAsync(inodeId, EntityType, "乙");
+        var b = await CreateInodeBindingAsync(inodeId, EntityType + "B", "乙");
 
         await Client.PutAsJsonAsync(
             InodeBindingUrl(inodeId, a.BindingId),

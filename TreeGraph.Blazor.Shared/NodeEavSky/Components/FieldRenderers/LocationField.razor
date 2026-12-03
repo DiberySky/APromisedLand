@@ -12,8 +12,8 @@
     @if (!ReadOnly)
     {
         <MudText Typo="Typo.caption" Class="py-1">
-            @Attr.DisplayName
-            @if (Attr.IsRequired) { <span style="color: var(--mud-palette-error);">*</span> }
+            @Title
+            @if (Attr?.IsRequired == true) { <span style="color: var(--mud-palette-error);">*</span> }
             <MudText Typo="Typo.caption" Class="ml-1" Style="color: var(--mud-palette-text-secondary);">
                 （GCJ-02 火星坐标）
             </MudText>
@@ -52,7 +52,7 @@
         <div style="position: relative; margin-top: 10px;">
             <MudText Typo="Typo.caption"
                      Style="position: absolute; top: -9px; left: 8px; z-index: 1; padding: 0 4px; background: var(--mud-palette-surface); color: var(--mud-palette-text-secondary); line-height: 18px;">
-                @Attr.DisplayName （GCJ-02 火星坐标）
+                @Title （GCJ-02 火星坐标）
             </MudText>
             <MudPaper Outlined="true" Class="pa-3">
                 @if (HasCoord)
@@ -128,7 +128,14 @@
 </div>
 
 @code {
-    [Parameter, EditorRequired] public AttributeSchemaDto Attr { get; set; } = null!;
+    /// <summary>属性模式下的 Schema；定位实体绑定模式可只传 DisplayName。</summary>
+    [Parameter] public AttributeSchemaDto? Attr { get; set; }
+
+    /// <summary>单独使用时展示的名称（定位实体绑定）。</summary>
+    [Parameter] public string? DisplayName { get; set; }
+
+    private string Title => DisplayName ?? Attr?.DisplayName ?? "定位";
+
     [Parameter] public EavLocationValue? Value { get; set; }
     [Parameter] public EventCallback<EavLocationValue?> ValueChanged { get; set; }
     [Parameter] public bool ReadOnly { get; set; }
@@ -193,7 +200,7 @@
 
     private string MarkerName =>
         Uri.EscapeDataString(
-            string.IsNullOrWhiteSpace(_label) ? Attr.DisplayName : _label!);
+            string.IsNullOrWhiteSpace(_label) ? Title : _label!);
 
     /// <summary>
     /// 高德驾车导航（callnative=1 唤起高德 App；坐标 GCJ-02 直连）。

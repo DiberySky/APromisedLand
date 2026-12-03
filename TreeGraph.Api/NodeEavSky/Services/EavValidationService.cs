@@ -77,10 +77,6 @@ public class EavValidationService
             return new ValidationResult(errors.Count == 0, errors);
         }
 
-        // 位置类型：结构 + 经纬度范围校验（GCJ-02 坐标）
-        if (def.DataType == EavDataTypes.Location)
-            return ValidateLocation(def, value);
-
         // 类型转换
         if (!TryConvert(def.DataType, value, out var converted))
         {
@@ -134,36 +130,6 @@ public class EavValidationService
             errors.Add(new(def.AttributeName,
                 $"值 '{valueStr}' 不在选项集中，有效值：{validValues}"));
         }
-
-        return new ValidationResult(errors.Count == 0, errors);
-    }
-
-    /// <summary>
-    /// 位置值校验：必须为 EavLocationValue，纬度 [-90,90]、经度 [-180,180]，
-    /// 坐标系当前只接受 gcj02。地点名 / 地址做长度约束。
-    /// </summary>
-    private ValidationResult ValidateLocation(AttributeDefinition def, object? value)
-    {
-        var errors = new List<ValidationError>();
-
-        if (value is not EavLocationValue loc)
-        {
-            errors.Add(new(def.AttributeName, "位置值格式错误，应包含纬度 latitude 与经度 longitude"));
-            return new ValidationResult(false, errors);
-        }
-
-        if (loc.Latitude < -90 || loc.Latitude > 90)
-            errors.Add(new(def.AttributeName, $"纬度必须在 -90 到 90 之间，收到 {loc.Latitude}"));
-        if (loc.Longitude < -180 || loc.Longitude > 180)
-            errors.Add(new(def.AttributeName, $"经度必须在 -180 到 180 之间，收到 {loc.Longitude}"));
-
-        if (!string.Equals(loc.CoordinateSystem, "gcj02", StringComparison.OrdinalIgnoreCase))
-            errors.Add(new(def.AttributeName, $"当前仅支持 GCJ-02（火星坐标），收到 {loc.CoordinateSystem}"));
-
-        if (loc.Label is { Length: > 200 })
-            errors.Add(new(def.AttributeName, "地点名称不能超过 200 个字符"));
-        if (loc.Address is { Length: > 500 })
-            errors.Add(new(def.AttributeName, "地址不能超过 500 个字符"));
 
         return new ValidationResult(errors.Count == 0, errors);
     }
@@ -234,9 +200,6 @@ public class EavValidationService
                 EavDataTypes.Json => value is JsonDocument jd
                     ? jd
                     : JsonDocument.Parse(JsonSerializer.Serialize(value)),
-                EavDataTypes.File => value is JsonDocument fd
-                    ? fd
-                    : JsonDocument.Parse(JsonSerializer.Serialize(value)),
                 _ => value.ToString()
             };
             return converted is not null;
@@ -277,12 +240,7 @@ public class EavValidationService
                             ? m.GetString()! : "格式不正确"));
                 break;
 
-            case EavDataTypes.File:
-                // 服务端兜底：按属性约束校验扩展名/体积，防止绕过前端直接写库
-                foreach (var msg in FileConstraints.ValidateValue(value, rule))
-                    errors.Add(new(def.AttributeName, msg));
-                break;
-        }
+            }
     }
 }
 

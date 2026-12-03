@@ -15,7 +15,7 @@ public static class MafRagApiServiceExtension
         AppHostResourceContext context)
     {
         context.MafRagApiService = builder
-            .AddProject<Projects.MafRagApiService>("MafRagApiService")
+            .AddDotnetProject("MafRagApiService", "../MafRagApiService/MafRagApiService.csproj")
             .WithHttpEndpoint(port: MafRagApiServiceHttpPort, name: "http");
 
         // 注入 TreeGraphDb 引用(Aspire 会自动写入 ConnectionStrings:TreeGraphDb)

@@ -14,8 +14,6 @@ public class TreeGraphDbContext : DbContext
     public DbSet<EntityTypeDefinition> EntityTypes => Set<EntityTypeDefinition>();
     public DbSet<AttributeDefinition> AttributeCatalog => Set<AttributeDefinition>();
     public DbSet<AttributeValue> AttributeValues => Set<AttributeValue>();
-    /// <summary>位置属性值（location 类型，独立坐标表）。</summary>
-    public DbSet<LocationAttributeValue> LocationAttributeValues => Set<LocationAttributeValue>();
     public DbSet<AttributeAuditLog> AttributeAuditLogs => Set<AttributeAuditLog>();
     /// <summary>通用删除审计（所有被跟踪的删除实体在提交前补写）。</summary>
     public DbSet<DeleteAuditLog> DeleteAuditLogs => Set<DeleteAuditLog>();
@@ -23,10 +21,12 @@ public class TreeGraphDbContext : DbContext
     public DbSet<OptionItem> OptionItems => Set<OptionItem>();
 
     // iNode 关联（外挂表，不改动现有 EAV 表）
-    public DbSet<InodeEntityType> InodeEntityTypes => Set<InodeEntityType>();
     public DbSet<InodeEntity> InodeEntities => Set<InodeEntity>();
     /// <summary>表格行（挂在表实例 entity_id 下）。</summary>
     public DbSet<TableRow> TableRows => Set<TableRow>();
+
+    /// <summary>文件 / 定位等单值专用实体的绑定数据。</summary>
+    public DbSet<BindingPayload> BindingPayloads => Set<BindingPayload>();
 
     // TreeEavSky：计量单位树 / 分类树 / 知识树 / 空间树 / EAV 树 / 部门树
     public DbSet<UnitTree> UnitTrees => Set<UnitTree>();

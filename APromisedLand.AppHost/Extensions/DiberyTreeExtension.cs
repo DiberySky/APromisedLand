@@ -12,7 +12,7 @@ public static class DiberyTreeExtension
         //     resourceContext.TypesenseEndpoint is null) return builder;
         
         // QuestionService
-        resourceContext.DiberyTreeService = builder.AddProject<Projects.DiberyTreeService>("DiberyTree-Service");
+        resourceContext.DiberyTreeService = builder.AddDotnetProject("DiberyTree-Service", "../DiberyTreeService/DiberyTreeService.csproj");
         
         if (resourceContext.TreeDb != null )
         {

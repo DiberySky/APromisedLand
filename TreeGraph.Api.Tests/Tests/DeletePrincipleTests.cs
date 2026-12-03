@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using TreeGraph.Api.Tests.Fixtures;
+using TreeGraph.GraphSync;
 using TreeGraph.Shared.NodeEavSky.Dtos;
 using Xunit;
 
@@ -82,11 +83,11 @@ public class DeletePrincipleTests : IntegrationTestBase
     // ============================================================
 
     [Theory]
-    [InlineData("/UnitTree")]
-    [InlineData("/CategoryTree")]
-    [InlineData("/SpaceTree")]
-    [InlineData("/EavTree")]
-    public async Task TreeNodeDelete_WhenChildrenExist_Returns409(string tree)
+    [InlineData("/UnitTree", SeedSpaceIds.Unit)]
+    [InlineData("/CategoryTree", SeedSpaceIds.Type)]
+    [InlineData("/SpaceTree", null)]
+    [InlineData("/EavTree", null)]
+    public async Task TreeNodeDelete_WhenChildrenExist_Returns409(string tree, string? edgeSpaceId)
     {
         var parentId = $"P_{Guid.NewGuid():N}";
         var childId = $"C_{Guid.NewGuid():N}";
@@ -109,6 +110,15 @@ public class DeletePrincipleTests : IntegrationTestBase
         var resp = await Client.DeleteAsync($"{tree}/{parentId}");
         Assert.Equal(HttpStatusCode.Conflict, resp.StatusCode);
         Assert.Contains("子节点", await resp.Content.ReadAsStringAsync());
+
+        // 方案 A：结构派生边 parent_of 同样计为引用，先删边再删子节点
+        if (edgeSpaceId is not null)
+        {
+            var dropEdge = await Client.DeleteAsync(
+                $"/api/spaces/{edgeSpaceId}/edge/edges/parent_of/{parentId}/0/{childId}");
+            Assert.True(dropEdge.IsSuccessStatusCode,
+                await dropEdge.Content.ReadAsStringAsync());
+        }
 
         // 父节点与其子节点都还在 → 都能正常删除
         Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync($"{tree}/{childId}")).StatusCode);
@@ -159,32 +169,20 @@ public class DeletePrincipleTests : IntegrationTestBase
     }
 
     // ============================================================
-    // 宿主删除：类型声明（无业务数据）随宿主一并清理，不留孤儿声明
+    // 宿主删除：无绑定数据时可直接删除
     // ============================================================
 
     [Fact]
-    public async Task TreeNodeDelete_WhenOnlyDeclarationsExist_Succeeds_AndDeclarationsRemoved()
+    public async Task TreeNodeDelete_WithoutBindings_Succeeds()
     {
         await TestData.EnsureSchemaAsync(Client);
-        await TestData.EnsureEntityTypeAsync(TestData.EntityType, "测试商品");
         var nodeId = await CreateNodeAsync("/UnitTree");
 
-        // 仅声明类型（不产生实体数据）
-        var attach = await Client.PostAsync(
-            $"/api/inode/{nodeId}/types/{TestData.EntityType}", content: null);
-        Assert.Equal(HttpStatusCode.NoContent, attach.StatusCode);
-
-        var before = await Client.GetEavAsync<List<InodeTypeCardDto>>(
-            $"/api/inode/{nodeId}/types");
-        Assert.Single(before!);
-
-        // 无实体数据 → 节点可删
         Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync($"/UnitTree/{nodeId}")).StatusCode);
 
-        // 声明已随宿主清理（不残留孤儿声明）
-        var after = await Client.GetEavAsync<List<InodeTypeCardDto>>(
-            $"/api/inode/{nodeId}/types");
-        Assert.Empty(after!);
+        var bindings = await Client.GetEavAsync<List<InodeBindingDto>>(
+            $"/api/inode/{nodeId}/bindings");
+        Assert.Empty(bindings!);
     }
 
     // ============================================================
@@ -218,20 +216,21 @@ public class DeletePrincipleTests : IntegrationTestBase
         Assert.Equal(HttpStatusCode.Conflict, resp.StatusCode);
         Assert.Contains("实体数据", await resp.Content.ReadAsStringAsync());
 
-        // 节点与其声明都还在（挂载的测试实体 = 1 张卡；LineStructure 声明已随 relation 体系下线）
+        // 节点与其绑定都还在
         var cards = await Client.GetEavAsync<List<InodeTypeCardDto>>(
             $"/api/inode/{nodeId}/types");
-        Assert.Single(cards!);
+        var card = Assert.Single(cards!, c => c.EntityType == TestData.EntityType);
+        Assert.True(card.HasEntity);
 
-        // 先清空节点自身数据 → 即可删除本项（声明随宿主清理）
+        // 先清空节点自身数据 → 即可删除本项
         Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync(
             InodeBindingUrl(nodeId, binding.BindingId))).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync(
             $"/api/LineNode/{nodeId}")).StatusCode);
 
-        var after = await Client.GetEavAsync<List<InodeTypeCardDto>>(
-            $"/api/inode/{nodeId}/types");
-        Assert.Empty(after!);
+        var bindingsAfter = await Client.GetEavAsync<List<InodeBindingDto>>(
+            $"/api/inode/{nodeId}/bindings");
+        Assert.Empty(bindingsAfter!);
 
         // 清理线路
         Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync(
@@ -264,15 +263,15 @@ public class DeletePrincipleTests : IntegrationTestBase
         Assert.Equal(HttpStatusCode.Conflict, resp.StatusCode);
         Assert.Contains("实体数据", await resp.Content.ReadAsStringAsync());
 
-        // 先清空自身数据 → 即可删除本项（声明随宿主清理）
+        // 先清空自身数据 → 即可删除本项
         Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync(
             InodeBindingUrl(lineId, binding.BindingId))).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync(
             $"/api/Lines/{lineId}")).StatusCode);
 
-        var after = await Client.GetEavAsync<List<InodeTypeCardDto>>(
-            $"/api/inode/{lineId}/types");
-        Assert.Empty(after!);
+        var bindingsAfter = await Client.GetEavAsync<List<InodeBindingDto>>(
+            $"/api/inode/{lineId}/bindings");
+        Assert.Empty(bindingsAfter!);
     }
 
     // ============================================================
