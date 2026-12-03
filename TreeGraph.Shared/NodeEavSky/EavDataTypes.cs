@@ -15,9 +15,12 @@ public static class EntityTypeKinds
     public const string Composite = "composite";
     public const string File = "file";
     public const string Location = "location";
+    public const string OrgArchitecture = "org_architecture";
+    public const string SpecModel = "spec_model";
 
     public static readonly HashSet<string> All =
-        new(StringComparer.Ordinal) { Manual, Table, Composite, File, Location };
+        new(StringComparer.Ordinal)
+        { Manual, Table, Composite, File, Location, OrgArchitecture, SpecModel };
 
     public static bool IsValid(string? kind)
         => !string.IsNullOrWhiteSpace(kind) && All.Contains(kind);
@@ -26,10 +29,12 @@ public static class EntityTypeKinds
     public static bool IsTable(string? kind)
         => string.Equals(kind, Table, StringComparison.Ordinal);
 
-    /// <summary>是否「单值专用实体」：文件 / 定位。数据按绑定 entity_id 存 binding_payload。</summary>
+    /// <summary>是否「单值专用实体」：文件 / 定位 / 组织架构 / 规格型号。数据按绑定 entity_id 存 binding_payload。</summary>
     public static bool IsPayload(string? kind)
         => string.Equals(kind, File, StringComparison.Ordinal)
-           || string.Equals(kind, Location, StringComparison.Ordinal);
+           || string.Equals(kind, Location, StringComparison.Ordinal)
+           || string.Equals(kind, OrgArchitecture, StringComparison.Ordinal)
+           || string.Equals(kind, SpecModel, StringComparison.Ordinal);
 }
 
 /// <summary>EAV 类型层级。</summary>
@@ -79,14 +84,8 @@ public static class EavDataTypes
     public const string PropertyTree = "property_tree";
 
     /// <summary>
-    /// 组织架构：引用部门树（dept_trees）中的某个节点。
-    /// 值（ValueString）存该节点 Id；前端以部门树选择器录入并展示节点名称。
-    /// </summary>
-    public const string OrgArchitecture = "org_architecture";
-
-    /// <summary>
-    /// 全部 11 个值类型；插入顺序即前端下拉展示顺序。
-    /// 文件 / 定位不再是值类型，改由实体类型 Kind=file/location + 绑定 payload 表达。
+    /// 全部 10 个值类型；插入顺序即前端下拉展示顺序。
+    /// 文件 / 定位 / 组织架构不再是值类型，改由实体类型 Kind + 绑定 payload 表达。
     /// </summary>
     public static readonly IReadOnlyDictionary<string, EavDataTypeInfo> Catalog =
         new Dictionary<string, EavDataTypeInfo>(StringComparer.Ordinal)
@@ -101,7 +100,6 @@ public static class EavDataTypes
             [SingleChoice] = new(SingleChoice, EavTypeLayer.RefLeaf,     EavRefKind.OptionSet),
             [PropertyTree] = new(PropertyTree, EavTypeLayer.SpecialLeaf, EavRefKind.None),
             [Json]         = new(Json,         EavTypeLayer.Scalar,      EavRefKind.None),
-            [OrgArchitecture] = new(OrgArchitecture, EavTypeLayer.Scalar, EavRefKind.None),
         };
 
     /// <summary>全部类型（由目录派生）。</summary>

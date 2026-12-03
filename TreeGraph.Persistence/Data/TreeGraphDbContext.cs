@@ -36,6 +36,8 @@ public class TreeGraphDbContext : DbContext
     public DbSet<EavTree> EavTrees => Set<EavTree>();
     /// <summary>部门树（独立固定树，与空间无关，不入图/不入语义搜索）。</summary>
     public DbSet<DeptTree> DeptTrees => Set<DeptTree>();
+    /// <summary>规格型号树（独立固定树，与空间无关，不入图/不入语义搜索）。</summary>
+    public DbSet<SpecModelTree> SpecModelTrees => Set<SpecModelTree>();
 
     // NodeEavSky：property_tree 映射表（(EAV 实体, 属性) → 专属 eav_trees rootNode）
     public DbSet<EavTreeRoot> EavTreeRoots => Set<EavTreeRoot>();

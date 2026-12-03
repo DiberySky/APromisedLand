@@ -1,6 +1,6 @@
 @* OrgArchitectureField.razor
-   组织架构（org_architecture）字段：只读输入框展示部门名称，图标内置于输入框。
-   值 = 部门节点 Id（存 attribute_values.value_string），展示时解析为部门名称。
+   组织架构字段：只读输入框展示部门名称，图标内置于输入框。
+   值 = 部门节点 Id（组织架构实体绑定的 payload.department），展示时解析为部门名称。
 
    MudBlazor 9 的 Clearable 在「MudForm 内 + ReadOnly」时会被抑制（MudInput.ShowClearButton），
    而本字段必须 ReadOnly 防止手输，故用与清除按钮同样式、绝对定位在输入框内的图标替代。 *@
@@ -35,7 +35,8 @@
 </MudStack>
 
 @code {
-    [Parameter, EditorRequired] public AttributeSchemaDto Attr { get; set; } = null!;
+    /// <summary>展示名称（组织架构实体绑定名）。</summary>
+    [Parameter] public string? DisplayName { get; set; }
 
     /// <summary>部门节点 Id；空表示未选择。</summary>
     [Parameter] public string? Value { get; set; }
@@ -47,7 +48,7 @@
     private string? _name;
     private string? _resolvedId;
 
-    private string LabelText => Attr.IsRequired ? $"{Attr.DisplayName} *" : Attr.DisplayName;
+    private string LabelText => DisplayName ?? "组织架构";
 
     private bool ShowClearButton => !ReadOnly && !string.IsNullOrEmpty(Value);
 

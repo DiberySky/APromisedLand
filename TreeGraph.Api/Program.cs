@@ -218,6 +218,9 @@ builder.Services.AddScoped<TreeGraph.Api.TreeEavSky.Services.ITreeService<
 builder.Services.AddScoped<TreeGraph.Api.TreeEavSky.Services.ITreeService<
     TreeGraph.Shared.TreeEavSky.Entities.DeptTree>,
     TreeGraph.Api.TreeEavSky.Services.DeptTreeService>();
+builder.Services.AddScoped<TreeGraph.Api.TreeEavSky.Services.ITreeService<
+    TreeGraph.Shared.TreeEavSky.Entities.SpecModelTree>,
+    TreeGraph.Api.TreeEavSky.Services.SpecModelTreeService>();
 
 var app = builder.Build();
 

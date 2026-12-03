@@ -60,6 +60,7 @@ builder.Services.AddScoped<ITreeClientService<KnowledgeTree>, KnowledgeTreeClien
 builder.Services.AddScoped<ITreeClientService<SpaceTree>, SpaceTreeClientService>();
 builder.Services.AddScoped<ITreeClientService<EavTree>, EavTreeClientService>();
 builder.Services.AddScoped<ITreeClientService<DeptTree>, DeptTreeClientService>();
+builder.Services.AddScoped<ITreeClientService<SpecModelTree>, SpecModelTreeClientService>();
 // 系统初始化（企业/项目名称）：超级用户维护页专用客户端
 builder.Services.AddHttpClient<OrganizationApiClient>(client =>
         client.BaseAddress = WasmRuntimeConfig.ApiBaseAddress(runtimeConfig.Apis.TreeGraphApi))

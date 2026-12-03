@@ -167,7 +167,6 @@ public class EavReadService
         {
             EavDataTypes.String => row.ValueString,
             EavDataTypes.SingleChoice => ExtractSingleChoice(row, def),
-            EavDataTypes.OrgArchitecture => row.ValueString,
 
             // ★ 方案A：int 恒读 ValueInt 返回 long（避免 JSON 小数位与契约不符）；
             //   decimal 恒读 ValueDecimal。

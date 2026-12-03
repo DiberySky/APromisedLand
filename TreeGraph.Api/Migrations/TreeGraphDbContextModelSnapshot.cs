@@ -17,7 +17,7 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203001516_InitialCreate";
+    public override string LastMigrationId => "20261203084950_InitialCreate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1864,6 +1864,43 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("space_trees");
             });
 
+        modelBuilder.Entity("TreeGraph.Shared.TreeEavSky.Entities.SpecModelTree", b =>
+            {
+                b.Property<string>("Id")
+                    .HasMaxLength(36)
+                    .HasColumnType("character varying(36)")
+                    .HasColumnName("id");
+
+                b.Property<bool>("CanHaveChildren")
+                    .HasColumnType("boolean")
+                    .HasColumnName("can_have_children");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("description");
+
+                b.Property<bool>("HasChildren")
+                    .HasColumnType("boolean")
+                    .HasColumnName("has_children");
+
+                b.Property<string>("ParentId")
+                    .HasMaxLength(36)
+                    .HasColumnType("character varying(36)")
+                    .HasColumnName("parent_id");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("sort_order");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ParentId")
+                    .HasDatabaseName("ix_spec_model_trees_parent");
+
+                b.ToTable("spec_model_trees");
+            });
+
         modelBuilder.Entity("TreeGraph.Shared.TreeEavSky.Entities.UnitTree", b =>
             {
                 b.Property<string>("Id")
@@ -2886,6 +2923,24 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.HasOne("TreeGraph.Shared.TreeEavSky.Entities.SpaceTree", "Parent")
+                    .WithMany()
+                    .HasForeignKey("ParentId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Node");
+
+                b.Navigation("Parent");
+            });
+
+        modelBuilder.Entity("TreeGraph.Shared.TreeEavSky.Entities.SpecModelTree", b =>
+            {
+                b.HasOne("TreeGraph.Shared.NodeSky.Entities.Node", "Node")
+                    .WithOne()
+                    .HasForeignKey("TreeGraph.Shared.TreeEavSky.Entities.SpecModelTree", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("TreeGraph.Shared.TreeEavSky.Entities.SpecModelTree", "Parent")
                     .WithMany()
                     .HasForeignKey("ParentId")
                     .OnDelete(DeleteBehavior.Restrict);

@@ -1,0 +1,64 @@
+@* OrgArchitectureManageDialog.razor — 组织架构实体绑定的部门选择（对话框）
+   与「管理文件 / 管理导航」一致：本地暂存，点「保存」后由宿主统一提交，取消则丢弃本次修改。 *@
+@namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.FieldRenderers
+
+<DialogSky Title="@(DisplayName ?? "组织架构")"
+           SubmitButtonVisible="@(!ReadOnly)"
+           SubmitButtonText="保存"
+           SubmitButtonDisabled="@_submitting"
+           OnSubmitClick="SubmitAsync"
+           CancelButtonVisible="true"
+           CancelButtonText="@(ReadOnly ? "关闭" : "取消")">
+    <ToolBarContent>
+        <MudText Typo="Typo.body2">组织架构（部门）</MudText>
+    </ToolBarContent>
+    <DialogContent>
+        @* 纯黑内容区，外围保持对话框默认灰底 *@
+        <div class="pa-2" style="background: #000;">
+            <OrgArchitectureField DisplayName="@DisplayName"
+                                  Value="@_deptId"
+                                  ValueChanged="OnLocalChanged"
+                                  ReadOnly="@ReadOnly" />
+        </div>
+    </DialogContent>
+</DialogSky>
+
+@code {
+    [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
+
+    /// <summary>绑定名（对话框标题）。</summary>
+    [Parameter] public string? DisplayName { get; set; }
+
+    /// <summary>进入对话框时的部门节点 Id（本地编辑副本的初始值）。</summary>
+    [Parameter] public string? Value { get; set; }
+
+    /// <summary>保存回调：返回 true 表示已成功写库，对话框随后关闭。</summary>
+    [Parameter] public Func<string?, Task<bool>>? OnSubmit { get; set; }
+
+    [Parameter] public bool ReadOnly { get; set; }
+
+    private string? _deptId;
+    private bool _submitting;
+
+    protected override void OnParametersSet() => _deptId = Value;
+
+    /// <summary>字段变化仅更新本地副本，不立即写库。</summary>
+    private void OnLocalChanged(string? deptId) => _deptId = deptId;
+
+    private async Task SubmitAsync()
+    {
+        if (OnSubmit is null || _submitting) return;
+
+        _submitting = true;
+        try
+        {
+            if (await OnSubmit(_deptId))
+                MudDialog?.Close(DialogResult.Ok(true));
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+}

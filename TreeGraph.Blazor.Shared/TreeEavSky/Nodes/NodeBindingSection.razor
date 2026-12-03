@@ -84,6 +84,58 @@ else if (Binding.Kind == EntityTypeKinds.Location)
         </MudStack>
     </MudPaper>
 }
+else if (Binding.Kind == EntityTypeKinds.OrgArchitecture)
+{
+    @* 组织架构实体：与文件/定位一致，普通汇总卡片 + 编辑对话框 *@
+    var hasDepartment = HasDepartment;
+    <MudPaper Elevation="0" Outlined="true" Class="mb-1 pa-3">
+        <MudStack Row AlignItems="AlignItems.Center">
+            <MudIcon Icon="@Icons.Material.Outlined.AccountTree"
+                     Color="@(hasDepartment ? Color.Success : Color.Default)"
+                     Size="Size.Small" />
+            <MudText Typo="Typo.subtitle2">@Binding.Name</MudText>
+            <MudChip T="string" Size="Size.Small" Color="Color.Info">组织架构</MudChip>
+            <MudChip T="string" Size="Size.Small"
+                     Color="@(hasDepartment ? Color.Success : Color.Default)">
+                @(hasDepartment ? "已设置" : "未设置")
+            </MudChip>
+            <MudSpacer />
+            <MudButton Variant="Variant.Text"
+                       Size="Size.Small"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Outlined.AccountTree"
+                       OnClick="OpenOrgArchitectureManageAsync">
+                @(ReadOnly ? "查看组织架构" : "管理组织架构")
+            </MudButton>
+        </MudStack>
+    </MudPaper>
+}
+else if (Binding.Kind == EntityTypeKinds.SpecModel)
+{
+    @* 规格型号实体：与组织架构一致，普通汇总卡片 + 编辑对话框 *@
+    var hasSpecModel = HasSpecModel;
+    <MudPaper Elevation="0" Outlined="true" Class="mb-1 pa-3">
+        <MudStack Row AlignItems="AlignItems.Center">
+            <MudIcon Icon="@Icons.Material.Outlined.Build"
+                     Color="@(hasSpecModel ? Color.Success : Color.Default)"
+                     Size="Size.Small" />
+            <MudText Typo="Typo.subtitle2">@Binding.Name</MudText>
+            <MudChip T="string" Size="Size.Small" Color="Color.Info">规格型号</MudChip>
+            <MudChip T="string" Size="Size.Small"
+                     Color="@(hasSpecModel ? Color.Success : Color.Default)">
+                @(hasSpecModel ? "已设置" : "未设置")
+            </MudChip>
+            <MudSpacer />
+            <MudButton Variant="Variant.Text"
+                       Size="Size.Small"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Outlined.Build"
+                       OnClick="OpenSpecModelManageAsync">
+                @(ReadOnly ? "查看规格型号" : "管理规格型号")
+            </MudButton>
+        </MudStack>
+    </MudPaper>
+}
 else
 {
     <MudExpansionPanel Class="nbs-expansion mb-1"
@@ -152,7 +204,7 @@ else
     private IReadOnlyList<AttributeSchemaDto>? _schema;
     private InodeBindingDetailDto? _entity;
 
-    /// <summary>文件 / 定位实体：不走 DynamicForm，直接渲染专用编辑器。</summary>
+    /// <summary>文件 / 定位 / 组织架构 / 规格型号实体：不走 DynamicForm，直接渲染专用编辑器。</summary>
     private bool IsPayloadKind => EntityTypeKinds.IsPayload(Binding.Kind);
     private DateTimeOffset? _updatedAt;
 
@@ -188,7 +240,7 @@ else
             _form = null;
         }
 
-        // 文件 / 定位实体不走折叠面板，无展开事件可触发，需在此直接加载（汇总行依赖数量与坐标）
+        // 文件 / 定位 / 组织架构实体不走折叠面板，无展开事件可触发，需在此直接加载（汇总行依赖数量/坐标/部门）
         if (IsPayloadKind && !_loaded)
             await ReloadAsync();
     }
@@ -399,18 +451,102 @@ else
         await ReloadAsync();
     }
 
+    /// <summary>当前选择的部门节点 Id（payload.department）。</summary>
+    private string? DepartmentId
+        => GetJson("department") is { ValueKind: JsonValueKind.String } el
+            ? el.GetString()
+            : null;
+
+    /// <summary>是否已选择部门。</summary>
+    private bool HasDepartment => !string.IsNullOrWhiteSpace(DepartmentId);
+
+    /// <summary>打开组织架构（部门选择）对话框；本地暂存，点「保存」后统一提交。</summary>
+    private async Task OpenOrgArchitectureManageAsync()
+    {
+        if (_entity is null) return;
+
+        var parameters = new DialogParameters<OrgArchitectureManageDialog>
+        {
+            { x => x.DisplayName, Binding.Name },
+            { x => x.Value, DepartmentId },
+            { x => x.ReadOnly, ReadOnly },
+            { x => x.OnSubmit, SaveDepartmentAsync }
+        };
+
+        var dialog = await DialogService.ShowAsync<OrgArchitectureManageDialog>(
+            Binding.Name, parameters,
+            new DialogOptions
+            {
+                Position = DialogPosition.TopCenter,
+                MaxWidth = MaxWidth.Small,
+                FullWidth = true
+            });
+
+        await dialog.Result;
+        await ReloadAsync();
+    }
+
+    /// <summary>当前选择的规格型号树节点 Id（payload.specModel）。</summary>
+    private string? SpecModelId
+        => GetJson("specModel") is { ValueKind: JsonValueKind.String } el
+            ? el.GetString()
+            : null;
+
+    /// <summary>是否已选择规格型号。</summary>
+    private bool HasSpecModel => !string.IsNullOrWhiteSpace(SpecModelId);
+
+    /// <summary>打开规格型号（树选择）对话框；本地暂存，点「保存」后统一提交。</summary>
+    private async Task OpenSpecModelManageAsync()
+    {
+        if (_entity is null) return;
+
+        var parameters = new DialogParameters<SpecModelManageDialog>
+        {
+            { x => x.DisplayName, Binding.Name },
+            { x => x.Value, SpecModelId },
+            { x => x.ReadOnly, ReadOnly },
+            { x => x.OnSubmit, SaveSpecModelAsync }
+        };
+
+        var dialog = await DialogService.ShowAsync<SpecModelManageDialog>(
+            Binding.Name, parameters,
+            new DialogOptions
+            {
+                Position = DialogPosition.TopCenter,
+                MaxWidth = MaxWidth.Small,
+                FullWidth = true
+            });
+
+        await dialog.Result;
+        await ReloadAsync();
+    }
+
     private async Task SaveFileAsync(JsonElement? value)
         => await SavePayloadAsync(EntityTypeKinds.File, value);
 
     private Task<bool> SaveLocationAsync(EavLocationValue? value)
         => SavePayloadAsync(EntityTypeKinds.Location, value);
 
-    /// <summary>文件 / 定位实体保存到绑定 payload；返回是否成功写库。</summary>
+    private Task<bool> SaveDepartmentAsync(string? deptId)
+        => SavePayloadAsync(EntityTypeKinds.OrgArchitecture, deptId);
+
+    private Task<bool> SaveSpecModelAsync(string? specModelId)
+        => SavePayloadAsync(EntityTypeKinds.SpecModel, specModelId);
+
+    /// <summary>文件 / 定位 / 组织架构 / 规格型号实体保存到绑定 payload；返回是否成功写库。</summary>
     private async Task<bool> SavePayloadAsync(string kind, object? value)
     {
         if (_entity is null || ReadOnly) return false;
 
-        var key = kind == EntityTypeKinds.File ? "files" : "location";
+        var key = kind switch
+        {
+            EntityTypeKinds.File => "files",
+            EntityTypeKinds.Location => "location",
+            EntityTypeKinds.OrgArchitecture => "department",
+            EntityTypeKinds.SpecModel => "specModel",
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(kind), kind, "非 payload 实体类型")
+        };
         var payload = new Dictionary<string, object?> { [key] = value };
 
         try

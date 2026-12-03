@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace TreeGraph.Api.Migrations;
 
 /// <inheritdoc />
-public partial class _20261203001516_InitialCreate : Migration
+public partial class _20261203084950_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -317,6 +317,34 @@ public partial class _20261203001516_InitialCreate : Migration
                     name: "FK_space_trees_space_trees_parent_id",
                     column: x => x.parent_id,
                     principalTable: "space_trees",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "spec_model_trees",
+            columns: table => new
+            {
+                id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: false),
+                parent_id = table.Column<string>(type: "character varying(36)", maxLength: 36, nullable: true),
+                description = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                can_have_children = table.Column<bool>(type: "boolean", nullable: false),
+                sort_order = table.Column<int>(type: "integer", nullable: false),
+                has_children = table.Column<bool>(type: "boolean", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_spec_model_trees", x => x.id);
+                table.ForeignKey(
+                    name: "FK_spec_model_trees_nodes_id",
+                    column: x => x.id,
+                    principalTable: "nodes",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "FK_spec_model_trees_spec_model_trees_parent_id",
+                    column: x => x.parent_id,
+                    principalTable: "spec_model_trees",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
             });
@@ -1040,6 +1068,11 @@ public partial class _20261203001516_InitialCreate : Migration
             column: "parent_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_spec_model_trees_parent",
+            table: "spec_model_trees",
+            column: "parent_id");
+
+        migrationBuilder.CreateIndex(
             name: "ix_table_row_table_order",
             table: "table_row",
             columns: new[] { "table_entity_id", "display_order" });
@@ -1105,6 +1138,9 @@ public partial class _20261203001516_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "space_trees");
+
+        migrationBuilder.DropTable(
+            name: "spec_model_trees");
 
         migrationBuilder.DropTable(
             name: "table_row");

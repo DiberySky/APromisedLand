@@ -19,9 +19,9 @@ public class EavDataTypeCatalogTests
             .Select(f => (string)f.GetValue(null)!)
             .ToArray();
 
-        Assert.Equal(11, constants.Length);
-        Assert.Equal(11, EavDataTypes.Catalog.Count);
-        Assert.Equal(11, EavDataTypes.All.Count);
+        Assert.Equal(10, constants.Length);
+        Assert.Equal(10, EavDataTypes.Catalog.Count);
+        Assert.Equal(10, EavDataTypes.All.Count);
         foreach (var c in constants)
             Assert.True(EavDataTypes.Catalog.ContainsKey(c), $"目录缺少常量: {c}");
     }
@@ -33,6 +33,7 @@ public class EavDataTypeCatalogTests
         Assert.DoesNotContain("composite", EavDataTypes.All);
         Assert.DoesNotContain("file", EavDataTypes.All);
         Assert.DoesNotContain("location", EavDataTypes.All);
+        Assert.DoesNotContain("org_architecture", EavDataTypes.All);
     }
 
     [Fact]
@@ -54,7 +55,7 @@ public class EavDataTypeCatalogTests
     [Fact]
     public void Options_HasLabelsForEveryType()
     {
-        Assert.Equal(11, EavDataTypeLabels.Options.Count);
+        Assert.Equal(10, EavDataTypeLabels.Options.Count);
         foreach (var (value, label) in EavDataTypeLabels.Options)
             Assert.False(string.IsNullOrWhiteSpace(label), $"类型 {value} 缺少中文标签");
     }
@@ -62,17 +63,21 @@ public class EavDataTypeCatalogTests
     [Fact]
     public void EntityTypeKinds_CoverAllKinds()
     {
-        Assert.Equal(5, EntityTypeKinds.All.Count);
+        Assert.Equal(7, EntityTypeKinds.All.Count);
         Assert.True(EntityTypeKinds.IsValid(EntityTypeKinds.Manual));
         Assert.True(EntityTypeKinds.IsValid(EntityTypeKinds.Table));
         Assert.True(EntityTypeKinds.IsValid(EntityTypeKinds.Composite));
         Assert.True(EntityTypeKinds.IsValid(EntityTypeKinds.File));
         Assert.True(EntityTypeKinds.IsValid(EntityTypeKinds.Location));
+        Assert.True(EntityTypeKinds.IsValid(EntityTypeKinds.OrgArchitecture));
+        Assert.True(EntityTypeKinds.IsValid(EntityTypeKinds.SpecModel));
         Assert.False(EntityTypeKinds.IsValid("unknown"));
         Assert.True(EntityTypeKinds.IsTable(EntityTypeKinds.Table));
         Assert.False(EntityTypeKinds.IsTable(EntityTypeKinds.Composite));
         Assert.True(EntityTypeKinds.IsPayload(EntityTypeKinds.File));
         Assert.True(EntityTypeKinds.IsPayload(EntityTypeKinds.Location));
+        Assert.True(EntityTypeKinds.IsPayload(EntityTypeKinds.OrgArchitecture));
+        Assert.True(EntityTypeKinds.IsPayload(EntityTypeKinds.SpecModel));
         Assert.False(EntityTypeKinds.IsPayload(EntityTypeKinds.Manual));
     }
 }

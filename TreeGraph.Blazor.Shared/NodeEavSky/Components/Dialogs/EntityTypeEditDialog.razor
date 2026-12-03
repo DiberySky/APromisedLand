@@ -19,12 +19,14 @@
                    Variant="Variant.Outlined"
                    Margin="Margin.Dense"
                    Disabled="@(Editing is not null)"
-                   HelperText="普通/组合/文件/定位：每个宿主最多一份；表格：一个表实例，行单独维护">
+                   HelperText="普通/组合/文件/定位/组织架构/规格型号：每个宿主最多一份；表格：一个表实例，行单独维护">
             <MudSelectItem T="string" Value="@("manual")">普通实体</MudSelectItem>
             <MudSelectItem T="string" Value="@("table")">表格</MudSelectItem>
             <MudSelectItem T="string" Value="@("composite")">组合</MudSelectItem>
             <MudSelectItem T="string" Value="@("file")">文件</MudSelectItem>
             <MudSelectItem T="string" Value="@("location")">定位</MudSelectItem>
+            <MudSelectItem T="string" Value="@("org_architecture")">组织架构</MudSelectItem>
+            <MudSelectItem T="string" Value="@("spec_model")">规格型号</MudSelectItem>
         </MudSelect>
 
         @if (_form.Kind == "table")

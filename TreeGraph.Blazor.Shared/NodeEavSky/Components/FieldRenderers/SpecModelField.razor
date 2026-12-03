@@ -1,0 +1,116 @@
+@* SpecModelField.razor
+   规格型号字段：只读输入框展示型号名称，图标内置于输入框。
+   值 = 规格型号树节点 Id（规格型号实体绑定的 payload.specModel），展示时解析为节点名称。
+
+   MudBlazor 9 的 Clearable 在「MudForm 内 + ReadOnly」时会被抑制（MudInput.ShowClearButton），
+   而本字段必须 ReadOnly 防止手输，故用与清除按钮同样式、绝对定位在输入框内的图标替代。 *@
+@using TreeGraph.Blazor.Shared.TreeEavSky
+@using TreeGraph.Blazor.Shared.TreeEavSky.Services
+@using TreeGraph.Shared.TreeEavSky.Entities
+@inject IDialogService DialogService
+@inject TreeApiClient<SpecModelTree> SpecApi
+
+@* 树图标留在输入框内（Adornment.End），清除（垃圾箱）放输入框右边外部 *@
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+    <MudTextField T="string"
+                  Value="@DisplayText"
+                  Label="@LabelText"
+                  ReadOnly="true"
+                  Variant="Variant.Outlined"
+                  Margin="Margin.Dense"
+                  Class="flex-grow-1"
+                  Adornment="@(ReadOnly ? Adornment.None : Adornment.End)"
+                  AdornmentIcon="@Icons.Material.Outlined.Build"
+                  AdornmentColor="Color.Primary"
+                  OnAdornmentClick="PickAsync" />
+    @if (ShowClearButton)
+    {
+        <MudTooltip Text="清除">
+            <MudIconButton Icon="@Icons.Material.Outlined.Delete"
+                           Color="Color.Error"
+                           Size="Size.Small"
+                           OnClick="ClearAsync" />
+        </MudTooltip>
+    }
+</MudStack>
+
+@code {
+    /// <summary>展示名称（规格型号实体绑定名）。</summary>
+    [Parameter] public string? DisplayName { get; set; }
+
+    /// <summary>规格型号树节点 Id；空表示未选择。</summary>
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    [Parameter] public bool ReadOnly { get; set; }
+
+    private string? _name;
+    private string? _resolvedId;
+
+    private string LabelText => DisplayName ?? "规格型号";
+
+    private bool ShowClearButton => !ReadOnly && !string.IsNullOrEmpty(Value);
+
+    /// <summary>展示节点名称；名称尚未解析到时退回 Id。</summary>
+    private string DisplayText => string.IsNullOrEmpty(Value)
+        ? string.Empty
+        : _name ?? Value;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (string.IsNullOrEmpty(Value))
+        {
+            _name = null;
+            _resolvedId = null;
+            return;
+        }
+
+        if (_resolvedId == Value) return;
+        _resolvedId = Value;
+
+        try
+        {
+            var dto = await SpecApi.GetNodeByIdAsync(Value);
+            _name = dto?.Value?.Name;
+        }
+        catch
+        {
+            // 节点不存在或接口不可达：退回展示 Id，不阻断表单
+            _name = null;
+        }
+    }
+
+    private async Task PickAsync()
+    {
+        var parameters = new DialogParameters<TreeNodePickDialog<SpecModelTree>>
+        {
+            { x => x.Title, "选择规格型号" },
+            { x => x.TitleToolBar, "请选择规格型号" },
+            // 规格型号允许选任意层级节点，显式放开叶子限制。
+            { x => x.SelectLeaf, false },
+        };
+
+        var dialog = await DialogService.ShowAsync<TreeNodePickDialog<SpecModelTree>>(
+            "选择规格型号", parameters,
+            new DialogOptions
+            {
+                MaxWidth = MaxWidth.Small,
+                FullWidth = true,
+                Position = DialogPosition.TopCenter
+            });
+        var result = await dialog.Result;
+        if (result?.Canceled != false || result.Data is not SpecModelTree spec) return;
+
+        _name = spec.Name;
+        _resolvedId = spec.Id;
+        await ValueChanged.InvokeAsync(spec.Id);
+    }
+
+    private async Task ClearAsync()
+    {
+        _name = null;
+        _resolvedId = null;
+        await ValueChanged.InvokeAsync(null);
+    }
+}

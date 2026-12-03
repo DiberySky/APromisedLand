@@ -17,7 +17,6 @@ public static class EavDataTypeLabels
         EavDataTypes.Json => "JSON",
         EavDataTypes.SingleChoice => "单选",
         EavDataTypes.PropertyTree => "属性树",
-        EavDataTypes.OrgArchitecture => "组织架构",
         _ => dataType ?? ""
     };
 

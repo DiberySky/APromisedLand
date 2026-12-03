@@ -441,10 +441,6 @@ public class EavWriteService
             case EavDataTypes.SingleChoice:
                 target.ValueString = value.ToString();
                 break;
-            case EavDataTypes.OrgArchitecture:
-                // 组织架构：ValueString 存部门树节点 Id（引用）
-                target.ValueString = value.ToString();
-                break;
             case EavDataTypes.Int:
             case EavDataTypes.Decimal:
             {
@@ -522,7 +518,6 @@ public class EavWriteService
         {
             EavDataTypes.String => v.ValueString,
             EavDataTypes.SingleChoice => FormatSingleChoice(v.ValueString, def),
-            EavDataTypes.OrgArchitecture => v.ValueString,
 
             // ★ 方案A：int 恒读 ValueInt
             EavDataTypes.Int when v.ValueInt is { } i
