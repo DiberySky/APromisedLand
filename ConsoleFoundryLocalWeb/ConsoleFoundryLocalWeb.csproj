@@ -11,9 +11,9 @@
     <ItemGroup>
         <PackageReference Include="Microsoft.AI.Foundry.Local" Version="2.5.0" />
         <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
-        <PackageReference Include="Microsoft.SemanticKernel" Version="1.82.0" />
-        <PackageReference Include="Microsoft.SemanticKernel.Agents.Core" Version="1.82.0" />
-        <PackageReference Include="Microsoft.SemanticKernel.Connectors.OpenAI" Version="1.82.0" />
+        <PackageReference Include="Microsoft.SemanticKernel" Version="1.83.0" />
+        <PackageReference Include="Microsoft.SemanticKernel.Agents.Core" Version="1.83.0" />
+        <PackageReference Include="Microsoft.SemanticKernel.Connectors.OpenAI" Version="1.83.0" />
         <PackageReference Include="OpenAI" Version="2.15.0" />
     </ItemGroup>
     

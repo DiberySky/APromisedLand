@@ -8,7 +8,7 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
-        <PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" Version="17.0.0" />
+        <PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" Version="17.0.1" />
         <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="11.0.1" />
         <PackageReference Include="CommunityToolkit.Aspire.OllamaSharp" Version="17.0.0" />
         <PackageReference Include="Microsoft.Agents.AI" Version="1.28.0" />

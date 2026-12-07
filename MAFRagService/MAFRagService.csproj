@@ -7,9 +7,9 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="17.0.0-preview.1.26567.5" />
-        <PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" Version="17.0.0" />
-        <PackageReference Include="AWSSDK.S3" Version="4.1.2" />
+        <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="17.0.1" />
+        <PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" Version="17.0.1" />
+        <PackageReference Include="AWSSDK.S3" Version="4.1.4" />
         <PackageReference Include="CommunityToolkit.Aspire.OllamaSharp" Version="17.0.0" />
         <PackageReference Include="Hangfire.AspNetCore" Version="1.8.25" />
         <PackageReference Include="Hangfire.Core" Version="1.8.25" />
