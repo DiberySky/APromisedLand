@@ -7,7 +7,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Aspire.Keycloak.Authentication" Version="17.0.0-preview.1.26567.5" />
+        <PackageReference Include="Aspire.Keycloak.Authentication" Version="17.0.1-preview.1.26602.2" />
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
     </ItemGroup>
 
