@@ -83,7 +83,7 @@ public sealed class KeycloakBootstrapService : IHostedService
                 publicClient: true,
                 standardFlow: true,
                 serviceAccount: false,
-                redirectUris: [options.MauiRedirectUri, options.MauiDesktopRedirectUri],
+                redirectUris: [options.MauiRedirectUri],
                 webOrigins: ["+"],
                 rootUrl: null,
                 ct,

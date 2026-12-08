@@ -131,7 +131,7 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "fullScopeAllowed": true,
-      "redirectUris": ["treegraph://callback", "http://127.0.0.1:5199/callback"],
+      "redirectUris": ["treegraph://callback"],
       "webOrigins": ["+"],
       "attributes": {
         "pkce.code.challenge.method": "S256"

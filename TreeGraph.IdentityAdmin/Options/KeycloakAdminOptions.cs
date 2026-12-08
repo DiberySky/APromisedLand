@@ -46,11 +46,8 @@ public sealed class KeycloakAdminOptions
     /// <summary>纯 WASM 管理台外部基地址。</summary>
     public string WasmBaseUrl { get; set; } = "https://localhost:5787";
 
-    /// <summary>MAUI 客户端回调地址（移动端自定义 scheme）。</summary>
+    /// <summary>MAUI 客户端回调地址（应用内 WebView 拦截自定义 scheme）。</summary>
     public string MauiRedirectUri { get; set; } = "treegraph://callback";
-
-    /// <summary>MAUI 客户端桌面端回环回调地址（Windows 固定端口，冲突即报错）。</summary>
-    public string MauiDesktopRedirectUri { get; set; } = "http://127.0.0.1:5199/callback";
 
     /// <summary>是否允许 realm 使用非 HTTPS（仅 Development 开启）。</summary>
     public bool AllowInsecureHttp { get; set; }
