@@ -82,6 +82,10 @@ public static class TreeGraphBlazorMauiExtension
             if (ctx.TreeGraphFileStorageApi is not null)
                 device.WithReference(ctx.TreeGraphFileStorageApi);
 
+            // ★ 身份管理 API 服务发现引用（身份管理菜单：用户/角色/客户端/Realm 等）。
+            if (ctx.TreeGraphIdentityAdminApi is not null)
+                device.WithReference(ctx.TreeGraphIdentityAdminApi);
+
             // ★ Keycloak 服务发现引用：
             //   - Windows 直连 http://localhost:8323；
             //   - Android 模拟器经 adb reverse 同样以 localhost 访问，issuer 与 API 保持一致。
@@ -175,6 +179,7 @@ public static class TreeGraphBlazorMauiExtension
                      ctx.TreeGraphSyncServices?.Resource,
                      ctx.TreeGraphMafWfApi?.Resource,
                      ctx.TreeGraphFileStorageApi?.Resource,
+                     ctx.TreeGraphIdentityAdminApi?.Resource,
                      ctx.Keycloak?.Resource
                  })
         {

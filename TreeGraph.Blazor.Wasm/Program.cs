@@ -110,24 +110,10 @@ builder.Services.AddHttpClient<IdentityAdminApiClient>(client =>
         client.BaseAddress = WasmRuntimeConfig.ApiBaseAddress(runtimeConfig.Apis.IdentityAdminApi))
     .AddHttpMessageHandler<BearerAuthenticationHandler>();
 builder.Services.AddScoped<IAdminActorAccessor, WasmAdminActorAccessor>();
-builder.Services.AddScoped<StepUpGuard>();
-builder.Services.AddScoped<IUsersAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<IDashboardAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<IGroupsAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<IRolesAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<IClientsAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<IClientScopesAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<IIdentityProvidersAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<IFederationAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<IAuthFlowsAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<IRealmSettingsAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<IRealmKeysAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<IOrganizationsAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<IEventsAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<ISessionsAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<IClientLogoutAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<IExportAdminService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
-builder.Services.AddScoped<IAdminAuditQueryService>(sp => sp.GetRequiredService<IdentityAdminApiClient>());
+builder.Services.AddScoped<IAdminApiSession, WasmAdminApiSession>();
+builder.Services.AddScoped<IAccountCredentialService, WasmAccountCredentialService>();
+// 16 个 I*AdminService 接口映射 + StepUpGuard 统一由 Shared 扩展注册
+builder.Services.AddIdentityAdminServiceInterfaces();
 
 #if DEBUG
 // 弹窗源文件定位（DEBUG 专用）：放在最后注册，确保装饰到最终的 IDialogService

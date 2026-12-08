@@ -1,8 +1,8 @@
 namespace TreeGraph.Blazor.Infrastructure.Identity;
 
 /// <summary>
-/// WASM 不在浏览器判断认证新鲜度。管理 API 对高危路由强制执行 Step-Up，
-/// HTTP 客户端收到 428 后统一发起 max_age=0 的重新认证。
+/// 与 WASM 侧保持一致：客户端不判断认证新鲜度，管理 API 对高危操作返回 428 时
+/// 由 IdentityAdminApiClient 统一发起重新认证。此处仅为页面注入的占位实现。
 /// </summary>
 public sealed class StepUpGuard
 {

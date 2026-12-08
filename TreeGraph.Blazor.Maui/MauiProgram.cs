@@ -21,7 +21,10 @@ using TreeGraph.Blazor.Shared.FileStorageSky.Services;
 using TreeGraph.Blazor.Shared.TreeEavSky.Extensions;
 using TreeGraph.Blazor.Shared.TreeEavSky.Services;
 using TreeGraph.Shared.Identity;
+using TreeGraph.Shared.Identity.Admin;
 using TreeGraph.Shared.TreeEavSky.Entities;
+using TreeGraph.Blazor.Infrastructure.Admin;
+using TreeGraph.Blazor.Infrastructure.Identity;
 #if DEBUG
 using TreeGraph.Blazor.Shared.Common.Dev;
 #endif
@@ -223,6 +226,19 @@ public static class MauiProgram
                 client.BaseAddress = new Uri("https+http://treegraphfilestorageapi");
             })
             .AddHttpMessageHandler<MauiBearerHandler>();
+
+        // ★ 身份管理（IdentityAdmin.Api）：admin 页面注入的 16 个 I*AdminService + actor 访问器 + step-up 守卫。
+        //   BaseAddress 走 Aspire 服务发现（treegraphidentityadminapi，端口 5785）；Android 经 adb reverse 可达。
+        builder.Services.AddHttpClient<IdentityAdminApiClient>(client =>
+            {
+                client.BaseAddress = new Uri("https+http://treegraphidentityadminapi");
+            })
+            .AddHttpMessageHandler<MauiBearerHandler>();
+        builder.Services.AddScoped<IAdminActorAccessor, MauiAdminActorAccessor>();
+        builder.Services.AddScoped<IAdminApiSession, MauiAdminApiSession>();
+        builder.Services.AddScoped<IAccountCredentialService, MauiAccountCredentialService>();
+        // 16 个 I*AdminService 接口映射 + StepUpGuard 统一由 Shared 扩展注册
+        builder.Services.AddIdentityAdminServiceInterfaces();
 
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();

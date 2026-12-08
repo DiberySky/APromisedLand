@@ -8,7 +8,7 @@ namespace TreeGraph.Blazor.Infrastructure.Admin;
 
 public sealed partial class IdentityAdminApiClient(
     HttpClient http,
-    WasmOidcSession session,
+    IAdminApiSession session,
     NavigationManager navigation) :
     IUsersAdminService,
     IDashboardAdminService,
@@ -157,7 +157,7 @@ public sealed partial class IdentityAdminApiClient(
     private Task BeginStepUpAsync()
     {
         var relative = navigation.ToBaseRelativePath(navigation.Uri);
-        return session.BeginLoginAsync(string.IsNullOrEmpty(relative) ? "/" : "/" + relative, forceReauthentication: true);
+        return session.BeginStepUpLoginAsync(string.IsNullOrEmpty(relative) ? "/" : "/" + relative, forceReauthentication: true);
     }
 
     private static string PageQuery(AdminPageRequest request)
