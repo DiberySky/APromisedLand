@@ -17,7 +17,6 @@
     <AuthorizeView>
       <Authorized>
         <MudText Class="mr-3">@context.User.Identity?.Name</MudText>
-        <MudButton Color="Color.Inherit" @onclick="SignOutAsync">退出</MudButton>
       </Authorized>
       <NotAuthorized>
         <MudButton Color="Color.Inherit" @onclick="LoginAsync">登录</MudButton>
@@ -25,7 +24,19 @@
     </AuthorizeView>
   </MudAppBar>
   <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always">
-    <NavMenu />
+    <div class="d-flex flex-column h-100">
+      <div class="flex-grow-1 overflow-y-auto">
+        <NavMenu />
+      </div>
+      <div class="pa-2">
+        <AuthorizeView>
+          <Authorized>
+            <MudDivider Class="mb-2" />
+            <MudNavLink OnClick="SignOutAsync" Icon="@Icons.Material.Outlined.Logout">退出</MudNavLink>
+          </Authorized>
+        </AuthorizeView>
+      </div>
+    </div>
   </MudDrawer>
   <MudMainContent Class="page-padded">@Body</MudMainContent>
 </MudLayout>
