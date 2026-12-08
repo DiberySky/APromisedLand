@@ -1,18 +1,23 @@
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Maui.Storage;
 using MudBlazor.Services;
 #if ANDROID
 using Microsoft.AspNetCore.Components.WebView.Maui;
 #endif
 using TreeGraph.Blazor.Maui;
 using TreeGraph.Blazor.Maui.Infrastructure;
+using TreeGraph.Blazor.Maui.Infrastructure.Identity;
 using TreeGraph.Blazor.Shared.NodeEavSky.Services;
 using TreeGraph.Blazor.Shared.LineSky.Services;
+using TreeGraph.Blazor.Shared.MafWfSky.Extensions;
 using TreeGraph.Blazor.Shared.SpaceNodeSky.Services;
 using TreeGraph.Blazor.Shared.SpaceSky.Services;
 using TreeGraph.Blazor.Shared.Platform;
 using TreeGraph.Blazor.Shared.TreeEavSky.Extensions;
 using TreeGraph.Blazor.Shared.TreeEavSky.Services;
+using TreeGraph.Shared.Identity;
 using TreeGraph.Shared.TreeEavSky.Entities;
 #if DEBUG
 using TreeGraph.Blazor.Shared.Common.Dev;
@@ -47,6 +52,50 @@ public static class MauiProgram
         // 用 MAUI 实现覆盖 Web 平台检测（TryAdd 语义）
         builder.Services.AddSingleton<IPlatformContext, MauiPlatformContext>();
 
+        // ★ 身份认证（Keycloak 公共客户端 + PKCE）
+        //   - authority 经 Aspire 服务发现注入（services:keycloak:http:0）；脱离 Aspire 时回退 localhost:8323。
+        //   - 登录统一走应用内 WebView 承载 Keycloak 页，不跳转系统浏览器。
+        var keycloakBase = builder.Configuration["services:keycloak:http:0"];
+        builder.Services.AddSingleton(new MauiOidcOptions
+        {
+            Authority = string.IsNullOrWhiteSpace(keycloakBase)
+                ? "https://localhost:8323/realms/apromisedland"
+                : keycloakBase.TrimEnd('/') + "/realms/apromisedland"
+        });
+        builder.Services.AddSingleton(SecureStorage.Default);
+        builder.Services.AddSingleton<IInteractiveBrowser, InAppWebViewBrowser>();
+#if ANDROID
+        // 调试构建放行 Aspire 开发证书，应用内登录页才能加载本机 Keycloak
+        builder.ConfigureMauiHandlers(handlers =>
+            handlers.AddHandler<Microsoft.Maui.Controls.WebView,
+                TreeGraph.Blazor.Maui.Platforms.Android.DevWebViewHandler>());
+#endif
+        builder.Services.AddSingleton<MauiOidcSession>();
+        builder.Services.AddTransient<MauiBearerHandler>();
+        builder.Services.AddScoped<AuthenticationStateProvider, MauiAuthenticationStateProvider>();
+        builder.Services.AddCascadingAuthenticationState();
+        builder.Services.AddAuthorizationCore(options =>
+        {
+            options.AddPolicy(IdentityConstants.AdminOnlyPolicy, policy =>
+                policy.RequireRole(IdentityRoles.Superuser, IdentityRoles.Admin, "app_admin"));
+            options.AddPolicy(IdentityConstants.SuperuserOnlyPolicy, policy =>
+                policy.RequireRole(IdentityRoles.Superuser));
+        });
+        builder.Services.AddHttpClient("oidc")
+            .ConfigurePrimaryHttpMessageHandler(() =>
+            {
+#if DEBUG
+                // Android 模拟器不信任 Aspire 开发证书；仅 Debug 放行，便于本地联调 Keycloak。
+                if (OperatingSystem.IsAndroid())
+                    return new HttpClientHandler
+                    {
+                        ServerCertificateCustomValidationCallback =
+                            HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+                    };
+#endif
+                return new HttpClientHandler();
+            });
+
         // ★ TreeSky 树组件库（BlazorService/MessageService/TreeNodeDialogService/导航/泛型树 API 客户端 + MudExtensions）
         //   named HttpClient 指向 treegrapheavapi（Aspire 服务发现），写操作统一 NonIdempotentResilience。
         builder.Services.AddTreeEavSky(
@@ -54,8 +103,9 @@ public static class MauiProgram
             {
                 client.BaseAddress = new Uri("https+http://treegrapheavapi");
             },
-            configureClientBuilder: httpBuilder =>
-                httpBuilder.AddStandardResilienceHandler(NonIdempotentResilience.Configure));
+            configureClientBuilder: httpBuilder => httpBuilder
+                .AddHttpMessageHandler<MauiBearerHandler>()
+                .AddStandardResilienceHandler(NonIdempotentResilience.Configure));
 
         // ★ 泛型树组件读操作适配器（ITreeClientService<T>）：包装 TreeApiClient<T>，
         //   添加排序逻辑与 UI 属性，供 TreeEavSky.razor / TreeDialogPageSky.razor / TreeNodePickDialog.razor 注入。
@@ -64,6 +114,8 @@ public static class MauiProgram
         builder.Services.AddScoped<ITreeClientService<KnowledgeTree>, KnowledgeTreeClientService>();
         builder.Services.AddScoped<ITreeClientService<SpaceTree>, SpaceTreeClientService>();
         builder.Services.AddScoped<ITreeClientService<EavTree>, EavTreeClientService>();
+        builder.Services.AddScoped<ITreeClientService<DeptTree>, DeptTreeClientService>();
+        builder.Services.AddScoped<ITreeClientService<SpecModelTree>, SpecModelTreeClientService>();
 
         // ★ NodeEav 业务页面依赖
         //   通过 Aspire 服务发现访问 treegrapheavapi：
@@ -78,12 +130,14 @@ public static class MauiProgram
             {
                 client.BaseAddress = new Uri("https+http://treegrapheavapi");
             })
+            .AddHttpMessageHandler<MauiBearerHandler>()
             .AddStandardResilienceHandler(NonIdempotentResilience.Configure);
         builder.Services
             .AddHttpClient("treegraphsyncservices", client =>
             {
                 client.BaseAddress = new Uri("https+http://treegraphsyncservices");
             })
+            .AddHttpMessageHandler<MauiBearerHandler>()
             .AddStandardResilienceHandler(NonIdempotentResilience.Configure);
         builder.Services.AddTransient(sp =>
         {
@@ -100,6 +154,7 @@ public static class MauiProgram
             {
                 client.BaseAddress = new Uri("https+http://treegrapheavapi");
             })
+            .AddHttpMessageHandler<MauiBearerHandler>()
             .AddStandardResilienceHandler(NonIdempotentResilience.Configure);
 
         // ★ LineSky 线路实体 CRUD 客户端（/api/Lines）：语义搜索 → 打开线路。
@@ -108,6 +163,7 @@ public static class MauiProgram
             {
                 client.BaseAddress = new Uri("https+http://treegrapheavapi");
             })
+            .AddHttpMessageHandler<MauiBearerHandler>()
             .AddStandardResilienceHandler(NonIdempotentResilience.Configure);
 
         // ★ LineSky 线路节点 CRUD 客户端（/api/LineNode）：语义搜索 → 打开节点内容。
@@ -116,6 +172,7 @@ public static class MauiProgram
             {
                 client.BaseAddress = new Uri("https+http://treegrapheavapi");
             })
+            .AddHttpMessageHandler<MauiBearerHandler>()
             .AddStandardResilienceHandler(NonIdempotentResilience.Configure);
 
         // ★ SpaceSky 空间 CRUD 客户端（/Space）：与 EavApiClient 同款服务发现与弹性策略。
@@ -124,6 +181,7 @@ public static class MauiProgram
             {
                 client.BaseAddress = new Uri("https+http://treegrapheavapi");
             })
+            .AddHttpMessageHandler<MauiBearerHandler>()
             .AddStandardResilienceHandler(NonIdempotentResilience.Configure);
 
         // ★ SpaceNodeSky 空间节点 CRUD 客户端（api/spaces/{id}/nodes）：语义搜索 → 打开节点内容。
@@ -132,7 +190,12 @@ public static class MauiProgram
             {
                 client.BaseAddress = new Uri("https+http://treegrapheavapi");
             })
+            .AddHttpMessageHandler<MauiBearerHandler>()
             .AddStandardResilienceHandler(NonIdempotentResilience.Configure);
+
+        // ★ MafWfSky 智能体工作流客户端（Graph Agent 对话 / 语义搜索 / Writer-Critic）。
+        builder.Services.AddMafWfSky(
+            configureClientBuilder: http => http.AddHttpMessageHandler<MauiBearerHandler>());
 
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();
