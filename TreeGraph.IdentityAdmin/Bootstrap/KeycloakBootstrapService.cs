@@ -83,10 +83,15 @@ public sealed class KeycloakBootstrapService : IHostedService
                 publicClient: true,
                 standardFlow: true,
                 serviceAccount: false,
-                redirectUris: [options.MauiRedirectUri],
+                redirectUris: [options.MauiRedirectUri, options.MauiDesktopRedirectUri],
                 webOrigins: ["+"],
                 rootUrl: null,
-                ct)
+                ct,
+                pkceOnly: true,
+                updateExisting: true,
+                // fullScopeAllowed=false 会让 realm 角色映射被客户端作用域过滤，
+                // 导致 access token 缺少 roles 声明（app-admin/app-superuser 鉴权失败）。
+                fullScopeAllowed: true)
             .ConfigureAwait(false);
 
         var wasmBaseUrl = options.WasmBaseUrl.TrimEnd('/');
@@ -156,6 +161,8 @@ public sealed class KeycloakBootstrapService : IHostedService
         node["accessTokenLifespan"] = 600;
         node["ssoSessionIdleTimeout"] = 1800;
         node["ssoSessionMaxLifespan"] = 28800;
+        // 仅开发环境允许设备经 HTTP 访问（移动端模拟器/真机走局域网地址会被视为 external）。
+        node["sslRequired"] = options.AllowInsecureHttp ? "none" : "external";
 
         var defaultGroups = new JsonArray();
         defaultGroups.Add(IdentityConstants.DefaultGroupPath);

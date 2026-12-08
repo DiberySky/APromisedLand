@@ -33,7 +33,10 @@ builder.Services
     .AddJwtBearer(options =>
     {
         options.Authority = builder.Configuration["Keycloak:Authority"];
-        options.Audience = builder.Configuration["Keycloak:Audience"] ?? "treegraph-wasm";
+        // 同时接受 WASM（treegraph-wasm）与 MAUI（treegraph-web，见 realm 引导中的 audience 映射）令牌。
+        var primaryAudience = builder.Configuration["Keycloak:Audience"] ?? "treegraph-wasm";
+        var webAudience = builder.Configuration["Keycloak:WebClientId"] ?? "treegraph-web";
+        options.TokenValidationParameters.ValidAudiences = [primaryAudience, webAudience];
         options.RequireHttpsMetadata = builder.Configuration.GetValue<bool>("Keycloak:RequireHttpsMetadata");
         options.TokenValidationParameters.RoleClaimType = IdentityClaimTypes.Roles;
         options.TokenValidationParameters.NameClaimType = IdentityClaimTypes.PreferredUsername;
