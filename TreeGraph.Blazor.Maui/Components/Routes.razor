@@ -1,9 +1,58 @@
 @* AdditionalAssemblies：加载 RCL 中的 NodeEav 业务页面路由 *@
+@inject MauiOidcSession Session
+@inject NavigationManager Navigation
+<CascadingAuthenticationState>
 <Router AppAssembly="typeof(MauiProgram).Assembly"
         AdditionalAssemblies="new[] { typeof(TreeGraph.Blazor.Shared.NodeEavSky.Pages.Inodes.InodeList).Assembly }"
         NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
-        <RouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)"/>
-        <FocusOnNavigate RouteData="routeData" Selector="h1"/>
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
+            <NotAuthorized Context="authState">
+                @if (authState.User.Identity?.IsAuthenticated == true)
+                {
+                    <MudContainer MaxWidth="MaxWidth.Small" Class="mt-8">
+                        <MudAlert Severity="Severity.Error">无权访问（403）。</MudAlert>
+                    </MudContainer>
+                }
+                else
+                {
+                    <MudContainer MaxWidth="MaxWidth.Small" Class="mt-8">
+                        <MudText Typo="Typo.h6" Class="mb-4">请先登录</MudText>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="LoginAsync">登录</MudButton>
+                        @if (!string.IsNullOrEmpty(_loginError))
+                        {
+                            <MudText Typo="Typo.body2" Class="mt-4" Color="Color.Error">@_loginError</MudText>
+                        }
+                    </MudContainer>
+                }
+            </NotAuthorized>
+            <Authorizing>
+                <MudText Class="pa-4">正在校验身份…</MudText>
+            </Authorizing>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
 </Router>
+</CascadingAuthenticationState>
+
+@code {
+    private string? _loginError;
+
+    protected override async Task OnInitializedAsync() => await Session.InitializeAsync();
+
+    private async Task LoginAsync()
+    {
+        _loginError = null;
+        try
+        {
+            var relative = Navigation.ToBaseRelativePath(Navigation.Uri);
+            var returnUrl = "/" + relative.TrimStart('/');
+            var target = await Session.LoginAsync(returnUrl);
+            Navigation.NavigateTo(target);
+        }
+        catch (Exception ex)
+        {
+            _loginError = $"登录失败：{ex.Message}";
+        }
+    }
+}

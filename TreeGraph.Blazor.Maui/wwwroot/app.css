@@ -2,6 +2,22 @@ html, body {
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
+/* 与 WASM 一致：MudBlazor dark 主题尚未注入时的背景兜底 */
+body {
+    background: #32333D;
+}
+
+/* MudBlazor 9 的顶部内边距依赖 --mud-appbar-height，运行时未注入导致失效，这里显式兜底 */
+.mud-main-content {
+    padding-top: 80px !important;
+}
+
+.page-padded {
+    padding-right: 1rem;
+    padding-bottom: 1rem;
+    padding-left: 1rem;
+}
+
 a, .btn-link {
     color: #006bb7;
 }

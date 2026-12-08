@@ -1,34 +1,87 @@
 @inherits LayoutComponentBase
 @inject TreeGraph.Blazor.Shared.Platform.IPlatformContext Platform
-
-<MudThemeProvider IsDarkMode="true"/>
-<MudPopoverProvider/>
-<MudDialogProvider/>
-<MudSnackbarProvider/>
-
-<div class="page">
-    <div class="sidebar">
-        <NavMenu/>
+@inject MauiOidcSession Session
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+<MudThemeProvider IsDarkMode DefaultScrollbar />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+<MudLayout>
+  <MudAppBar Elevation="1" Color="Color.Primary">
+    <MudIconButton Icon="@Icons.Material.Outlined.Menu" Color="Color.Inherit" Edge="Edge.Start"
+                   OnClick="@(() => _drawerOpen = !_drawerOpen)" Size="Size.Small" />
+    <MudText Typo="Typo.h6" Class="ml-2">TreeGraph 管理台（MAUI）</MudText>
+    <MudSpacer />
+    <AuthorizeView>
+      <Authorized>
+        <MudText Class="mr-3">@context.User.Identity?.Name</MudText>
+      </Authorized>
+      <NotAuthorized>
+        <MudButton Color="Color.Inherit" OnClick="LoginAsync">登录</MudButton>
+      </NotAuthorized>
+    </AuthorizeView>
+  </MudAppBar>
+  <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always">
+    <div class="d-flex flex-column h-100">
+      <div class="flex-grow-1 overflow-y-auto">
+        <NavMenu />
+      </div>
+      <div class="pa-2">
+        <AuthorizeView>
+          <Authorized>
+            <MudDivider Class="mb-2" />
+            <MudNavLink OnClick="ConfirmSignOutAsync" Icon="@Icons.Material.Outlined.Logout">退出</MudNavLink>
+          </Authorized>
+        </AuthorizeView>
+      </div>
     </div>
-
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
-
-        @* 全出血：去除 px-4，留白由各页面骨架（PageSky 等）自控 *@
-        <article class="content">
-            @Body
-        </article>
-    </main>
-</div>
-
+  </MudDrawer>
+  <MudMainContent Class="page-padded">@Body</MudMainContent>
+</MudLayout>
 @code {
+    private bool _drawerOpen = true;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
             await Platform.RefreshAsync();
+            await Session.InitializeAsync();
         }
+    }
+
+    private async Task LoginAsync()
+    {
+        try
+        {
+            var relative = Navigation.ToBaseRelativePath(Navigation.Uri);
+            var returnUrl = "/" + relative.TrimStart('/');
+            var target = await Session.LoginAsync(returnUrl);
+            _drawerOpen = true;
+            Navigation.NavigateTo(target);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"登录失败：{ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task ConfirmSignOutAsync()
+    {
+        var choice = await DialogService.ShowMessageBoxAsync(
+            "退出登录",
+            "彻底退出后，下次登录需要重新输入账号密码。",
+            yesText: "彻底退出",
+            noText: "仅退出应用",
+            cancelText: "取消");
+
+        if (choice is null)
+            return;
+
+        await Session.SignOutAsync(choice.Value);
+        _drawerOpen = false;
+        Navigation.NavigateTo("/");
     }
 }

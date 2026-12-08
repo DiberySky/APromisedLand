@@ -1,0 +1,23 @@
+@page "/dept-tree"
+@attribute [Authorize]
+@using TreeGraph.Blazor.Shared.TreeEavSky
+@using TreeGraph.Shared.TreeEavSky.Entities
+@{
+    RenderFragment<DeptTree> actionTemplate = context =>
+        @<div class="node-detail">
+            <MudTextField T="string" Value="@context.Name" Label="名称" Variant="Variant.Outlined" ReadOnly="true" />
+            <MudTextField T="string" Value="@context.Description" Label="描述" Variant="Variant.Outlined" ReadOnly="true" Lines="3" />
+        </div>;
+}
+@{
+    RenderFragment<DeptTree> editTemplate = context =>
+        @<div class="node-detail">
+            <MudStack Spacing="3">
+                <MudTextField T="string" @bind-Value="context.Name" Label="名称" Variant="Variant.Outlined" Required="true" RequiredError="名称不能为空" MaxLength="100" Counter="100" Immediate="true" />
+                <MudTextField T="string" @bind-Value="context.Description" Label="描述" Variant="Variant.Outlined" Lines="3" MaxLength="500" Counter="500" Immediate="true" />
+            </MudStack>
+        </div>;
+}
+<PageTitle>部门树</PageTitle>
+<h3>部门树（DeptTree）</h3>
+<TreeEavSky TItem="DeptTree" ActionTemplate="@actionTemplate" EditTemplate="@editTemplate" />
