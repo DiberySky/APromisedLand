@@ -1,3 +1,7 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+using Aspire.Hosting.ApplicationModel;
+
 namespace APromisedLand.AppHost.Extensions;
 
 /// <summary>
@@ -33,6 +37,16 @@ public static class TreeGraphBlazorMauiExtension
             // ── Windows 宿主：桌面 MAUI 目标 ──
             var winDevice = resourceContext.TreeGraphBlazorMauiSky.AddWindowsDevice();
             WireDevice(winDevice, resourceContext);
+
+            // ── Windows 宿主同时挂 Android 模拟器，便于桌面/移动端并行联调 ──
+            var androidDevice = resourceContext.TreeGraphBlazorMauiSky.AddAndroidEmulator();
+            WireDevice(androidDevice, resourceContext);
+
+            // AddAndroidEmulator 只设置 -p:AdbTarget，不会启动模拟器、也不建立 adb reverse。
+            // 在用户点击 Start 后、部署前完成这两件事，避免资源在无设备时空跑。
+            builder.Eventing.Subscribe<BeforeResourceStartedEvent>(
+                androidDevice.Resource,
+                (_, ct) => EnsureAndroidEmulatorReadyAsync(resourceContext, ct));
         }
         else
         {
@@ -53,12 +67,23 @@ public static class TreeGraphBlazorMauiExtension
         {
             // ★ EAV API 服务发现引用
             //   WithReference(treegrapheavapi) 注入 services__treegrapheavapi__http__0；
-            //   Android 模拟器与宿主位于不同网络命名空间，Aspire 会通过 adb reverse
-            //   将宿主端口反向映射到模拟器内，因此服务发现变量在模拟器内仍然有效。
+            //   Android 模拟器内的 localhost 指向设备自身，需由 EnsureAndroidEmulatorReadyAsync
+            //   建立 adb reverse（Aspire 不会自动做），服务发现变量才能在模拟器内生效。
             if (ctx.TreeGraphEavApi is not null)
                 device.WithReference(ctx.TreeGraphEavApi);
             if (ctx.TreeGraphSyncServices is not null)
                 device.WithReference(ctx.TreeGraphSyncServices);
+
+            // ★ MAF 工作流 API 服务发现引用（智能体工作流菜单：Graph Agent / 语义搜索 / Writer-Critic）
+            if (ctx.TreeGraphMafWfApi is not null)
+                device.WithReference(ctx.TreeGraphMafWfApi);
+
+            // ★ Keycloak 服务发现引用：
+            //   - Windows 直连 http://localhost:8323；
+            //   - Android 模拟器经 adb reverse 同样以 localhost 访问，issuer 与 API 保持一致。
+            //   - Development 下 realm 的 sslRequired 放宽为 none（见 IdentityAdmin 引导）。
+            if (ctx.Keycloak is not null)
+                device.WithReference(ctx.Keycloak);
 
             // ★ OTLP 导出
             //   默认 WithOtlpExporter() 会注入宿主的 OTLP endpoint（http://127.0.0.1:...），
@@ -71,5 +96,137 @@ public static class TreeGraphBlazorMauiExtension
             // if (ctx.Keycloak is not null && ctx.PublicDevTunnel is not null)
             //     device.WithReference(ctx.Keycloak, ctx.PublicDevTunnel);
         }
+    }
+
+    // ── Android 模拟器启动 + 端口反向映射 ─────────────────────────────
+    // AddAndroidEmulator 只设置 -p:AdbTarget，不会启动 AVD，也不会建立 adb reverse。
+    // 因此在该资源 Start 前：启动（或复用）模拟器、等待开机、为引用端口建立 reverse。
+    private static async Task EnsureAndroidEmulatorReadyAsync(
+        AppHostResourceContext ctx,
+        CancellationToken cancellationToken)
+    {
+        var sdkRoot = new[]
+            {
+                Environment.GetEnvironmentVariable("ANDROID_SDK_ROOT"),
+                Environment.GetEnvironmentVariable("ANDROID_HOME"),
+                Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Android", "Sdk")
+            }
+            .FirstOrDefault(path =>
+                !string.IsNullOrWhiteSpace(path) &&
+                File.Exists(Path.Combine(path, "emulator", "emulator.exe")));
+
+        var emulatorPath = sdkRoot is null
+            ? null
+            : Path.Combine(sdkRoot, "emulator", "emulator.exe");
+        var adbPath = sdkRoot is not null && File.Exists(Path.Combine(sdkRoot, "platform-tools", "adb.exe"))
+            ? Path.Combine(sdkRoot, "platform-tools", "adb.exe")
+            : "adb";
+
+        if (!await HasOnlineAndroidDeviceAsync(adbPath, cancellationToken))
+        {
+            if (emulatorPath is null)
+            {
+                throw new InvalidOperationException(
+                    "未找到 Android 模拟器：ANDROID_SDK_ROOT/ANDROID_HOME 下均缺少 emulator\\emulator.exe。");
+            }
+
+            var avds = (await RunProcessAsync(emulatorPath, ["-list-avds"], cancellationToken) ?? string.Empty)
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (avds.Length == 0)
+            {
+                throw new InvalidOperationException("未找到可用的 AVD，请先在 Android Studio 中创建模拟器。");
+            }
+
+            var startInfo = new ProcessStartInfo(emulatorPath) { UseShellExecute = false };
+            startInfo.ArgumentList.Add("-avd");
+            startInfo.ArgumentList.Add(avds[0]);
+            startInfo.ArgumentList.Add("-no-snapshot-save");
+            Process.Start(startInfo);
+
+            var booted = false;
+            for (var i = 0; i < 60 && !cancellationToken.IsCancellationRequested; i++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
+                var boot = await RunProcessAsync(
+                    adbPath, ["shell", "getprop", "sys.boot_completed"], cancellationToken);
+                if (boot?.Trim() == "1")
+                {
+                    booted = true;
+                    break;
+                }
+            }
+
+            if (!booted)
+            {
+                throw new TimeoutException("等待 Android 模拟器启动超时（5 分钟）。");
+            }
+        }
+
+        // 建立 adb reverse：设备 localhost:<port> → 宿主 <port>，覆盖服务发现引用的端点。
+        foreach (var resource in new IResource?[]
+                 {
+                     ctx.TreeGraphEavApi?.Resource,
+                     ctx.TreeGraphSyncServices?.Resource,
+                     ctx.TreeGraphMafWfApi?.Resource,
+                     ctx.Keycloak?.Resource
+                 })
+        {
+            if (resource is not IResourceWithEndpoints withEndpoints)
+            {
+                continue;
+            }
+
+            foreach (var endpoint in withEndpoints.GetEndpoints())
+            {
+                if (endpoint.EndpointAnnotation.AllocatedEndpoint is not { } allocated)
+                {
+                    continue;
+                }
+
+                await RunProcessAsync(
+                    adbPath,
+                    ["reverse", $"tcp:{allocated.Port}", $"tcp:{allocated.Port}"],
+                    cancellationToken);
+            }
+        }
+    }
+
+    private static async Task<bool> HasOnlineAndroidDeviceAsync(string adbPath, CancellationToken cancellationToken)
+    {
+        var output = await RunProcessAsync(adbPath, ["devices"], cancellationToken) ?? string.Empty;
+        return output
+            .Split('\n')
+            .Any(line => Regex.IsMatch(line.Trim(), @"^\S+\s+device$"));
+    }
+
+    private static async Task<string?> RunProcessAsync(
+        string fileName,
+        string[] arguments,
+        CancellationToken cancellationToken)
+    {
+        var startInfo = new ProcessStartInfo(fileName)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        using var process = Process.Start(startInfo);
+        if (process is null)
+        {
+            return null;
+        }
+
+        var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        _ = process.StandardError.ReadToEndAsync(cancellationToken);
+        await process.WaitForExitAsync(cancellationToken);
+        return await output;
     }
 }

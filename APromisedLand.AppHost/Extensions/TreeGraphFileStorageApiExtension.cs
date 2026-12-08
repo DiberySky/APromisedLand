@@ -44,7 +44,7 @@ public static class TreeGraphFileStorageApiExtension
         ConfigureDatabase(api, resourceContext);
         ConfigureObjectStorage(api, resourceContext);
         api.WireIfPresent(resourceContext.Redis)
-            .WithEnvironment("Keycloak__Authority", "https://localhost:8323/realms/apromisedland")
+            .WithEnvironment("Keycloak__Authority", ReferenceExpression.Create($"{resourceContext.Keycloak!.GetEndpoint("http")}/realms/apromisedland"))
             .WithEnvironment("Keycloak__Audience", "treegraph-web")
             .WithEnvironment("Keycloak__AdditionalAudiences__0", "treegraph-wasm")
             .WithEnvironment("Keycloak__RequireHttpsMetadata", "false")

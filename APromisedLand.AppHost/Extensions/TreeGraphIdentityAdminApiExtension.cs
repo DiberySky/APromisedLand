@@ -32,6 +32,7 @@ public static class TreeGraphIdentityAdminApiExtension
             .WithEnvironment("Keycloak__WasmClientId", "treegraph-wasm")
             .WithEnvironment("Keycloak__WasmBaseUrl", "https://localhost:5787")
             .WithEnvironment("Cors__WasmOrigins__0", "https://localhost:5787")
+            .WithEnvironment("Keycloak__AllowInsecureHttp", builder.Environment.EnvironmentName == "Development" ? "true" : "false")
             .WithEnvironment("IdentityAdmin__EnableBootstrap", "true")
             .WithEnvironment("IdentityAdmin__EnableDatabaseMigration", "true")
             .WithEnvironment("Keycloak__SeedDevelopmentUsers", builder.Environment.EnvironmentName == "Development" ? "true" : "false");
