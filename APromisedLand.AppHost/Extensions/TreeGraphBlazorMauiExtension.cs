@@ -78,6 +78,10 @@ public static class TreeGraphBlazorMauiExtension
             if (ctx.TreeGraphMafWfApi is not null)
                 device.WithReference(ctx.TreeGraphMafWfApi);
 
+            // ★ 文件存储 API 服务发现引用（EAV file 属性上传/下载）。
+            if (ctx.TreeGraphFileStorageApi is not null)
+                device.WithReference(ctx.TreeGraphFileStorageApi);
+
             // ★ Keycloak 服务发现引用：
             //   - Windows 直连 http://localhost:8323；
             //   - Android 模拟器经 adb reverse 同样以 localhost 访问，issuer 与 API 保持一致。
@@ -170,6 +174,7 @@ public static class TreeGraphBlazorMauiExtension
                      ctx.TreeGraphEavApi?.Resource,
                      ctx.TreeGraphSyncServices?.Resource,
                      ctx.TreeGraphMafWfApi?.Resource,
+                     ctx.TreeGraphFileStorageApi?.Resource,
                      ctx.Keycloak?.Resource
                  })
         {

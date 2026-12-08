@@ -11,10 +11,13 @@ using TreeGraph.Blazor.Maui.Infrastructure;
 using TreeGraph.Blazor.Maui.Infrastructure.Identity;
 using TreeGraph.Blazor.Shared.NodeEavSky.Services;
 using TreeGraph.Blazor.Shared.LineSky.Services;
+using TreeGraph.Blazor.Shared.EdgeSky.Services;
 using TreeGraph.Blazor.Shared.MafWfSky.Extensions;
 using TreeGraph.Blazor.Shared.SpaceNodeSky.Services;
 using TreeGraph.Blazor.Shared.SpaceSky.Services;
 using TreeGraph.Blazor.Shared.Platform;
+using TreeGraph.Blazor.Shared.FileStorageSky;
+using TreeGraph.Blazor.Shared.FileStorageSky.Services;
 using TreeGraph.Blazor.Shared.TreeEavSky.Extensions;
 using TreeGraph.Blazor.Shared.TreeEavSky.Services;
 using TreeGraph.Shared.Identity;
@@ -51,6 +54,10 @@ public static class MauiProgram
 
         // 用 MAUI 实现覆盖 Web 平台检测（TryAdd 语义）
         builder.Services.AddSingleton<IPlatformContext, MauiPlatformContext>();
+#if ANDROID
+        // Android WebView 不处理 Blob / <a download> 下载，由宿主原生保存到公共 Downloads 目录
+        builder.Services.AddSingleton<IPlatformFileDownloader, Platforms.Android.AndroidFileDownloader>();
+#endif
 
         // ★ 身份认证（Keycloak 公共客户端 + PKCE）
         //   - authority 经 Aspire 服务发现注入（services:keycloak:http:0）；脱离 Aspire 时回退 localhost:8323。
@@ -193,9 +200,29 @@ public static class MauiProgram
             .AddHttpMessageHandler<MauiBearerHandler>()
             .AddStandardResilienceHandler(NonIdempotentResilience.Configure);
 
+        // ★ EdgeSky 边/关系客户端（api/spaces/{spaceId}/edge/types）：
+        //   NodeRelationBindingsSky、线路对话框等节点详情组件注入；与 EavApiClient 同款服务发现与弹性策略。
+        builder.Services
+            .AddHttpClient<EdgeApiClient>(client =>
+            {
+                client.BaseAddress = new Uri("https+http://treegrapheavapi");
+            })
+            .AddHttpMessageHandler<MauiBearerHandler>()
+            .AddStandardResilienceHandler(NonIdempotentResilience.Configure);
+
         // ★ MafWfSky 智能体工作流客户端（Graph Agent 对话 / 语义搜索 / Writer-Critic）。
         builder.Services.AddMafWfSky(
             configureClientBuilder: http => http.AddHttpMessageHandler<MauiBearerHandler>());
+
+        // ★ FileStorageSky 文件存储客户端（EAV file 属性上传/下载）。
+        //   BaseAddress 走 Aspire 服务发现（treegraphfilestorageapi）；Android 经 adb reverse 可达。
+        //   后端全局 RequireAuthorization，故挂 MauiBearerHandler 附带访问令牌。
+        builder.Services.AddSingleton(new FileStorageSkyOptions { UploadsPath = "Uploads", FilesPath = "Files" });
+        builder.Services.AddHttpClient<IFileStorageClient, FileStorageApiClient>(client =>
+            {
+                client.BaseAddress = new Uri("https+http://treegraphfilestorageapi");
+            })
+            .AddHttpMessageHandler<MauiBearerHandler>();
 
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();
