@@ -175,7 +175,16 @@ public sealed class RealmSettingsAdminService : IRealmSettingsAdminService
 
     private static IReadOnlyList<string> ReadStringArray(JsonObject node, string property)
         => node[property] is JsonArray array
-            ? array.Select(item => (string?)item ?? string.Empty).Where(s => s.Length > 0).ToArray()
+            ? array.Select(item => item switch
+                {
+                    // Keycloak 旧版：纯字符串项；Keycloak 26+：对象项，主题名在 name 字段
+                    JsonValue v when v.TryGetValue<string>(out var s) => s,
+                    JsonObject o => (string?)o["name"],
+                    _ => null
+                })
+                .Where(s => !string.IsNullOrEmpty(s))
+                .Select(s => s!)
+                .ToArray()
             : [];
 
     private static void SetIfNotNull(JsonNode node, string property, string? value)
