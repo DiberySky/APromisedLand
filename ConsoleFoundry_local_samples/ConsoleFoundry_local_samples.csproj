@@ -10,8 +10,8 @@
 
     <ItemGroup>
       <PackageReference Include="Microsoft.AI.Foundry.Local" Version="2.5.0" />
-      <PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.0" />
-      <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
+      <PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.1" />
+      <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.1" />
       <PackageReference Include="OpenAI" Version="2.15.0" />
     </ItemGroup>
 

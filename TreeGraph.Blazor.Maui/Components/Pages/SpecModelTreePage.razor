@@ -2,22 +2,22 @@
 @attribute [Authorize]
 @using TreeGraph.Blazor.Shared.TreeEavSky
 @using TreeGraph.Shared.TreeEavSky.Entities
-@{
-    RenderFragment<SpecModelTree> actionTemplate = context =>
-        @<div class="node-detail">
-            <MudTextField T="string" Value="@context.Name" Label="名称" Variant="Variant.Outlined" ReadOnly="true" />
-            <MudTextField T="string" Value="@context.Description" Label="描述" Variant="Variant.Outlined" ReadOnly="true" Lines="3" />
-        </div>;
-}
-@{
-    RenderFragment<SpecModelTree> editTemplate = context =>
-        @<div class="node-detail">
-            <MudStack Spacing="3">
-                <MudTextField T="string" @bind-Value="context.Name" Label="名称" Variant="Variant.Outlined" Required="true" RequiredError="名称不能为空" MaxLength="100" Counter="100" Immediate="true" />
-                <MudTextField T="string" @bind-Value="context.Description" Label="描述" Variant="Variant.Outlined" Lines="3" MaxLength="500" Counter="500" Immediate="true" />
-            </MudStack>
-        </div>;
-}
+
 <PageTitle>规格型号树</PageTitle>
 <h3>规格型号树（SpecModelTree）</h3>
-<TreeEavSky TItem="SpecModelTree" ActionTemplate="@actionTemplate" EditTemplate="@editTemplate" />
+<TreeEavSky TItem="SpecModelTree">
+    <ActionTemplate Context="node">
+        <div class="node-detail">
+            <MudTextField T="string" Value="@node.Name" Label="名称" Variant="Variant.Outlined" ReadOnly="true" />
+            <MudTextField T="string" Value="@node.Description" Label="描述" Variant="Variant.Outlined" ReadOnly="true" Lines="3" />
+        </div>
+    </ActionTemplate>
+    <EditTemplate Context="node">
+        <div class="node-detail">
+            <MudStack Spacing="3">
+                <MudTextField T="string" @bind-Value="node.Name" Label="名称" Variant="Variant.Outlined" Required="true" RequiredError="名称不能为空" MaxLength="100" Counter="100" Immediate="true" />
+                <MudTextField T="string" @bind-Value="node.Description" Label="描述" Variant="Variant.Outlined" Lines="3" MaxLength="500" Counter="500" Immediate="true" />
+            </MudStack>
+        </div>
+    </EditTemplate>
+</TreeEavSky>

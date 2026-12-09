@@ -9,16 +9,16 @@
 
     <ItemGroup>
         <PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" Version="17.0.1" />
-        <PackageReference Include="Microsoft.Agents.AI" Version="1.28.0" />
-        <PackageReference Include="Microsoft.Agents.AI.Abstractions" Version="1.28.0" />
+        <PackageReference Include="Microsoft.Agents.AI" Version="1.29.0" />
+        <PackageReference Include="Microsoft.Agents.AI.Abstractions" Version="1.29.0" />
         <PackageReference Include="Microsoft.Agents.AI.Hosting" Version="1.28.0-preview.261106.1" />
-        <PackageReference Include="Microsoft.Agents.AI.Workflows.Generators" Version="1.28.0">
+        <PackageReference Include="Microsoft.Agents.AI.Workflows.Generators" Version="1.29.0">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
-        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
-        <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="11.0.0" />
+        <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
+        <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="11.0.1" />
         <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
     </ItemGroup>
 

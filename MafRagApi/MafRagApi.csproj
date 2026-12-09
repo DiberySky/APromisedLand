@@ -8,10 +8,10 @@
 
     <ItemGroup>
         <PackageReference Include="LiteGraph.Sdk" Version="10.3.3" />
-        <PackageReference Include="Microsoft.Agents.AI" Version="1.28.0" />
-        <PackageReference Include="Microsoft.Agents.AI.Workflows" Version="1.28.0" />
-        <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
-        <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="11.0.1" />
+        <PackageReference Include="Microsoft.Agents.AI" Version="1.29.0" />
+        <PackageReference Include="Microsoft.Agents.AI.Workflows" Version="1.29.0" />
+        <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
+        <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="11.1.0" />
         <PackageReference Include="OpenAI" Version="2.15.0" />
         <PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
     </ItemGroup>

@@ -56,6 +56,7 @@
 </MudLayout>
 @code {
     private bool _drawerOpen = true;
+    private bool _drawerAutoOpened;
     private bool _entityTypesLoaded;
     private DotNetObjectReference<MainLayout>? _dotNetRef;
     private readonly TreeGraph.Blazor.Shared.Common.PageChromeState _chrome = new();
@@ -88,12 +89,32 @@
                 // 宿主未加载平台 JS 或连接已断开：忽略自适应注册
             }
         }
+
+        OpenDrawerAfterSignIn();
+
         if (Session.IsAuthenticated && !_entityTypesLoaded)
         {
             await EntityTypeDisplay.EnsureLoadedAsync();
             _entityTypesLoaded = true;
             StateHasChanged();
         }
+    }
+
+    /// <summary>登录成功后桌面端自动展开抽屉一次；手机端保持收起，用户手动关闭后不再重复展开。</summary>
+    private void OpenDrawerAfterSignIn()
+    {
+        if (!Session.IsAuthenticated)
+        {
+            _drawerAutoOpened = false;
+            return;
+        }
+
+        if (Platform.IsMobile || _drawerAutoOpened)
+            return;
+
+        _drawerAutoOpened = true;
+        _drawerOpen = true;
+        StateHasChanged();
     }
 
     private void OnChromeChanged() => _ = InvokeAsync(StateHasChanged);
