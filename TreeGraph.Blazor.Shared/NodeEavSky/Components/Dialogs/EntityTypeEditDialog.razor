@@ -1,11 +1,11 @@
-@* EntityTypeEditDialog.razor — 新建 / 编辑属性定义（DialogSky 外壳，紧凑风格对齐 EdgeTypeCreateDialog）。
+@* EntityTypeEditDialog.razor — 新建 / 编辑属性定义（DialogShell 外壳，紧凑风格对齐 EdgeTypeCreateDialog）。
    新建时「内部标识」用 NamingTextField（尾部魔棒 → MafWf 命名服务 AI 建议 PascalCase）。 *@
 @inject EavApiClient Api
 @inject ISnackbar Snackbar
 @using TreeGraph.Blazor.Shared.MafWfSky.Components
 @using TreeGraph.Shared.NodeEavSky
 
-<DialogSky Title="@(Editing is null ? "新建实体类型定义" : "编辑实体类型")"
+<DialogShell Title="@(Editing is null ? "新建实体类型定义" : "编辑实体类型")"
                SubmitButtonVisible="true"
                SubmitButtonText="@(_submitting ? "保存中..." : "保存")"
                SubmitButtonDisabled="@_submitting"
@@ -128,7 +128,7 @@
                       Lines="2"
                       Class="mt-3" />
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

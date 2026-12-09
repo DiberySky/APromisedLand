@@ -1,11 +1,11 @@
-@* SpaceEditDialog.razor — 编辑空间（DialogSky 外壳） *@
+@* SpaceEditDialog.razor — 编辑空间（DialogShell 外壳） *@
 @using TreeGraph.Blazor.Shared.SpaceSky
 @using TreeGraph.Blazor.Shared.SpaceSky.Components
 @using TreeGraph.Blazor.Shared.SpaceSky.Services
 @inject SpaceApiClient Api
 @inject ISnackbar Snackbar
 
-<DialogSky Title="编辑空间"
+<DialogShell Title="编辑空间"
            SubmitButtonVisible="true"
            SubmitButtonText="@(_submitting ? "保存中..." : "保存")"
            SubmitButtonDisabled="@_submitting"
@@ -30,7 +30,7 @@
                       Variant="Variant.Outlined"
                       Lines="3" />
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

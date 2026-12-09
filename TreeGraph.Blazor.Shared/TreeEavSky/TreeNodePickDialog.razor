@@ -12,7 +12,7 @@
 @inject TreeApiClient<TItem> Api
 @inject ISnackbar Snackbar
 
-<DialogSky Title="@Title"
+<DialogShell Title="@Title"
            CancelButtonVisible="true"
            CancelButtonText="关闭">
     <ToolBarContent>
@@ -74,7 +74,7 @@
                           Hover="true"
                           Dense="true"
                           Elevation="0"
-                          Style="max-height: 56vh; overflow-y: auto;">
+                          Style="max-height: 56vh; overflow-y: auto;" Breakpoint="Breakpoint.None">
                     <RowTemplate>
                         <MudTd>@context.Text</MudTd>
                     </RowTemplate>
@@ -101,7 +101,7 @@
             @(_selectLeaf ? "仅可选择末级节点，点击即选中并关闭" : "可选择任意层级节点，点击即选中并关闭")
         </MudText>
     </DialogLeftActions>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

@@ -1,6 +1,5 @@
 using MudBlazor;
-using MudBlazor.Extensions;
-using MudBlazor.Extensions.Options;
+using Microsoft.AspNetCore.Components;
 using TreeGraph.Blazor.Shared.LineSky.Dialogs;
 using TreeGraph.Blazor.Shared.LineSky.Services;
 using TreeGraph.Blazor.Shared.TreeEavSky.Nodes;
@@ -41,20 +40,18 @@ public enum LineNodeHostOutcome
 public static class LineNodeActions
 {
     /// <summary>二级弹窗选项（与 LineNodeManageDialog 一致）。</summary>
-    private static readonly DialogOptionsEx NestedOptions = new()
+    private static readonly DialogOptions NestedOptions = new()
     {
         MaxWidth = MaxWidth.Small,
         FullWidth = true,
-        MaximizeButton = true,
         BackdropClick = false
     };
 
     /// <summary>「节点内容」宿主对话框选项：顶部居中打开。</summary>
-    private static readonly DialogOptionsEx HostOptions = new()
+    private static readonly DialogOptions HostOptions = new()
     {
         MaxWidth = MaxWidth.Small,
         FullWidth = true,
-        MaximizeButton = true,
         Position = DialogPosition.TopCenter,
         BackdropClick = false
     };
@@ -68,6 +65,7 @@ public static class LineNodeActions
     /// <returns>最终结果：Canceled / Changed / Deleted（调用方据此刷新列表或移除行）。</returns>
     public static async Task<LineNodeHostOutcome> OperateAsync(
         IDialogService dialogService,
+        NavigationManager nav,
         LineNodeManageApiClient api,
         string nodeId,
         string? lineName,
@@ -92,7 +90,7 @@ public static class LineNodeActions
                 { x => x.LineName, lineName ?? "" },
                 { x => x.ShowLineManage, showLineManage }
             };
-            var dialog = await dialogService.ShowExAsync<LineNodeActionsDialog>(
+            var dialog = await dialogService.ShowAsync<LineNodeActionsDialog>(
                 "节点内容", parameters, HostOptions);
             var result = await dialog.Result;
 
@@ -127,8 +125,8 @@ public static class LineNodeActions
                         : (changed ? LineNodeHostOutcome.Changed : LineNodeHostOutcome.Canceled);
 
                 case LineNodeHostAction.LineManage:
-                    // 维护对话框可能改动/删除本节点，直接按已变更退出，由调用方整体刷新
-                    await LineManageAsync(dialogService, node.LineId, lineName);
+                    // 进入线路节点工作区路由（可能改动/删除本节点），由目标页自行刷新
+                    await LineManageAsync(nav, node.LineId, lineName);
                     return LineNodeHostOutcome.Changed;
             }
         }
@@ -148,7 +146,7 @@ public static class LineNodeActions
             { x => x.Node, node },
             { x => x.LineName, lineName ?? "" }
         };
-        var dialog = await dialogService.ShowExAsync<LineNodeEditDialog>(
+        var dialog = await dialogService.ShowAsync<LineNodeEditDialog>(
             "设置修改", parameters, HostOptions);
         var result = await dialog.Result;
 
@@ -187,7 +185,7 @@ public static class LineNodeActions
             { x => x.PredecessorId, node.Id },
             { x => x.PredecessorName, node.Name }
         };
-        var dialog = await dialogService.ShowExAsync<LineNodeCreateDialog>(
+        var dialog = await dialogService.ShowAsync<LineNodeCreateDialog>(
             "添加下一个节点", parameters, NestedOptions);
         var result = await dialog.Result;
         return result is { Canceled: false };
@@ -200,7 +198,7 @@ public static class LineNodeActions
         {
             { x => x.Node, node }
         };
-        var dialog = await dialogService.ShowExAsync<LineNodeDeleteDialog>(
+        var dialog = await dialogService.ShowAsync<LineNodeDeleteDialog>(
             "删除线路节点", parameters, NestedOptions);
         var result = await dialog.Result;
         return result is { Canceled: false };
@@ -214,7 +212,7 @@ public static class LineNodeActions
             { x => x.NodeId, nodeId },
             { x => x.LineName, lineName ?? "" }
         };
-        var dialog = await dialogService.ShowExAsync<LineNodeViewDialog>(
+        var dialog = await dialogService.ShowAsync<LineNodeViewDialog>(
             "线路节点详情", parameters, NestedOptions);
         await dialog.Result;
     }
@@ -226,35 +224,25 @@ public static class LineNodeActions
         {
             { x => x.NodeId, nodeId }
         };
-        var options = new DialogOptionsEx
+        var options = new DialogOptions
         {
             MaxWidth = MaxWidth.Medium,
             FullWidth = true,
-            MaximizeButton = true,
             BackdropClick = false
         };
-        var dialog = await dialogService.ShowExAsync<NodeAttributesDialog>(
+        var dialog = await dialogService.ShowAsync<NodeAttributesDialog>(
             "节点属性", parameters, options);
         await dialog.Result;
     }
 
-    /// <summary>线路节点维护（打开所属线路的管理对话框）。</summary>
-    public static async Task LineManageAsync(IDialogService dialogService, string lineId, string? lineName)
+    /// <summary>进入所属线路的线路节点工作区路由。</summary>
+    public static Task LineManageAsync(NavigationManager nav, string lineId, string? lineName)
     {
-        var parameters = new DialogParameters<LineNodeManageDialog>
-        {
-            { x => x.LineId, lineId },
-            { x => x.LineName, lineName ?? "" }
-        };
-        var options = new DialogOptionsEx
-        {
-            MaxWidth = MaxWidth.Small,
-            FullWidth = true,
-            MaximizeButton = true,
-            BackdropClick = false
-        };
-        var dialog = await dialogService.ShowExAsync<LineNodeManageDialog>(
-            "线路节点维护", parameters, options);
-        await dialog.Result;
+        var back = "/" + nav.ToBaseRelativePath(nav.Uri);
+        nav.NavigateTo(
+            $"/lines/{Uri.EscapeDataString(lineId)}/nodes"
+            + $"?lineName={Uri.EscapeDataString(lineName ?? string.Empty)}"
+            + $"&back={Uri.EscapeDataString(back)}");
+        return Task.CompletedTask;
     }
 }

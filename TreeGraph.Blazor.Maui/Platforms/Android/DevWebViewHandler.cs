@@ -14,6 +14,10 @@ public sealed class DevWebViewHandler : WebViewHandler
     {
         base.ConnectHandler(platformView);
 
+        // WebView.WebViewClient 属性自 API 26 起提供；更低版本保持系统默认客户端。
+        if (!OperatingSystem.IsAndroidVersionAtLeast(26))
+            return;
+
         // 保留 MAUI 的 WebViewClient（Navigating 等事件依赖它），仅在其外层拦截 SSL 错误
         platformView.SetWebViewClient(new DevWebViewClient(platformView.WebViewClient));
     }

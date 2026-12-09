@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@implements IAsyncDisposable
 @inject TreeGraph.Blazor.Shared.Platform.IPlatformContext Platform
 @inject IJSRuntime JS
 @inject WasmOidcSession Session
@@ -9,19 +10,27 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 <MudLayout>
+  @* 唯一顶栏：菜单 + 页面标题（PageSky 登记）+ 页面动作 + 用户 *@
   <MudAppBar Elevation="1" Color="Color.Primary">
-    <MudIconButton Icon="@Icons.Material.Outlined.Menu" Color="Color.Inherit" Edge="Edge.Start"
-                   OnClick="@(() => _drawerOpen = !_drawerOpen)" Size="Size.Small" />
-    <MudText Typo="Typo.h6" Class="ml-2">TreeGraph 管理台（WASM）</MudText>
+    @if (_chrome.ShowBack)
+    {
+      <MudIconButton Icon="@Icons.Material.Outlined.ArrowBack" Color="Color.Inherit" Edge="Edge.Start"
+                     OnClick="@(() => _chrome.BackAsync())" Size="Size.Small" aria-label="返回" />
+    }
+    <MudText Typo="Typo.h6" Class="ml-2">@(_chrome.Title ?? "TreeGraph 管理台（WASM）")</MudText>
     <MudSpacer />
+    @if (_chrome.Actions is not null)
+    {
+      @_chrome.Actions
+    }
+    @* 用户名已移至抽屉底部；顶栏只保留未登录时的登录入口 *@
     <AuthorizeView>
-      <Authorized>
-        <MudText Class="mr-3">@context.User.Identity?.Name</MudText>
-      </Authorized>
       <NotAuthorized>
         <MudButton Color="Color.Inherit" @onclick="LoginAsync">登录</MudButton>
       </NotAuthorized>
     </AuthorizeView>
+    <MudIconButton Icon="@Icons.Material.Outlined.Menu" Color="Color.Inherit" Edge="Edge.End"
+                   OnClick="@(() => _drawerOpen = !_drawerOpen)" Size="Size.Small" aria-label="菜单" />
   </MudAppBar>
   <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always">
     <div class="d-flex flex-column h-100">
@@ -32,23 +41,43 @@
         <AuthorizeView>
           <Authorized>
             <MudDivider Class="mb-2" />
-            <MudNavLink OnClick="SignOutAsync" Icon="@Icons.Material.Outlined.Logout">退出</MudNavLink>
+            @* 抽屉底部显示当前用户名，点击即退出登录 *@
+            <MudNavLink OnClick="SignOutAsync" Icon="@Icons.Material.Outlined.Logout">
+              @(context.User.Identity?.Name ?? "退出")
+            </MudNavLink>
           </Authorized>
         </AuthorizeView>
       </div>
     </div>
   </MudDrawer>
-  <MudMainContent Class="page-padded">@Body</MudMainContent>
+  <CascadingValue Value="_chrome" IsFixed="true">
+    <MudMainContent Class="page-padded">@Body</MudMainContent>
+  </CascadingValue>
 </MudLayout>
 @code {
     private bool _drawerOpen = true;
     private bool _entityTypesLoaded;
     private DotNetObjectReference<MainLayout>? _dotNetRef;
+    private readonly TreeGraph.Blazor.Shared.Common.PageChromeState _chrome = new();
+
+    protected override void OnInitialized()
+    {
+        _chrome.Changed += OnChromeChanged;
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
             await Platform.RefreshAsync();
+
+            // 手机端抽屉为浮层：默认收起，避免以残留条形式压在页面左侧。
+            if (Platform.IsMobile && _drawerOpen)
+            {
+                _drawerOpen = false;
+                StateHasChanged();
+            }
+
             _dotNetRef = DotNetObjectReference.Create(this);
             try
             {
@@ -66,6 +95,9 @@
             StateHasChanged();
         }
     }
+
+    private void OnChromeChanged() => _ = InvokeAsync(StateHasChanged);
+
     [JSInvokable]
     public Task OnWindowResize() => Platform.RefreshAsync();
     private Task SignOutAsync() => Session.SignOutAsync();
@@ -77,6 +109,7 @@
     }
     public async ValueTask DisposeAsync()
     {
+        _chrome.Changed -= OnChromeChanged;
         _dotNetRef?.Dispose();
         try
         {

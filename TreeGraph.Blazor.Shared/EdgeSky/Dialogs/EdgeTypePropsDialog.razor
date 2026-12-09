@@ -1,5 +1,5 @@
 @* EdgeTypePropsDialog.razor — 边类型属性 Schema 管理（对齐 Nebula ALTER EDGE）：
-   DialogSky 外壳；已有属性可标记删除（TTL 列禁删）、经操作列 ✏ 对话框改显示名/类型/可空/默认值
+   DialogShell 外壳；已有属性可标记删除（TTL 列禁删）、经操作列 ✏ 对话框改显示名/类型/可空/默认值
    （显示名立即 PATCH；其余暂存，随提交汇总 ALTER CHANGE——类型走 Nebula 白名单，
    可空/默认值为 PG 元数据变更）；列头 + 打开新增属性对话框；
    提交时汇总为 AlterEdgeTypeRequest 返回调用方。 *@
@@ -11,7 +11,7 @@
 @using TreeGraph.Shared.EdgeSky
 @using TreeGraph.Shared.EdgeSky.Dtos
 
-<DialogSky Title="@($"属性 Schema — {TitleText}")"
+<DialogShell Title="@($"属性 Schema — {TitleText}")"
            SubmitButtonVisible="true"
            SubmitButtonText="应用变更"
            OnSubmitClick="Submit">
@@ -135,7 +135,7 @@
             </tbody>
         </MudSimpleTable>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -183,9 +183,9 @@
     /// <summary>打开新增属性对话框；返回的 DTO 追加到待提交列表。</summary>
     private async Task OpenAddPropAsync()
     {
-        var dialog = await DialogService.ShowExAsync<EdgePropAddDialog>(
+        var dialog = await DialogService.ShowAsync<EdgePropAddDialog>(
             string.Empty,
-            new DialogOptionsEx { MaxWidth = MaxWidth.Small, FullWidth = true, MaximizeButton = true, BackdropClick = false });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false });
         var result = await dialog.Result;
         if (result?.Canceled != false || result.Data is not EdgeTypePropDto prop)
             return;
@@ -213,9 +213,9 @@
             { x => x.Nullable, row.SelectedNullable },
             { x => x.DefaultValue, row.DefaultChanged ? row.NewDefaultValue : row.Src.DefaultValue }
         };
-        var dialog = await DialogService.ShowExAsync<EdgePropEditDialog>(
+        var dialog = await DialogService.ShowAsync<EdgePropEditDialog>(
             string.Empty, parameters,
-            new DialogOptionsEx { MaxWidth = MaxWidth.Small, FullWidth = true, MaximizeButton = true, BackdropClick = false });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false });
         var result = await dialog.Result;
         if (result?.Canceled != false || result.Data is not EdgePropEditDialog.Result edit)
             return;

@@ -17,7 +17,7 @@
     }
 </style>
 
-<DialogSky Title="@(IsCreate ? "新建空间节点" : "设置修改")"
+<DialogShell Title="@(IsCreate ? "新建空间节点" : "设置修改")"
            SubmitButtonVisible="true"
            SubmitButtonText="@(_submitting ? "保存中..." : "保存")"
            SubmitButtonDisabled="@_submitting"
@@ -133,7 +133,7 @@
             </MudButton>
         }
     </DialogLeftActions>
-</DialogSky>
+</DialogShell>
 
 @code {
     public const string DeleteAction = "Delete";

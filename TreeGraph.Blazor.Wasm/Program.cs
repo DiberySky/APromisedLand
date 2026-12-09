@@ -15,6 +15,7 @@ using TreeGraph.Blazor.Shared.FileStorageSky.Services;
 using TreeGraph.Blazor.Shared.LineSky.Services;
 using TreeGraph.Blazor.Shared.MafWfSky.Extensions;
 using TreeGraph.Blazor.Shared.NodeEavSky.Services;
+using TreeGraph.Blazor.Shared.Dialogs;
 using TreeGraph.Blazor.Shared.Platform;
 using TreeGraph.Blazor.Shared.Responsive.Extensions;
 using TreeGraph.Blazor.Shared.SpaceSky.Services;
@@ -50,6 +51,7 @@ builder.Services.AddTransient<BearerAuthenticationHandler>();
 
 builder.Services.AddMudServices();
 builder.Services.AddTreeGraphPlatform();
+builder.Services.AddTreeGraphDialogs();
 builder.Services.AddResponsive();
 builder.Services.AddTreeEavSky(
     configureClient: client => client.BaseAddress = WasmRuntimeConfig.ApiBaseAddress(runtimeConfig.Apis.TreeGraphApi),

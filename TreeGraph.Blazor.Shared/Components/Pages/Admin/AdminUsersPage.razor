@@ -10,11 +10,12 @@
 @inject IAdminActorAccessor ActorAccessor
 @inject StepUpGuard StepUp
 @inject IDialogService DialogService
+@inject IDialogLauncher Launcher
 @inject ISnackbar Snackbar
 
 <PageTitle>用户管理</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">用户管理</MudText>
+<PageChromeTitle Title="用户管理" />
 
 <MudTable T="IdentityUserSummary"
           ServerData="LoadUsers"
@@ -23,7 +24,7 @@
           Hover="true"
           Dense="true"
           Loading="_loading"
-          LoadingProgressColor="Color.Primary">
+          LoadingProgressColor="Color.Primary" Breakpoint="Breakpoint.None">
     <ToolBarContent>
         <MudTextField @bind-Value="_search"
                       Placeholder="搜索手机号/用户名"
@@ -247,9 +248,8 @@
 
     private async Task OpenCreateAsync()
     {
-        var dialog = await DialogService.ShowAsync<CreateUserDialog>("新建用户");
-        var result = await dialog.Result;
-        if (result is not null && !result.Canceled)
+        var created = await Launcher.ShowAsync<CreateUserDialog, object>("新建用户");
+        if (created is not null)
         {
             await ReloadAsync();
         }

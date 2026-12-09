@@ -52,7 +52,7 @@ else
             <MudTextField @bind-Value="_memberUserId" Label="用户 ID" Variant="Variant.Outlined" Margin="Margin.Dense" Class="flex-grow-1" />
             <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@_addingMember" OnClick="AddMemberAsync">添加成员</MudButton>
         </MudStack>
-        <MudTable T="OrganizationMember" Items="_members" Dense="true" Hover="true">
+        <MudTable T="OrganizationMember" Items="_members" Dense="true" Hover="true" Breakpoint="Breakpoint.None">
             <HeaderContent>
                 <MudTh>登录名</MudTh><MudTh>真实姓名</MudTh><MudTh>手机号</MudTh><MudTh></MudTh>
             </HeaderContent>

@@ -162,7 +162,7 @@
     private bool _loading;
     private bool _initialized;
 
-    /// <summary>桌面端对话框选项：DialogSky 全默认时不触碰，此处显式指定保持原外观。</summary>
+    /// <summary>桌面端对话框选项：DialogShell 全默认时不触碰，此处显式指定保持原外观。</summary>
     private static readonly DialogOptions DialogOptions = new()
     {
         MaxWidth = MaxWidth.Small,
@@ -294,16 +294,15 @@
             { x => x.OnChanged, EventCallback.Factory.Create(this, LoadAsync) }
         };
 
-        var options = new DialogOptionsEx
+        var options = new DialogOptions
         {
             Position = DialogPosition.TopCenter,
             MaxWidth = MaxWidth.Small,
             FullWidth = true,
-            MaximizeButton = true,
             BackdropClick = false
         };
 
-        var dialog = await DialogService.ShowExAsync<OptionSetItemsDialog>(
+        var dialog = await DialogService.ShowAsync<OptionSetItemsDialog>(
             string.Empty, parameters, options);
         await dialog.Result;
 

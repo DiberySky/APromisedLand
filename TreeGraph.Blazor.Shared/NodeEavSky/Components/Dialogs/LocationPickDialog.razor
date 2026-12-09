@@ -4,7 +4,8 @@
 @inject IJSRuntime JS
 @inject EavApiClient Api
 
-<DialogSky Title="地图选点（GCJ-02 坐标）"
+<DialogShell Title="地图选点（GCJ-02 坐标）"
+           Presentation="DialogPresentation.FullScreen"
            ActionsMaxWidth="MaxWidth.False"
            SubmitButtonVisible="true"
            SubmitButtonText="确定"
@@ -44,7 +45,7 @@
             }
         }
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = null!;

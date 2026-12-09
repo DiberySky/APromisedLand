@@ -32,9 +32,9 @@ public class InodeDetailResponsiveTests : BunitTestBase {
 
         cut.WaitForAssertion(() =>
         {
-            // 桌面端：三个操作按钮（JSON 预览/声明新类型/刷新）平铺，无收纳菜单
+            // 桌面端：三个操作按钮（新建绑定/JSON 预览/刷新）平铺，无收纳菜单
             Assert.Contains("JSON 预览", cut.Markup, StringComparison.Ordinal);
-            Assert.Contains("声明新类型", cut.Markup, StringComparison.Ordinal);
+            Assert.Contains("新建绑定", cut.Markup, StringComparison.Ordinal);
             Assert.Contains("刷新", cut.Markup, StringComparison.Ordinal);
             Assert.Empty(cut.FindAll(".mud-menu"));
         }, TimeSpan.FromSeconds(2));
@@ -51,7 +51,7 @@ public class InodeDetailResponsiveTests : BunitTestBase {
         {
             // 紧凑布局：存在 MudMenu 容器
             Assert.NotEmpty(cut.FindAll(".mud-menu"));
-            // 「声明新类型」主按钮仍保留（Fille 变体 Primary）
+            // 「新建绑定」主按钮仍保留（Filled 变体 Primary）
             Assert.NotEmpty(cut.FindAll("button.mud-button-filled.mud-button-filled-primary"));
         }, TimeSpan.FromSeconds(2));
     }

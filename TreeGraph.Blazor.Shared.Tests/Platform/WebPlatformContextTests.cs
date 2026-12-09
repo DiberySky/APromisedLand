@@ -1,6 +1,7 @@
 using Bunit;
 using Bunit.JSInterop;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.JSInterop;
 using TreeGraph.Blazor.Shared.Platform;
 using Xunit;
@@ -18,6 +19,15 @@ public class WebPlatformContextTests : BunitTestBase {
     public WebPlatformContextTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
+
+        // 本类专门验证平台注册语义，移除 BunitTestBase 为 DialogShell 预置的测试上下文。
+        foreach (var descriptor in Services
+                     .Where(d => d.ServiceType == typeof(IPlatformContext)
+                                 || d.ServiceType == typeof(FakePlatformContext))
+                     .ToList())
+        {
+            Services.Remove(descriptor);
+        }
     }
 
     [Fact]
@@ -57,7 +67,7 @@ public class WebPlatformContextTests : BunitTestBase {
     [Fact]
     public async Task RefreshAsync_Width375_IsMobile()
     {
-        JSInterop.Setup<int>("eval", "window.innerWidth").SetResult(375);
+        JSInterop.Setup<int>("treeGraphPlatform.getViewportWidth").SetResult(375);
         var ctx = new WebPlatformContext(JSInterop.JSRuntime);
 
         await ctx.RefreshAsync();
@@ -70,7 +80,7 @@ public class WebPlatformContextTests : BunitTestBase {
     [Fact]
     public async Task RefreshAsync_Width800_IsCompactNotMobile()
     {
-        JSInterop.Setup<int>("eval", "window.innerWidth").SetResult(800);
+        JSInterop.Setup<int>("treeGraphPlatform.getViewportWidth").SetResult(800);
         var ctx = new WebPlatformContext(JSInterop.JSRuntime);
 
         await ctx.RefreshAsync();
@@ -83,7 +93,7 @@ public class WebPlatformContextTests : BunitTestBase {
     [Fact]
     public async Task RefreshAsync_Width1280_NotMobileNotCompact()
     {
-        JSInterop.Setup<int>("eval", "window.innerWidth").SetResult(1280);
+        JSInterop.Setup<int>("treeGraphPlatform.getViewportWidth").SetResult(1280);
         var ctx = new WebPlatformContext(JSInterop.JSRuntime);
 
         await ctx.RefreshAsync();
@@ -96,7 +106,7 @@ public class WebPlatformContextTests : BunitTestBase {
     [Fact]
     public async Task RefreshAsync_CrossBreakpoint_RaisesChangedOnce()
     {
-        var setup = JSInterop.Setup<int>("eval", "window.innerWidth");
+        var setup = JSInterop.Setup<int>("treeGraphPlatform.getViewportWidth");
         setup.SetResult(375);
         var ctx = new WebPlatformContext(JSInterop.JSRuntime);
 
@@ -114,7 +124,7 @@ public class WebPlatformContextTests : BunitTestBase {
     [Fact]
     public async Task RefreshAsync_SameFormFactor_NoChangedEvent()
     {
-        var setup = JSInterop.Setup<int>("eval", "window.innerWidth");
+        var setup = JSInterop.Setup<int>("treeGraphPlatform.getViewportWidth");
         setup.SetResult(1280);
         var ctx = new WebPlatformContext(JSInterop.JSRuntime);
 

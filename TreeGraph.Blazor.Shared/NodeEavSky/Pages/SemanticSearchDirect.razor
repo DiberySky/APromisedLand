@@ -11,7 +11,6 @@
 @inject EavApiClient EavApi
 @inject ILogger<SemanticSearchDirect> Logger
 @inject IDialogService DialogService
-@inject BlazorService BlazorService
 @inject NavigationManager Nav
 
 <PageSky Title="语义搜索（直连）"
@@ -256,10 +255,9 @@
         var options = new DialogConfig
         {
             MaxWidth = MaxWidth.Small,
-            DragMode = MudDialogDragMode.None, // 本对话框不可移动
         }.ToDialogOptions();
 
-        await DialogService.ShowExAsync<NodeExpandDialog>(
+        await DialogService.ShowAsync<NodeExpandDialog>(
             "AI 综合", parameters, options);
     }
 
@@ -267,82 +265,42 @@
     // 树对话框
     // ═══════════════════════════════════════════════════════
 
-    private async Task OpenTreeDialogAsync(SemanticSearchItemDto item)
+    private Task OpenTreeDialogAsync(SemanticSearchItemDto item)
     {
         if (string.IsNullOrEmpty(item.RootId))
         {
             _error = "该节点没有根节点信息，无法打开树视图";
-            return;
+            return Task.CompletedTask;
         }
 
         switch (item.HostType)
         {
             case "SpaceTree":
-                await ShowTreeDialogAsync<SpaceTree>(item.InodeId);
+                Nav.NavigateTo(TreeRoutes.Build<SpaceTree>(item.InodeId, CurrentBack));
                 break;
             case "UnitTree":
-                await ShowTreeDialogAsync<UnitTree>(item.InodeId);
+                Nav.NavigateTo(TreeRoutes.Build<UnitTree>(item.InodeId, CurrentBack));
                 break;
             case "CategoryTree":
-                await ShowTreeDialogAsync<CategoryTree>(item.InodeId);
+                Nav.NavigateTo(TreeRoutes.Build<CategoryTree>(item.InodeId, CurrentBack));
                 break;
             case "KnowledgeTree":
-                await ShowTreeDialogAsync<KnowledgeTree>(item.InodeId);
+                Nav.NavigateTo(TreeRoutes.Build<KnowledgeTree>(item.InodeId, CurrentBack));
                 break;
             case "SpaceNode":
-                await ShowSpaceNodesDialogAsync(item);
+                Nav.NavigateTo(
+                    $"/spaces/{Uri.EscapeDataString(item.RootId ?? string.Empty)}/nodes"
+                    + $"?focusNodeId={Uri.EscapeDataString(item.InodeId)}"
+                    + $"&back={Uri.EscapeDataString(CurrentBack)}");
                 break;
             default:
                 _error = $"未知的节点类型：{item.HostType}";
                 break;
         }
+
+        return Task.CompletedTask;
     }
 
-    /// <summary>空间节点：打开所属空间的空间节点对话框并定位该节点。</summary>
-    private async Task ShowSpaceNodesDialogAsync(SemanticSearchItemDto item)
-    {
-        var parameters = new DialogParameters<SpaceNodesDialog>
-        {
-            { x => x.SpaceId, item.RootId ?? "" },
-            { x => x.SpaceName, item.ParentName },
-            { x => x.FocusNodeId, item.InodeId },
-        };
-
-        var options = new DialogOptionsEx
-        {
-            Position = DialogPosition.TopCenter,
-            MaxWidth = MaxWidth.Small,
-            FullWidth = true,
-            MaximizeButton = true,
-            BackdropClick = false
-        };
-
-        await DialogService.ShowExAsync<SpaceNodesDialog>("空间节点", parameters, options);
-    }
-
-    private async Task ShowTreeDialogAsync<TItem>(string rootId)
-        where TItem : class, ITreeNodeBase<TItem>, new()
-    {
-        var parameters = new DialogParameters<TreeDialogPageSky<TItem>>
-        {
-            { x => x.Title, "树节点" },
-            { x => x.TitleToolBar, "" },
-            { x => x.RootId, rootId },
-        };
-
-        var options = BlazorService.DialogOptions;
-
-        var dialog = await DialogService.ShowExAsync<TreeDialogPageSky<TItem>>(
-            "树节点", parameters, options);
-
-        var result = await dialog.Result;
-
-        // 用户在树对话框中选择了节点
-        if (result is { Canceled: false, Data: TItem selectedNode })
-        {
-            _error = null;
-            // 可以在这里添加后续处理，比如跳转到详情页
-            StateHasChanged();
-        }
-    }
+    /// <summary>当前页面地址（用于工作区路由的返回）。</summary>
+    private string CurrentBack => "/" + Nav.ToBaseRelativePath(Nav.Uri);
 }

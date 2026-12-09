@@ -137,22 +137,20 @@
     private IReadOnlyList<OptionSetSummaryDto>? _optionSets;
 
     /// <summary>新建属性弹窗选项：固定 Small 宽度（600px），顶部居中，带最大化按钮。</summary>
-    private static readonly DialogOptionsEx CreateDialogOptions = new()
+    private static readonly DialogOptions CreateDialogOptions = new()
     {
         Position = DialogPosition.TopCenter,
         MaxWidth = MaxWidth.Small,
         FullWidth = true,
-        MaximizeButton = true,
         BackdropClick = false
     };
 
     /// <summary>编辑属性弹窗选项：固定 Small 宽度（600px），顶部居中。</summary>
-    private static readonly DialogOptionsEx EditDialogOptions = new()
+    private static readonly DialogOptions EditDialogOptions = new()
     {
         Position = DialogPosition.TopCenter,
         MaxWidth = MaxWidth.Small,
         FullWidth = true,
-        MaximizeButton = true,
         BackdropClick = false
     };
 
@@ -242,7 +240,7 @@
             { x => x.OptionSets, _optionSets }
         };
 
-        var dialog = await DialogService.ShowExAsync<AttributeCreateDialog>(
+        var dialog = await DialogService.ShowAsync<AttributeCreateDialog>(
             string.Empty, parameters, CreateDialogOptions);
         var result = await dialog.Result;
 
@@ -271,7 +269,7 @@
             { x => x.OptionSets, _optionSets }
         };
 
-        var dialog = await DialogService.ShowExAsync<AttributeEditDialog>(
+        var dialog = await DialogService.ShowAsync<AttributeEditDialog>(
             string.Empty, parameters, EditDialogOptions);
         var result = await dialog.Result;
 

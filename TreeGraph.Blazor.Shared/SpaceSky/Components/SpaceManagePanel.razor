@@ -7,16 +7,16 @@
 @inject SpaceApiClient Api
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@inject NavigationManager Nav
 @using TreeGraph.Blazor.Shared.EdgeSky.Dialogs
 @using TreeGraph.Blazor.Shared.LineSky.Dialogs
 @using TreeGraph.Blazor.Shared.SpaceNodeSky.Dialogs
+@using TreeGraph.Blazor.Shared.TreeEavSky
 @using TreeGraph.Blazor.Shared.TreeEavSky.Trees.Space
 @using TreeGraph.Blazor.Shared.TreeEavSky.Services
 @using TreeGraph.Blazor.Shared.TreeEavSky.Dialogs
 @using TreeGraph.Shared.TreeEavSky.Entities
 @using TreeGraph.Shared.TreeEavSky.Models
-@inject TreeApiClient<SpaceTree> TreeApi
-@inject BlazorService BlazorService
 
 @if (_loading)
 {
@@ -26,7 +26,7 @@ else
 {
     @* 表格始终渲染：空态走 NoRecordsContent（EmptyStateSky，与 EntityTypes 对齐），
        表头操作列的新建 + 按钮在空态时同样可用 *@
-    <MudTable Items="_spaces ?? (IReadOnlyList<SpaceDto>)[]" Hover="true" Bordered="true" Dense="true">
+    <MudTable Items="_spaces ?? (IReadOnlyList<SpaceDto>)[]" Hover="true" Bordered="true" Dense="true" Breakpoint="Breakpoint.None">
         <HeaderContent>
             <MudTh>名称</MudTh>
             <MudTh>类型</MudTh>
@@ -77,7 +77,7 @@ else
                                         <MudIconButton Icon="@Icons.Material.Outlined.AccountTree"
                                                        Color="Color.Primary"
                                                        Size="Size.Small"
-                                                       OnClick="@(async () => await OpenTreeAsync(context))"
+                                                       OnClick="@(() => OpenTree(context))"
                                                        title="打开树" />
                                     </td>
                                 </tr>
@@ -88,7 +88,7 @@ else
                                         <MudIconButton Icon="@Icons.Material.Outlined.Route"
                                                        Color="Color.Success"
                                                        Size="Size.Small"
-                                                       OnClick="@(async () => await OpenLinesAsync(context))"
+                                                       OnClick="@(() => OpenLines(context))"
                                                        title="线路" />
                                     </td>
                                 </tr>
@@ -99,7 +99,7 @@ else
                                         <MudIconButton Icon="@Icons.Material.Outlined.Hub"
                                                        Color="Color.Info"
                                                        Size="Size.Small"
-                                                       OnClick="@(async () => await OpenSpaceNodesAsync(context))"
+                                                       OnClick="@(() => OpenSpaceNodes(context))"
                                                        title="空间节点" />
                                     </td>
                                 </tr>
@@ -110,7 +110,7 @@ else
                                         <MudIconButton Icon="@Icons.Material.Outlined.Share"
                                                        Color="Color.Warning"
                                                        Size="Size.Small"
-                                                       OnClick="@(async () => await OpenEdgeTypesAsync(context))"
+                                                       OnClick="@(() => OpenEdgeTypes(context))"
                                                        title="节点关系" />
                                     </td>
                                 </tr>
@@ -174,78 +174,37 @@ else
     /// - Type = Knowledge → 打开知识树（整棵树，不使用空间 Id）
     /// - 其他（Dynamic）→ 打开空间树（RootId = Space.Id）
     /// </summary>
-    private async Task OpenTreeAsync(SpaceDto space)
+    private void OpenTree(SpaceDto space)
     {
         switch (space.Type)
         {
             case "Unit":
-                await BlazorService.ShowUnitTreeDialogPageAsync();
+                Nav.NavigateTo(TreeRoutes.Build<UnitTree>(null, CurrentBack));
                 break;
 
             case "Type":
-                await BlazorService.ShowCategoryTreeDialogPageAsync();
+                Nav.NavigateTo(TreeRoutes.Build<CategoryTree>(null, CurrentBack));
                 break;
 
             case "Knowledge":
-                await BlazorService.ShowKnowledgeTreeDialogPageAsync();
+                Nav.NavigateTo(TreeRoutes.Build<KnowledgeTree>(null, CurrentBack));
                 break;
 
             default:
-                await OpenSpaceTreeAsync(space);
+                OpenSpaceTree(space);
                 break;
         }
     }
 
-    /// <summary>打开该空间对应的空间树对话框（RootId = Space.Id）。打开前自检：根节点不存在则补建。</summary>
-    private async Task OpenSpaceTreeAsync(SpaceDto space)
+    /// <summary>进入空间树工作区路由（根节点自检由该路由页完成）。</summary>
+    private void OpenSpaceTree(SpaceDto space)
     {
-        try
-        {
-            var root = await TreeApi.GetFullTreeAsync(space.Id);
-            if (root is null)
-            {
-                var entity = new SpaceTree
-                {
-                    Id = space.Id,
-                    Name = space.Name,
-                    Description = space.Description ?? "",
-                    ParentId = null,
-                    CanHaveChildren = true,
-                    SortOrder = 0,
-                    HasChildren = false
-                };
-                await TreeApi.CreateNodeAsync(new TreeNodeDto<SpaceTree>
-                {
-                    Id = entity.Id,
-                    Text = entity.Name,
-                    ParentId = null,
-                    Value = entity
-                });
-            }
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"空间树检查失败：{ex.Message}", Severity.Error);
-            return;
-        }
-
-        var parameters = new DialogParameters<SpaceTreeDialogPage>
-        {
-            { x => x.RootId, space.Id },
-            { x => x.SpaceName, space.Name }
-        };
-        var options = new DialogOptionsEx
-        {
-            MaxWidth = MaxWidth.Small,
-            FullWidth = true,
-            Position = DialogPosition.TopCenter,
-            MaximizeButton = true,
-            BackdropClick = false
-        };
-
-        await DialogService.ShowExAsync<SpaceTreeDialogPage>(
-            string.Empty, parameters, options);
+        Nav.NavigateTo(
+            $"/spaces/{Uri.EscapeDataString(space.Id)}/tree?back={Uri.EscapeDataString(CurrentBack)}");
     }
+
+    /// <summary>当前页面地址（用于工作区路由的返回）。</summary>
+    private string CurrentBack => "/" + Nav.ToBaseRelativePath(Nav.Uri);
 
     /// <summary>CRUD 变更后触发（供宿主刷新自身列表）。</summary>
     [Parameter] public EventCallback OnChanged { get; set; }
@@ -272,66 +231,25 @@ else
         FullWidth = true
     };
 
-    /// <summary>打开该空间的边类型维护对话框（关系设置入口：EdgeType 归属于图空间）。</summary>
-    private async Task OpenEdgeTypesAsync(SpaceDto space)
+    /// <summary>进入该空间的边类型工作区路由（关系设置入口：EdgeType 归属于图空间）。</summary>
+    private void OpenEdgeTypes(SpaceDto space)
     {
-        var parameters = new DialogParameters<EdgeTypesDialog>
-        {
-            { x => x.SpaceId, space.Id },
-            { x => x.SpaceName, space.Name }
-        };
-        var options = new DialogOptionsEx
-        {
-            Position = DialogPosition.TopCenter,
-            MaxWidth = MaxWidth.Small,
-            FullWidth = true,
-            MaximizeButton = true,
-            BackdropClick = false
-        };
-        await DialogService.ShowExAsync<EdgeTypesDialog>(
-            string.Empty, parameters, options);
+        Nav.NavigateTo(
+            $"/spaces/{Uri.EscapeDataString(space.Id)}/edge-types?back={Uri.EscapeDataString(CurrentBack)}");
     }
 
-    /// <summary>打开该空间的线路维护对话框（线路设置入口：Line 归属于图空间）。</summary>
-    private async Task OpenLinesAsync(SpaceDto space)
+    /// <summary>进入该空间的线路工作区路由（线路设置入口：Line 归属于图空间）。</summary>
+    private void OpenLines(SpaceDto space)
     {
-        var parameters = new DialogParameters<LinesDialog>
-        {
-            { x => x.SpaceId, space.Id },
-            { x => x.SpaceName, space.Name }
-        };
-        var options = new DialogOptionsEx
-        {
-            Position = DialogPosition.TopCenter,
-            MaxWidth = MaxWidth.Small,
-            FullWidth = true,
-            MaximizeButton = true,
-            // Extensions 的遮罩点击在打开时按初始 options 注册，
-            // DialogSky 运行时 SetOptionsAsync 对其无效，必须在打开点显式关闭。
-            BackdropClick = false
-        };
-        await DialogService.ShowExAsync<LinesDialog>(
-            string.Empty, parameters, options);
+        Nav.NavigateTo(
+            $"/spaces/{Uri.EscapeDataString(space.Id)}/lines?back={Uri.EscapeDataString(CurrentBack)}");
     }
 
-    /// <summary>打开该空间的空间节点维护对话框（SpaceNode 为图空间级资源）。</summary>
-    private async Task OpenSpaceNodesAsync(SpaceDto space)
+    /// <summary>进入该空间的空间节点工作区路由（SpaceNode 为图空间级资源）。</summary>
+    private void OpenSpaceNodes(SpaceDto space)
     {
-        var parameters = new DialogParameters<SpaceNodesDialog>
-        {
-            { x => x.SpaceId, space.Id },
-            { x => x.SpaceName, space.Name }
-        };
-        var options = new DialogOptionsEx
-        {
-            Position = DialogPosition.TopCenter,
-            MaxWidth = MaxWidth.Small,
-            FullWidth = true,
-            MaximizeButton = true,
-            BackdropClick = false
-        };
-        await DialogService.ShowExAsync<SpaceNodesDialog>(
-            string.Empty, parameters, options);
+        Nav.NavigateTo(
+            $"/spaces/{Uri.EscapeDataString(space.Id)}/nodes?back={Uri.EscapeDataString(CurrentBack)}");
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -371,15 +289,14 @@ else
         {
             { x => x.Space, space }
         };
-        var options = new DialogOptionsEx
+        var options = new DialogOptions
         {
             Position = DialogPosition.TopCenter,
             MaxWidth = MaxWidth.Small,
             FullWidth = true,
-            MaximizeButton = true,
             BackdropClick = false
         };
-        await DialogService.ShowExAsync<SpaceVectorRefreshDialog>(
+        await DialogService.ShowAsync<SpaceVectorRefreshDialog>(
             "向量刷新", parameters, options);
     }
 
@@ -392,15 +309,14 @@ else
         {
             { x => x.Space, space }
         };
-        var options = new DialogOptionsEx
+        var options = new DialogOptions
         {
             Position = DialogPosition.TopCenter,
             MaxWidth = MaxWidth.Small,
             FullWidth = true,
-            MaximizeButton = true,
             BackdropClick = false
         };
-        await DialogService.ShowExAsync<SpaceGraphSyncDialog>(
+        await DialogService.ShowAsync<SpaceGraphSyncDialog>(
             $"图同步 · {space.Name}", parameters, options);
     }
 

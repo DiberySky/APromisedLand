@@ -1,25 +1,32 @@
-@* EdgeTypesDialog.razor — 边类型管理对话框（EdgeSky，对齐 Nebula EdgeType CRUD，图空间级资源）。
-   打开参数 SpaceId/SpaceName：整个维护作用于该空间，不再有空间下拉框。
+@* EdgeTypesDialog.razor — 边类型工作区路由页：/spaces/{SpaceId}/edge-types?back=
+   对齐 Nebula EdgeType CRUD（图空间级资源），空间名由 SpaceId 自取。
    列表 + 新建（对话框）+ 属性 Schema 管理 + 删除（有实例时服务端 409）。 *@
+@page "/spaces/{SpaceId}/edge-types"
 @inject EdgeApiClient Api
+@inject SpaceApiClient SpaceApi
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @using TreeGraph.Blazor.Shared.Common
 @using TreeGraph.Blazor.Shared.EdgeSky.Dialogs
 @using TreeGraph.Blazor.Shared.EdgeSky.Services
+@using TreeGraph.Blazor.Shared.SpaceSky.Services
 @using TreeGraph.Shared.EdgeSky.Dtos
 
-<DialogSky Title="关系类型管理"
-           SubmitButtonVisible="false">
-    <ToolBarContent>
-        <MudText Typo="Typo.subtitle1" Color="Color.Inherit">@(SpaceName ?? SpaceId)</MudText>
-        <MudSpacer />
+<PageTitle>关系类型管理</PageTitle>
+
+<DialogShell Title="@TitleText"
+             Presentation="DialogPresentation.Route"
+             BackPage="@(SafeBackUrl ?? "/spaces")"
+             SubmitButtonVisible="false"
+             CancelButtonVisible="true"
+             CancelButtonText="关闭">
+    <ToolBarRightContent>
         @* 创建预置关系：从预置种子目录多选批量创建 *@
         <MudIconButton Icon="@Icons.Material.Outlined.PlaylistAdd"
                        Size="Size.Small" Color="Color.Info"
                        OnClick="OpenSeedDialogAsync"
                        title="创建预置关系" />
-    </ToolBarContent>
+    </ToolBarRightContent>
     <DialogContent>
         @* MudSimpleTable 手动渲染行：支持展开时插入 colspan=4 的通栏属性详情行 *@
         <MudSimpleTable Hover="true" Bordered="true" Dense="true">
@@ -163,16 +170,22 @@
             </tbody>
         </MudSimpleTable>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
-    /// <summary>打开参数：目标图空间 Id（整个维护作用于该空间）。</summary>
+    /// <summary>路由参数：目标图空间 Id（整个维护作用于该空间）。</summary>
     [Parameter] public string SpaceId { get; set; } = string.Empty;
 
-    /// <summary>打开参数：目标图空间显示名（仅标题展示用；缺省回退显示 Id）。</summary>
-    [Parameter] public string? SpaceName { get; set; }
+    /// <summary>返回地址（仅接受站内相对路径）。</summary>
+    [SupplyParameterFromQuery(Name = "back")] public string? BackUrl { get; set; }
+
+    private string? SafeBackUrl => TreeRoutes.SafeBack(BackUrl);
+
+    private string? _spaceName;
+
+    private string SpaceDisplay => string.IsNullOrEmpty(_spaceName) ? SpaceId : _spaceName;
+
+    private string TitleText => $"关系类型 · {SpaceDisplay}";
 
     private List<EdgeTypeDto>? _types;
     private bool _loading;
@@ -242,7 +255,24 @@
             _expanded.Add(name);
     }
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSpaceNameAsync();
+        await LoadAsync();
+    }
+
+    /// <summary>直链进入时自取空间名（取不到则回退显示 Id）。</summary>
+    private async Task LoadSpaceNameAsync()
+    {
+        try
+        {
+            _spaceName = (await SpaceApi.GetByIdAsync(SpaceId))?.Name;
+        }
+        catch
+        {
+            // 名称仅用于标题展示，失败不阻断列表
+        }
+    }
 
     private async Task LoadAsync()
     {
@@ -265,13 +295,12 @@
         {
             { x => x.TypeInfo, item }
         };
-        var dialog = await DialogService.ShowExAsync<EdgeTypePropsDialog>(
+        var dialog = await DialogService.ShowAsync<EdgeTypePropsDialog>(
             string.Empty, parameters,
-            new DialogOptionsEx
+            new DialogOptions
             {
                 MaxWidth = MaxWidth.Small, FullWidth = true,
                 Position = DialogPosition.TopCenter,
-                MaximizeButton = true,
                 BackdropClick = false
             });
         var result = await dialog.Result;
@@ -295,11 +324,11 @@
         var parameters = new DialogParameters<EdgeTypeCreateDialog>
         {
             { x => x.SpaceId, SpaceId },
-            { x => x.SpaceName, SpaceName }
+            { x => x.SpaceName, SpaceDisplay }
         };
-        var dialog = await DialogService.ShowExAsync<EdgeTypeCreateDialog>(
+        var dialog = await DialogService.ShowAsync<EdgeTypeCreateDialog>(
             string.Empty, parameters,
-            new DialogOptionsEx { MaxWidth = MaxWidth.Small, FullWidth = true, MaximizeButton = true, BackdropClick = false });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false });
         var result = await dialog.Result;
         if (result?.Canceled != false || result.Data is not CreateEdgeTypeRequest req)
             return;
@@ -322,9 +351,9 @@
         {
             { x => x.ExistingNames, (_types ?? []).Select(t => t.Name).ToHashSet() }
         };
-        var dialog = await DialogService.ShowExAsync<EdgeTypeSeedDialog>(
+        var dialog = await DialogService.ShowAsync<EdgeTypeSeedDialog>(
             string.Empty, parameters,
-            new DialogOptionsEx { MaxWidth = MaxWidth.Small, FullWidth = true, MaximizeButton = true, BackdropClick = false });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false });
         var result = await dialog.Result;
         if (result?.Canceled != false || result.Data is not List<CreateEdgeTypeRequest> reqs || reqs.Count == 0)
             return;
@@ -350,9 +379,9 @@
             { x => x.Name, item.Name },
             { x => x.DisplayName, item.DisplayName }
         };
-        var dialog = await DialogService.ShowExAsync<EdgeTypeDisplayNameDialog>(
+        var dialog = await DialogService.ShowAsync<EdgeTypeDisplayNameDialog>(
             string.Empty, parameters,
-            new DialogOptionsEx { MaxWidth = MaxWidth.Small, FullWidth = true, MaximizeButton = true, BackdropClick = false });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false });
         var result = await dialog.Result;
         if (result?.Canceled != false)
             return;

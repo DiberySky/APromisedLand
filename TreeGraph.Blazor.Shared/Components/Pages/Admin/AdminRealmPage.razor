@@ -1,4 +1,5 @@
 @page "/admin/realm"
+@using TreeGraph.Blazor.Shared.Common
 @attribute [Authorize(Policy = IdentityConstants.AdminOnlyPolicy)]
 @using Microsoft.AspNetCore.Authorization
 @using MudBlazor
@@ -11,7 +12,7 @@
 
 <PageTitle>Realm 设置</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">Realm 设置</MudText>
+<PageChromeTitle Title="Realm 设置" />
 
 @if (_settings is null)
 {

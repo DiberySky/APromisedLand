@@ -6,8 +6,8 @@
      - 已挂载 → 行内改名（失焦/回车）+ 打开专属树 + 卸载（后端有子节点守卫）
      - ReadOnly → 纯展示根名 *@
 @using TreeGraph.Shared.NodeEavSky.Dtos
-@using TreeGraph.Blazor.Shared.TreeEavSky.Dialogs
-@inject BlazorService BlazorService
+@using TreeGraph.Shared.TreeEavSky.Entities
+@inject NavigationManager Nav
 
 <style>
     /* 属性树 expand：对齐宿主 NodeBindingSection 样式 */
@@ -191,9 +191,17 @@
     private Task OnCreateKeyDown(KeyboardEventArgs e)
         => e.Key is "Enter" ? CreateTreeAsync() : Task.CompletedTask;
 
-    /// <summary>打开：按 RootId 弹专属属性树对话框。</summary>
+    /// <summary>打开：按 RootId 进入专属属性树工作区路由。</summary>
     private Task OpenTreeAsync()
-        => HasRoot
-            ? BlazorService.ShowEavTreeDialogPageByRootIdAsync(Value!.RootId!, Attr.DisplayName)
-            : Task.CompletedTask;
+    {
+        if (!HasRoot) return Task.CompletedTask;
+
+        var back = "/" + Nav.ToBaseRelativePath(Nav.Uri);
+        var url = TreeRoutes.Build<EavTree>(Value!.RootId, back);
+        if (!string.IsNullOrWhiteSpace(Attr.DisplayName))
+            url += $"&title={Uri.EscapeDataString(Attr.DisplayName)}";
+
+        Nav.NavigateTo(url);
+        return Task.CompletedTask;
+    }
 }

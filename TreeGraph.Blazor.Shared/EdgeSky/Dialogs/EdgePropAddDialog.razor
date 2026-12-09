@@ -1,4 +1,4 @@
-@* EdgePropAddDialog.razor — 新增边属性（DialogSky 外壳）：
+@* EdgePropAddDialog.razor — 新增边属性（DialogShell 外壳）：
    属性名用 NamingTextField（尾部魔棒按中文显示名生成 snake_case 建议）；
    NOT NULL 必配默认值（Nebula 约束）；提交返回单个 EdgeTypePropDto。 *@
 @inject ISnackbar Snackbar
@@ -8,7 +8,7 @@
 @using TreeGraph.Shared.EdgeSky
 @using TreeGraph.Shared.EdgeSky.Dtos
 
-<DialogSky Title="新增属性"
+<DialogShell Title="新增属性"
            SubmitButtonVisible="true"
            SubmitButtonText="添加"
            OnSubmitClick="Submit">
@@ -39,7 +39,7 @@
                       Placeholder="@(_nullable ? "可空属性可不设默认值" : "NOT NULL 必填")"
                       Disabled="@_nullable" />
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;

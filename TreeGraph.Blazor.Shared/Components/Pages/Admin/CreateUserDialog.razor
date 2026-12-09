@@ -6,14 +6,13 @@
 @inject IAdminActorAccessor ActorAccessor
 @inject ISnackbar Snackbar
 
-<DialogSky Title="新建用户"
-           MaxWidth="MaxWidth.Small"
-           FullWidth="true"
-           SubmitButtonVisible="true"
-           SubmitButtonText="@(_submitting ? "创建中..." : "创建")"
-           SubmitButtonColor="Color.Primary"
-           SubmitButtonDisabled="@_submitting"
-           OnSubmitClick="CreateAsync">
+<DialogShell Title="新建用户"
+             Intent="DialogIntent.ShortForm"
+             SubmitButtonVisible="true"
+             SubmitButtonText="创建"
+             SubmitButtonColor="Color.Primary"
+             SubmitButtonDisabled="_submitting"
+             OnSubmitClick="CreateAsync">
     <DialogContent>
         @if (_isSuperuser)
         {
@@ -47,7 +46,7 @@
             首次登录必须修改密码。普通用户默认授予「普通用户」角色；管理员同时具有业务写权限。
         </MudAlert>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;

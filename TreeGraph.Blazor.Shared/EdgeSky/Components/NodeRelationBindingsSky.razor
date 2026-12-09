@@ -163,13 +163,12 @@ else if (!_loading && _space is not null)
             { x => x.Types, _types }
         };
 
-        var dialog = await DialogService.ShowExAsync<EdgeInstanceCreateDialog>(
+        var dialog = await DialogService.ShowAsync<EdgeInstanceCreateDialog>(
             string.Empty, parameters,
-            new DialogOptionsEx
+            new DialogOptions
             {
                 MaxWidth = MaxWidth.Small,
                 FullWidth = true,
-                MaximizeButton = true,
                 Position = DialogPosition.TopCenter,
                 BackdropClick = false
             });
@@ -213,13 +212,12 @@ else if (!_loading && _space is not null)
             { x => x.Edge, edge }
         };
 
-        var dialog = await DialogService.ShowExAsync<EdgeInstancePropsEditDialog>(
+        var dialog = await DialogService.ShowAsync<EdgeInstancePropsEditDialog>(
             string.Empty, parameters,
-            new DialogOptionsEx
+            new DialogOptions
             {
                 MaxWidth = MaxWidth.Small,
                 FullWidth = true,
-                MaximizeButton = true,
                 Position = DialogPosition.TopCenter,
                 BackdropClick = false
             });

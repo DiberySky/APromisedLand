@@ -1,25 +1,35 @@
-@* FilePreviewDialog.razor — 文件预览对话框（全屏，DialogPageSky 外壳） *@
-@* 通过 Dialog.ShowExAsync + DialogOptionsEx.FullScreen = true 打开 *@
-@* 支持 text / image / pdf 三种预览形态 *@
+@* FilePreviewDialog.razor — 文件预览工作区路由页。
+   路由：/files/{DocId}/preview/{Version}?back=...
+   元数据按 DocId + Version 从服务端读取，直链与刷新均可用。
+   支持 text / image / pdf 三种预览形态。 *@
 
+@page "/files/{DocId}/preview/{Version:int}"
 @namespace TreeGraph.Blazor.Shared.Common
 @using System.Text
 @using Microsoft.JSInterop
+@using TreeGraph.Shared.FileStorageSky.Contracts
+@implements IAsyncDisposable
 
-<DialogPageSky Title="@Title"
-               ArrowBackVisible="false"
-               CancelButtonVisible="true" CancelButtonText="关闭"
-               SubmitButtonVisible="false"
-               IconsVisible="true">
-    <TopBarRightContent>
-        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mr-4">
-            类型: @FileMeta.ContentType | 大小: @FormatSize(FileMeta.Size) | 版本: v@FileMeta.Version
-        </MudText>
-        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
-                   StartIcon="@Icons.Material.Outlined.Download"
-                   OnClick="@OnDownloadAsync">下载</MudButton>
-    </TopBarRightContent>
+<DialogShell Title="@Title"
+             Presentation="DialogPresentation.Route"
+             BackPage="@(SafeBackUrl ?? "/inodes")"
+             ArrowBackVisible="true"
+             CancelButtonVisible="true" CancelButtonText="关闭"
+             SubmitButtonVisible="false"
+             IconsVisible="true">
+    <ToolBarRightContent>
+        @if (_file is not null)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mr-4">
+                类型: @_file.ContentType | 大小: @FormatSize(_file.Size) | 版本: v@_file.Version
+            </MudText>
+            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Outlined.Download"
+                       OnClick="@OnDownloadAsync">下载</MudButton>
+        }
+    </ToolBarRightContent>
     <DialogContent>
+        <div class="tg-preview-body">
         @if (_isLoading)
         {
             <MudText Typo="Typo.caption" Color="Color.Secondary">加载中…</MudText>
@@ -30,107 +40,135 @@
         }
         else if (_kind == PreviewKind.Text && _text is not null)
         {
-            // 全屏下用 calc 100vh - toolbar - margins
-            <pre style="margin: 0; height: calc(100vh - 160px); overflow: auto;
-                        font-family: monospace; font-size: 13px;
+            <pre style="margin: 0; font-family: monospace; font-size: 13px;
                         white-space: pre-wrap; word-break: break-all; line-height: 1.5;">
 @_text
             </pre>
         }
         else if (_kind == PreviewKind.Image && _blobUrl is not null)
         {
-            <img src="@_blobUrl" alt="@FileMeta!.FileName"
-                 style="max-width: 100%; max-height: calc(100vh - 160px);
-                        display: block; margin: 0 auto;" />
+            <img src="@_blobUrl" alt="@_file?.FileName" />
         }
         else if (_kind == PreviewKind.Pdf && _blobUrl is not null)
         {
-            <iframe src="@_blobUrl"
-                    style="width: 100%; height: calc(100vh - 160px); border: 0;" />
+            <iframe src="@_blobUrl"></iframe>
         }
         else
         {
             <MudText Typo="Typo.caption" Color="Color.Secondary">
-                不支持内嵌预览（@FileMeta!.ContentType），请使用下载按钮。
+                不支持内嵌预览（@_file?.ContentType），请使用下载按钮。
             </MudText>
         }
+        </div>
     </DialogContent>
-</DialogPageSky>
+</DialogShell>
 
 @code {
-    [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
+    /// <summary>文件 DocId。</summary>
+    [Parameter] public string? DocId { get; set; }
 
-    /// <summary>必填：文件元数据（docId/version/contentType/fileName）。</summary>
-    [Parameter, EditorRequired] public FilePreviewMeta FileMeta { get; set; } = null!;
+    /// <summary>文件版本号。</summary>
+    [Parameter] public int Version { get; set; }
 
-    private string Title => $"预览 · {FileMeta.FileName}";
+    /// <summary>返回地址（仅接受站内相对路径）。</summary>
+    [SupplyParameterFromQuery(Name = "back")]
+    public string? BackUrl { get; set; }
+
+    private string Title => _file is null ? "预览" : $"预览 · {_file.FileName}";
+
+    private string? SafeBackUrl =>
+        BackUrl is { Length: > 0 } url
+        && url.StartsWith('/')
+        && !url.StartsWith("//", StringComparison.Ordinal)
+        && !url.Contains('\\')
+        && !url.Contains("://", StringComparison.Ordinal)
+            ? url
+            : null;
 
     [Inject] private TreeGraph.Blazor.Shared.FileStorageSky.Services.IFileStorageClient FileStorage { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
 
     private enum PreviewKind { Text, Image, Pdf, None }
 
+    private FileMetadataDto? _file;
     private bool _isLoading = true;
     private string? _error;
     private PreviewKind _kind;
     private string? _text;
     private string? _blobUrl;
-    private bool _blobUrlDirty;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            _kind = Classify(FileMeta);
-            if (_kind == PreviewKind.None)
+            if (string.IsNullOrWhiteSpace(DocId) || Version <= 0)
             {
-                _isLoading = false;
+                _error = "缺少文件参数";
                 return;
             }
 
-            var full = await FileStorage.GetFileByDocIdAsync(
-                FileMeta.DocId, FileMeta.Version, CancellationToken.None);
-            if (full is null) { _error = "文件不存在"; _isLoading = false; return; }
+            _file = await FileStorage.GetFileByDocIdAsync(DocId, Version, CancellationToken.None);
+            if (_file is null)
+            {
+                _error = "文件不存在";
+                return;
+            }
+
+            _kind = Classify(_file);
+            if (_kind == PreviewKind.None)
+                return;
 
             await using var stream = await FileStorage.DownloadFileAsync(
-                full.Id, ct: CancellationToken.None);
-            if (stream is null) { _error = "文件不存在"; _isLoading = false; return; }
+                _file.Id, ct: CancellationToken.None);
+            if (stream is null)
+            {
+                _error = "文件不存在";
+                return;
+            }
 
             using var ms = new MemoryStream();
             await stream.CopyToAsync(ms);
             var bytes = ms.ToArray();
 
             if (_kind == PreviewKind.Text)
+            {
                 _text = Encoding.UTF8.GetString(bytes);
+            }
             else
             {
                 _blobUrl = await JS.InvokeAsync<string>(
-                    "treegraphFile.createBlobUrl", new object[] { bytes, FileMeta.ContentType });
-                _blobUrlDirty = true;
+                    "treegraphFile.createBlobUrl", bytes, _file.ContentType);
             }
         }
-        catch (Exception ex) { _error = $"预览失败: {ex.Message}"; }
-        finally { _isLoading = false; await InvokeAsync(StateHasChanged); }
+        catch (Exception ex)
+        {
+            _error = $"预览失败: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
-    private static PreviewKind Classify(FilePreviewMeta m)
+    private static PreviewKind Classify(FileMetadataDto file)
     {
-        var ct = m.ContentType ?? "";
-        if (ct.StartsWith("image/")) return PreviewKind.Image;
-        if (ct == "application/pdf") return PreviewKind.Pdf;
+        var contentType = file.ContentType ?? "";
+        if (contentType.StartsWith("image/")) return PreviewKind.Image;
+        if (contentType == "application/pdf") return PreviewKind.Pdf;
 
-        var ext = Path.GetExtension(m.FileName ?? "").ToLowerInvariant();
-        return ext switch
+        var extension = Path.GetExtension(file.FileName ?? "").ToLowerInvariant();
+        return extension switch
         {
             ".pdf" => PreviewKind.Pdf,
             ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp" or ".svg" or ".ico"
                 => PreviewKind.Image,
-            _ when ct.StartsWith("text/") || IsTextExt(ext) => PreviewKind.Text,
+            _ when contentType.StartsWith("text/") || IsTextExtension(extension) => PreviewKind.Text,
             _ => PreviewKind.None
         };
     }
 
-    private static bool IsTextExt(string ext) => ext switch
+    private static bool IsTextExtension(string extension) => extension switch
     {
         ".txt" or ".log" or ".cs" or ".csx" or ".json" or ".xml" or ".csproj" or ".sln"
             or ".config" or ".css" or ".scss" or ".html" or ".htm" or ".js" or ".jsx"
@@ -144,17 +182,23 @@
 
     private async Task OnDownloadAsync()
     {
+        if (_file is null) return;
+
         try
         {
-            var full = await FileStorage.GetFileByDocIdAsync(
-                FileMeta.DocId, FileMeta.Version, CancellationToken.None);
-            if (full is null) return;
-            var stream = await FileStorage.DownloadFileAsync(full.Id, ct: CancellationToken.None);
+            var stream = await FileStorage.DownloadFileAsync(_file.Id, ct: CancellationToken.None);
             if (stream is null) return;
-            await JS.InvokeVoidAsync("treegraphFile.downloadFromStream",
-                FileMeta.FileName, new DotNetStreamReference(stream));
+
+            await using (stream)
+            {
+                await JS.InvokeVoidAsync("treegraphFile.downloadFromStream",
+                    _file.FileName, new DotNetStreamReference(stream));
+            }
         }
-        catch { /* 下载失败不影响对话框 */ }
+        catch
+        {
+            // 下载失败不影响预览。
+        }
     }
 
     private static string FormatSize(long bytes) =>
@@ -162,21 +206,19 @@
         : bytes >= 1024 ? $"{bytes / 1024.0:F1} KB"
         : $"{bytes} B";
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
-        if (_blobUrlDirty && !string.IsNullOrEmpty(_blobUrl))
-        {
-            try { JS.InvokeVoidAsync("URL.revokeObjectURL", _blobUrl).GetAwaiter().GetResult(); }
-            catch { }
-        }
-    }
+        if (string.IsNullOrEmpty(_blobUrl)) return;
 
-    /// <summary>FileField → FilePreviewDialog 的轻量 DTO。</summary>
-    public sealed record FilePreviewMeta(
-        string DocId,
-        string FileName,
-        string ContentType,
-        int Version,
-        long Size = 0
-    );
+        try
+        {
+            await JS.InvokeVoidAsync("URL.revokeObjectURL", _blobUrl);
+        }
+        catch
+        {
+            // 页面销毁时 JS 连接可能已断开；blob URL 随文档销毁自然释放。
+        }
+
+        GC.SuppressFinalize(this);
+    }
 }

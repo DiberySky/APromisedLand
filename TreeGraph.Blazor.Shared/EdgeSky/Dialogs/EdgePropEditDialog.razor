@@ -6,7 +6,7 @@
 @using TreeGraph.Blazor.Shared.Common
 @using TreeGraph.Shared.EdgeSky
 
-<DialogSky Title="@($"编辑属性 - {PropName}")"
+<DialogShell Title="@($"编辑属性 - {PropName}")"
            SubmitButtonVisible="true"
            SubmitButtonText="保存"
            OnSubmitClick="Submit">
@@ -27,7 +27,7 @@
             </div>
         </MudStack>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;

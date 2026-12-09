@@ -5,7 +5,7 @@
 @inject TreeApiClient<TItem> Api
 @inject ISnackbar Snackbar
 
-<DialogSky Title="@($"新建子节点 - {ParentNodeName}")"
+<DialogShell Title="@($"新建子节点 - {ParentNodeName}")"
            SubmitButtonVisible="true"
            SubmitButtonText="@(_submitting ? "创建中..." : "创建")"
            SubmitButtonDisabled="@_submitting"
@@ -20,7 +20,7 @@
                      Label="允许添加子节点"
                      Color="Color.Primary" />
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

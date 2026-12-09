@@ -31,7 +31,7 @@
     }
 </style>
 
-<DialogSky Title="线路内容"
+<DialogShell Title="线路内容"
            SubmitButtonVisible="false"
            CancelButtonVisible="true"
            CancelButtonText="关闭">
@@ -105,12 +105,13 @@
             线路节点
         </MudButton>
     </DialogLeftActions>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
 
     [Inject] private IDialogService DialogService { get; set; } = default!;
+    [Inject] private NavigationManager Nav { get; set; } = default!;
 
     /// <summary>目标线路（每轮由编排循环重新拉取的快照）。</summary>
     [Parameter, EditorRequired] public LineDto Line { get; set; } = null!;
@@ -122,25 +123,19 @@
 
     private void OnEdit() => MudDialog?.Close(DialogResult.Ok(LineHostAction.Edit));
 
-    /// <summary>详情：打开该线路的节点维护对话框（与线路列表「详情」一致）。</summary>
+    /// <summary>详情：进入该线路的节点工作区路由（与线路列表「详情」一致）。</summary>
     private async Task OpenLineNodesAsync()
     {
-        var parameters = new DialogParameters<LineNodeManageDialog>
-        {
-            { x => x.LineId, Line.Id },
-            { x => x.LineName, Line.Name }
-        };
-        var options = new DialogOptionsEx
-        {
-            MaxWidth = MaxWidth.Small,
-            FullWidth = true,
-            Position = DialogPosition.TopCenter,
-            MaximizeButton = true,
-            BackdropClick = false
-        };
+        var back = "/" + Nav.ToBaseRelativePath(Nav.Uri);
 
-        await DialogService.ShowExAsync<LineNodeManageDialog>(
-            "线路节点", parameters, options);
+        // 先关闭当前只读宿主，避免路由切换后对话框仍浮在新页面上。
+        MudDialog?.Close(DialogResult.Cancel());
+
+        Nav.NavigateTo(
+            $"/lines/{Uri.EscapeDataString(Line.Id)}/nodes"
+            + $"?lineName={Uri.EscapeDataString(Line.Name)}"
+            + $"&back={Uri.EscapeDataString(back)}");
+        await Task.CompletedTask;
     }
 
     /// <summary>AI 综合：线路为平面实体，仅综合当前线路（含属性与关系），无子项。</summary>
@@ -158,9 +153,8 @@
         var options = new DialogConfig
         {
             MaxWidth = MaxWidth.Small,
-            DragMode = MudDialogDragMode.None,
         }.ToDialogOptions();
 
-        await DialogService.ShowExAsync<NodeExpandDialog>("AI 综合", parameters, options);
+        await DialogService.ShowAsync<NodeExpandDialog>("AI 综合", parameters, options);
     }
 }

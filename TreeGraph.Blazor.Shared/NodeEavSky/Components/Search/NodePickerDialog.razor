@@ -1,5 +1,5 @@
 @* NodePickerDialog.razor — 基于语义搜索的节点选择对话框（单选，可复用）。
-   外壳使用项目自研 DialogSky（默认对话框外观），打开方式见 NodePicker.PickAsync；
+   外壳使用项目自研 DialogShell（默认对话框外观），打开方式见 NodePicker.PickAsync；
    选中结果以 DialogResult.Ok(SemanticSearchItemDto) 返回，取消返回 null。
    行内不显示维护/树定位/AI 图标（SearchResultList ShowActions=false），点行即选中。 *@
 @namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Search
@@ -7,7 +7,7 @@
 @using TreeGraph.Blazor.Shared.Common
 @using TreeGraph.Shared.NodeEavSky.Dtos
 
-<DialogSky Title="@Title"
+<DialogShell Title="@Title"
            CancelButtonVisible="true"
            SubmitButtonVisible="true"
            SubmitButtonText="确认选择"
@@ -98,7 +98,7 @@
             }
         </MudStack>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = default!;

@@ -1,11 +1,11 @@
-@* LineEditDialog.razor — 编辑线路（DialogSky 外壳） *@
+@* LineEditDialog.razor — 编辑线路（DialogShell 外壳） *@
 @using TreeGraph.Blazor.Shared.LineSky
 @using TreeGraph.Blazor.Shared.LineSky.Services
 @using TreeGraph.Blazor.Shared.TreeEavSky.Nodes
 @inject LineManageApiClient Api
 @inject ISnackbar Snackbar
 
-<DialogSky Title="编辑线路"
+<DialogShell Title="编辑线路"
            SubmitButtonVisible="true"
            SubmitButtonText="@(_submitting ? "保存中..." : "保存")"
            SubmitButtonDisabled="@_submitting"
@@ -31,7 +31,7 @@
                                    AllowManage="true" />
         }
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

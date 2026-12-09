@@ -2,9 +2,9 @@ using Android.App;
 using Android.Content.PM;
 using Android.OS;
 using AndroidX.Activity;
-using AView = Android.Views.View;
-using AViewGroup = Android.Views.ViewGroup;
-using AWebView = Android.Webkit.WebView;
+using AndroidX.Core.View;
+using Microsoft.Extensions.DependencyInjection;
+using TreeGraph.Blazor.Shared.Dialogs;
 
 namespace TreeGraph.Blazor.Maui;
 
@@ -30,9 +30,11 @@ public class MainActivity : MauiAppCompatActivity
         // 状态栏（@color/colorPrimaryDark）物理遮挡、标题按钮无法点按。
         // 退回经典 fitsSystemWindows：状态栏保留不透明占位，WebView 从状态栏下方开始
         // 布局，AdjustResize 也继续按经典路径工作。
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.R)
+        if (OperatingSystem.IsAndroidVersionAtLeast(30))
         {
-            Window!.SetDecorFitsSystemWindows(true);
+            // WindowCompat 内部按 API 级别分发，避免直接调用带平台注解的
+            // Window.SetDecorFitsSystemWindows（API 30+ 且 API 35 起标记过时）。
+            WindowCompat.SetDecorFitsSystemWindows(Window!, true);
         }
 
         Window!.SetSoftInputMode(Android.Views.SoftInput.AdjustResize);
@@ -54,39 +56,37 @@ public class MainActivity : MauiAppCompatActivity
 
         // 物理返回键：当前 MAUI 版本默认直接 moveTaskToBack，不会自动走 BlazorWebView 的
         // 浏览器历史。经 OnBackPressedDispatcher 挂一个回调（API33+ 非过时路径），
-        // 先问 JS 栈（wwwroot/js/platform-back.js）：
-        //   有打开的对话框 → JS 关闭栈顶，拦截本次返回；
-        //   无对话框       → 禁用本回调后转发给调度器，执行系统默认（后退/退到桌面）。
+        // 统一查询进程内 DialogBackRegistry：
+        //   有对话框或工作区路由页 → 关闭栈顶对话框 / 返回工作区来源页；
+        //   无返回处理器           → 禁用本回调后转发给调度器，执行系统默认（退到桌面）。
         OnBackPressedDispatcher.AddCallback(this, new DialogBackCallback(this));
     }
 
-    /// <summary>在视图树中递归查找 BlazorWebView 对应的原生 WebView。</summary>
-    internal AWebView? FindWebView()
+    /// <summary>
+    /// 物理返回键最优先拦截。
+    /// WebView 获得焦点时会自行消费 KEYCODE_BACK 做历史后退，跳过了 OnBackPressedDispatcher；
+    /// 因此在 Activity 的按键分发入口先查询 .NET 返回栈，由栈顶处理器消费本次返回。
+    /// 手势返回仍走 OnBackPressedDispatcher（见 OnCreate 注册的回调）。
+    /// </summary>
+    public override bool DispatchKeyEvent(Android.Views.KeyEvent? e)
     {
-        var root = FindViewById<AView>(Android.Resource.Id.Content);
-        return root is null ? null : FindWebViewRecursive(root);
+        if (e is { KeyCode: Android.Views.Keycode.Back }
+            && e.Action == Android.Views.KeyEventActions.Up
+            && TryHandleBack())
+        {
+            return true;
+        }
+
+        return base.DispatchKeyEvent(e);
     }
 
-    private static AWebView? FindWebViewRecursive(AView view)
+    /// <summary>由栈顶处理器消费返回；没有已注册的对话框或工作区页时返回 false。</summary>
+    internal bool TryHandleBack()
     {
-        if (view is AWebView webView)
-        {
-            return webView;
-        }
+        var registry = Microsoft.Maui.IPlatformApplication.Current?.Services
+            ?.GetService<DialogBackRegistry>();
 
-        if (view is AViewGroup group)
-        {
-            for (var i = 0; i < group.ChildCount; i++)
-            {
-                var found = FindWebViewRecursive(group.GetChildAt(i)!);
-                if (found is not null)
-                {
-                    return found;
-                }
-            }
-        }
-
-        return null;
+        return registry?.TryCloseTop() == true;
     }
 
     private sealed class DialogBackCallback : OnBackPressedCallback
@@ -100,16 +100,12 @@ public class MainActivity : MauiAppCompatActivity
 
         public override void HandleOnBackPressed()
         {
-            var webView = _activity.FindWebView();
-            if (webView is null)
+            if (_activity.TryHandleBack())
             {
-                InvokeDefaultBack();
                 return;
             }
 
-            webView.EvaluateJavascript(
-                "(window.__treegraph_handleBack && window.__treegraph_handleBack()) || false",
-                new JsValueCallback(this));
+            InvokeDefaultBack();
         }
 
         private void InvokeDefaultBack()
@@ -123,23 +119,6 @@ public class MainActivity : MauiAppCompatActivity
             finally
             {
                 Enabled = true;
-            }
-        }
-
-        private sealed class JsValueCallback : Java.Lang.Object, Android.Webkit.IValueCallback
-        {
-            private readonly DialogBackCallback _owner;
-
-            public JsValueCallback(DialogBackCallback owner) => _owner = owner;
-
-            public void OnReceiveValue(Java.Lang.Object? value)
-            {
-                // EvaluateJavascript 对 boolean 的返回是 JSON 文本 "true"/"false"，回调在 UI 线程
-                var handled = string.Equals(value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
-                if (!handled)
-                {
-                    _owner.InvokeDefaultBack();
-                }
             }
         }
     }

@@ -10,7 +10,7 @@ namespace TreeGraph.Blazor.Shared.NodeEavSky.Services;
 public static class NodePicker
 {
     /// <summary>
-    /// 弹出节点选择对话框（标准 MudDialog 外观，不使用 MudBlazor.Extensions 外壳）。
+    /// 弹出节点选择对话框（标准 MudDialog 外观）。
     /// </summary>
     /// <param name="dialogService">MudBlazor 对话框服务。</param>
     /// <param name="options">弹窗尺寸等选项；为空使用默认（Medium 宽、铺满、右上角关闭）。</param>

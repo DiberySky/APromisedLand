@@ -1,5 +1,5 @@
 @* SpaceNodePickerDialog.razor — 空间节点选择器（名称模糊搜索，单选）
-   打开方式：IDialogService.ShowExAsync<SpaceNodePickerDialog>；
+   打开方式：IDialogService.ShowAsync<SpaceNodePickerDialog>；
    单击结果行即选中并确认，返回 DialogResult.Ok(SpaceNodeDto)；取消返回 null。
    SpaceId 决定列表范围（空间节点扁平归属单个图空间），SpaceName 仅标题展示。 *@
 @namespace TreeGraph.Blazor.Shared.SpaceNodeSky.Dialogs
@@ -8,7 +8,7 @@
 @inject SpaceNodeApiClient Api
 @inject ISnackbar Snackbar
 
-<DialogSky Title="@Title"
+<DialogShell Title="@Title"
            CancelButtonVisible="true">
     <ToolBarContent>
         <MudText Typo="Typo.subtitle1" Color="Color.Info">@(SpaceName ?? SpaceId)</MudText>
@@ -35,7 +35,7 @@
                   Dense="true"
                   Loading="@_loading"
                   LoadingProgressColor="Color.Primary"
-                  Style="max-height: 56vh; overflow-y: auto;">
+                  Style="max-height: 56vh; overflow-y: auto;" Breakpoint="Breakpoint.None">
             <HeaderContent>
                 <MudTh>名称</MudTh>
                 <MudTh>描述</MudTh>
@@ -51,7 +51,7 @@
             </NoRecordsContent>
         </MudTable>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

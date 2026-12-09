@@ -1,4 +1,5 @@
 @page "/admin/auth-flows"
+@using TreeGraph.Blazor.Shared.Common
 @attribute [Authorize(Policy = IdentityConstants.AdminOnlyPolicy)]
 @using Microsoft.AspNetCore.Authorization
 @using MudBlazor
@@ -12,13 +13,13 @@
 <PageTitle>认证流</PageTitle>
 
 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
-    <MudText Typo="Typo.h4">认证流（Authentication Flows）</MudText>
+    <PageChromeTitle Title="认证流（Authentication Flows）" />
     <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Outlined.ContentCopy" OnClick="OpenCopyAsync">复制流</MudButton>
 </MudStack>
 
 <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-3">修改认证流绑定前服务端会自动生成 realm 备份；该操作属高危，请确认后再提交。</MudAlert>
 
-<MudTable T="AuthenticationFlowSummary" Items="_flows" Dense="true" Hover="true">
+<MudTable T="AuthenticationFlowSummary" Items="_flows" Dense="true" Hover="true" Breakpoint="Breakpoint.None">
     <HeaderContent>
         <MudTh>别名</MudTh><MudTh>描述</MudTh><MudTh>Provider</MudTh><MudTh>类型</MudTh><MudTh></MudTh>
     </HeaderContent>

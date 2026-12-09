@@ -1,6 +1,4 @@
 using MudBlazor;
-using MudBlazor.Extensions;
-using MudBlazor.Extensions.Options;
 using TreeGraph.Blazor.Shared.LineSky.Dialogs;
 using TreeGraph.Blazor.Shared.LineSky.Services;
 
@@ -22,11 +20,10 @@ public enum LineHostAction
 public static class LineActions
 {
     /// <summary>宿主/编辑对话框选项：顶部居中打开。</summary>
-    private static readonly DialogOptionsEx HostOptions = new()
+    private static readonly DialogOptions HostOptions = new()
     {
         MaxWidth = MaxWidth.Small,
         FullWidth = true,
-        MaximizeButton = true,
         Position = DialogPosition.TopCenter,
         BackdropClick = false
     };
@@ -56,7 +53,7 @@ public static class LineActions
                 { x => x.Line, line },
                 { x => x.SpaceName, spaceName }
             };
-            var dialog = await dialogService.ShowExAsync<LineActionsDialog>(
+            var dialog = await dialogService.ShowAsync<LineActionsDialog>(
                 "线路内容", parameters, HostOptions);
             var result = await dialog.Result;
 
@@ -70,7 +67,7 @@ public static class LineActions
                     {
                         { x => x.Line, line }
                     };
-                    var editDialog = await dialogService.ShowExAsync<LineEditDialog>(
+                    var editDialog = await dialogService.ShowAsync<LineEditDialog>(
                         "设置修改", editParameters, HostOptions);
                     var editResult = await editDialog.Result;
                     if (editResult is { Canceled: false })

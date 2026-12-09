@@ -1,6 +1,4 @@
 using MudBlazor;
-using MudBlazor.Extensions;
-using MudBlazor.Extensions.Options;
 
 namespace TreeGraph.Blazor.Shared.TreeEavSky.Dialogs;
 /// <summary>
@@ -27,24 +25,12 @@ public class DialogConfig
     public DialogPosition Position { get; set; } = DialogPosition.TopCenter;
 
     /// <summary>
-    /// 是否显示最大化/还原按钮（默认 true）。
-    /// 经 ShowExAsync 打开时由 MudBlazor.Extensions 按此选项经 JS 注入按钮到标题栏右上角。
-    /// 设为 false 可对特定对话框隐藏该按钮。
-    /// </summary>
-    public bool MaximizeButton { get; set; } = true;
-
-    /// <summary>
-    /// 拖拽模式（MudBlazor.Extensions）。null = 扩展默认；None = 不可移动。
-    /// </summary>
-    public MudDialogDragMode? DragMode { get; set; }
-
-    /// <summary>
-    /// 转换为 DialogOptionsEx（MudBlazor.Extensions）。
+    /// 转换为 MudBlazor 原生 DialogOptions。
     /// 全屏时强制 MaxWidth = MaxWidth.False，否则对话框打开时顶部留空、需手动点最大化才铺满。
     /// </summary>
-    public DialogOptionsEx ToDialogOptions()
+    public DialogOptions ToDialogOptions()
     {
-        var options = new DialogOptionsEx
+        return new DialogOptions
         {
             MaxWidth = FullScreen ? MaxWidth.False : MaxWidth,
             CloseButton = CloseButton,
@@ -52,10 +38,6 @@ public class DialogConfig
             FullScreen = FullScreen,
             FullWidth = FullWidth,
             Position = FullScreen ? DialogPosition.Center : Position,
-            MaximizeButton = MaximizeButton
         };
-        if (DragMode.HasValue)
-            options.DragMode = DragMode.Value;
-        return options;
     }
 }

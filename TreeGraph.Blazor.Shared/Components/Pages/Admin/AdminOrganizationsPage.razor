@@ -1,4 +1,5 @@
 @page "/admin/organizations"
+@using TreeGraph.Blazor.Shared.Common
 @attribute [Authorize(Policy = IdentityConstants.AdminOnlyPolicy)]
 @using Microsoft.AspNetCore.Authorization
 @using MudBlazor
@@ -12,7 +13,7 @@
 <PageTitle>组织</PageTitle>
 
 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
-    <MudText Typo="Typo.h4">组织（Organizations）</MudText>
+    <PageChromeTitle Title="组织（Organizations）" />
     <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Outlined.Add" OnClick="OpenCreateAsync">新建组织</MudButton>
 </MudStack>
 
@@ -23,7 +24,7 @@
     </MudStack>
 </MudPaper>
 
-<MudTable T="OrganizationSummary" Items="_items" Dense="true" Hover="true" Loading="_loading">
+<MudTable T="OrganizationSummary" Items="_items" Dense="true" Hover="true" Loading="_loading" Breakpoint="Breakpoint.None">
     <HeaderContent>
         <MudTh>名称</MudTh>
         <MudTh>Alias</MudTh>

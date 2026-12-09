@@ -1,6 +1,5 @@
 @page "/node-attribute-settings"
 @attribute [Authorize]
-@using MudBlazor.Extensions.Options
 @using TreeGraph.Blazor.Shared.Common
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
@@ -28,18 +27,17 @@
 
 @code {
     /// <summary>管理对话框通用打开参数：顶部居中、小尺寸、可最大化。</summary>
-    private static readonly DialogOptionsEx ManageOptions = new()
+    private static readonly DialogOptions ManageOptions = new()
     {
         Position = DialogPosition.TopCenter,
         MaxWidth = MaxWidth.Small,
         FullWidth = true,
-        MaximizeButton = true,
         BackdropClick = false
     };
 
     private async Task OpenOptionSetsAsync()
     {
-        var dialog = await DialogService.ShowExAsync<OptionSetManageDialog>(string.Empty, ManageOptions);
+        var dialog = await DialogService.ShowAsync<OptionSetManageDialog>(string.Empty, ManageOptions);
         await dialog.Result;
     }
 }

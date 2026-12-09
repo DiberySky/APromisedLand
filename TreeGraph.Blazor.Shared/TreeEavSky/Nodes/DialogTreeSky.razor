@@ -2,7 +2,7 @@
 @namespace TreeGraph.Blazor.Shared.TreeEavSky.Nodes
 @typeparam TItem where TItem : class, ITreeNodeBase<TItem>, new()
 
-<DialogSky Title="@Title"
+<DialogShell Title="@Title"
            CancelButtonVisible="@CancelButtonVisible"
            SubmitButtonVisible="@SubmitButtonVisible"
            OnCanceledClick="e => OnCanceledClick.InvokeAsync()"
@@ -31,7 +31,7 @@
             @DialogActions
         }
     </DialogRightActions>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

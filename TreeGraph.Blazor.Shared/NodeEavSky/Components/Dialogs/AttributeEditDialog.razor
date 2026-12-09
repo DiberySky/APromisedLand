@@ -1,9 +1,9 @@
-@* AttributeEditDialog.razor — 编辑属性（DialogSky 外壳，与树节点对话框风格一致） *@
+@* AttributeEditDialog.razor — 编辑属性（DialogShell 外壳，与树节点对话框风格一致） *@
 @inject EavApiClient Api
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 
-<DialogSky Title="编辑属性"
+<DialogShell Title="编辑属性"
            SubmitButtonVisible="true"
            SubmitButtonText="@(_submitting ? "保存中..." : "保存")"
            SubmitButtonDisabled="@_submitting"
@@ -154,7 +154,7 @@
             <OptionSetItemsPanel @ref="_itemsPanel" Set="@_selectedOptionSet" />
         }
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

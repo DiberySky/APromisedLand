@@ -15,6 +15,7 @@ using TreeGraph.Blazor.Shared.EdgeSky.Services;
 using TreeGraph.Blazor.Shared.MafWfSky.Extensions;
 using TreeGraph.Blazor.Shared.SpaceNodeSky.Services;
 using TreeGraph.Blazor.Shared.SpaceSky.Services;
+using TreeGraph.Blazor.Shared.Dialogs;
 using TreeGraph.Blazor.Shared.Platform;
 using TreeGraph.Blazor.Shared.FileStorageSky;
 using TreeGraph.Blazor.Shared.FileStorageSky.Services;
@@ -57,6 +58,7 @@ public static class MauiProgram
 
         // 用 MAUI 实现覆盖 Web 平台检测（TryAdd 语义）
         builder.Services.AddSingleton<IPlatformContext, MauiPlatformContext>();
+        builder.Services.AddTreeGraphDialogs();
 #if ANDROID
         // Android WebView 不处理 Blob / <a download> 下载，由宿主原生保存到公共 Downloads 目录
         builder.Services.AddSingleton<IPlatformFileDownloader, Platforms.Android.AndroidFileDownloader>();

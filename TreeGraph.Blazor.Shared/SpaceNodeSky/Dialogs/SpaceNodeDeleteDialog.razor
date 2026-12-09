@@ -1,11 +1,11 @@
-@* SpaceNodeDeleteDialog.razor — 删除空间节点确认（DialogSky 外壳，危险色提交按钮）。
+@* SpaceNodeDeleteDialog.razor — 删除空间节点确认（DialogShell 外壳，危险色提交按钮）。
    409 删除守卫（边/端子/iNode 实体仍引用）的服务端原因在对话框内友好展示，对话框保持打开。 *@
 @using TreeGraph.Blazor.Shared.SpaceNodeSky.Services
 @using TreeGraph.Shared.SpaceNodeSky.Dtos
 @inject SpaceNodeApiClient Api
 @inject ISnackbar Snackbar
 
-<DialogSky Title="删除空间节点"
+<DialogShell Title="删除空间节点"
            SubmitButtonVisible="true"
            SubmitButtonText="@(_submitting ? "删除中..." : "确认删除")"
            SubmitButtonColor="Color.Error"
@@ -24,7 +24,7 @@
             }
         </MudStack>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

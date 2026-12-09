@@ -2,7 +2,7 @@
 @namespace TreeGraph.Blazor.Shared.TreeEavSky.Nodes
 @typeparam TItem where TItem : class, ITreeNodeBase<TItem>, new()
 
-<DialogSky Title="拖拽排序" SubmitButtonVisible
+<DialogShell Title="拖拽排序" SubmitButtonVisible
            OnSubmitClick="@Submit">
     <DialogContent>
         <MudList T="string" SelectionMode="SelectionMode.SingleSelection">
@@ -30,7 +30,7 @@
             }
         </MudList>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

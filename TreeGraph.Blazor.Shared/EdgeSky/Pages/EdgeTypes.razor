@@ -148,13 +148,12 @@
         {
             { x => x.TypeInfo, item }
         };
-        var dialog = await DialogService.ShowExAsync<EdgeTypePropsDialog>(
+        var dialog = await DialogService.ShowAsync<EdgeTypePropsDialog>(
             string.Empty, parameters,
-            new DialogOptionsEx
+            new DialogOptions
             {
                 MaxWidth = MaxWidth.Small, FullWidth = true,
                 Position = DialogPosition.TopCenter,
-                MaximizeButton = true,
                 BackdropClick = false
             });
         var result = await dialog.Result;
@@ -181,9 +180,9 @@
             { x => x.SpaceId, _spaceId },
             { x => x.SpaceName, _spaces?.FirstOrDefault(s => s.Id == _spaceId)?.Name }
         };
-        var dialog = await DialogService.ShowExAsync<EdgeTypeCreateDialog>(
+        var dialog = await DialogService.ShowAsync<EdgeTypeCreateDialog>(
             string.Empty, parameters,
-            new DialogOptionsEx { MaxWidth = MaxWidth.Small, FullWidth = true, MaximizeButton = true, BackdropClick = false });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false });
         var result = await dialog.Result;
         if (result?.Canceled != false || result.Data is not CreateEdgeTypeRequest req)
             return;
@@ -206,9 +205,9 @@
             { x => x.Name, item.Name },
             { x => x.DisplayName, item.DisplayName }
         };
-        var dialog = await DialogService.ShowExAsync<EdgeTypeDisplayNameDialog>(
+        var dialog = await DialogService.ShowAsync<EdgeTypeDisplayNameDialog>(
             string.Empty, parameters,
-            new DialogOptionsEx { MaxWidth = MaxWidth.Small, FullWidth = true, MaximizeButton = true, BackdropClick = false });
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false });
         var result = await dialog.Result;
         if (result?.Canceled != false)
             return;

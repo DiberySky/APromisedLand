@@ -1,21 +1,38 @@
-@* EavTreeDialogPage.razor
-   EAV 树对话框页（克隆自 SpaceTreeDialogPage.razor）：
-   基于 TreeDialogPageSky 包装 TreeEavSky<EavTree>。 *@
+@* EavTreeDialogPage.razor — EAV 树工作区路由页：/trees/eav?rootId=&back=
+   rootId 为空时展示整棵树；由 DialogShell(Route) 渲染统一顶栏与返回。 *@
+@page "/trees/eav"
 @namespace TreeGraph.Blazor.Shared.TreeEavSky.Trees.Eav
+@using TreeGraph.Blazor.Shared.Dialogs
+@using TreeGraph.Blazor.Shared.TreeEavSky
 @using TreeGraph.Shared.TreeEavSky.Entities
 
-<TreeDialogPageSky TItem="EavTree"
-                   Title="@(Title ?? "EAV 注册")"
-                   TitleToolBar="@(ClickNode?.Value?.Parent?.Name ?? "EAV")"
-                   RootId="@(ClickNode?.Value?.Id ?? RootId)"
-                   EditTemplate="@TreeEditTemplates.EavEdit" />
+<PageTitle>@PageTitleText</PageTitle>
+
+<DialogShell Title="@PageTitleText"
+             Presentation="DialogPresentation.Route"
+             BackPage="@(TreeRoutes.SafeBack(BackUrl) ?? "/spaces")"
+             ArrowBackVisible="true"
+             CancelButtonVisible="true"
+             CancelButtonText="关闭">
+    <DialogContent>
+        <MudContainer MaxWidth="MaxWidth.Small">
+            <TreeEavSky TItem="EavTree"
+                        PromptCreateRootWhenEmpty="false"
+                        RootId="@RootId"
+                        EditTemplate="@TreeEditTemplates.EavEdit" />
+        </MudContainer>
+    </DialogContent>
+</DialogShell>
 
 @code {
-    [Parameter] public TreeNodeItem<EavTree>? ClickNode { get; set; }
+    /// <summary>定位根节点（为空时使用服务端默认根）。</summary>
+    [SupplyParameterFromQuery(Name = "rootId")] public string? RootId { get; set; }
 
-    /// <summary>直接指定根节点 Id（无 ClickNode 时生效）。</summary>
-    [Parameter] public string? RootId { get; set; }
+    /// <summary>返回地址（仅接受站内相对路径）。</summary>
+    [SupplyParameterFromQuery(Name = "back")] public string? BackUrl { get; set; }
 
-    /// <summary>自定义标题（可选，默认「EAV 注册」）。</summary>
-    [Parameter] public string? Title { get; set; }
+    /// <summary>自定义标题（属性面板打开专属属性树时使用）。</summary>
+    [SupplyParameterFromQuery(Name = "title")] public string? Title { get; set; }
+
+    private string PageTitleText => string.IsNullOrWhiteSpace(Title) ? "EAV 注册" : Title;
 }

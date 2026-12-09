@@ -6,7 +6,7 @@
 @inject TreeApiClient<TItem> Api
 @inject ISnackbar Snackbar
 
-<DialogSky Title="重命名节点"
+<DialogShell Title="重命名节点"
            SubmitButtonVisible="true"
            SubmitButtonText="@(_submitting ? "保存中..." : "保存")"
            SubmitButtonDisabled="@_submitting"
@@ -17,7 +17,7 @@
                       Variant="Variant.Outlined"
                       Immediate="true" />
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

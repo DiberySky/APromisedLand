@@ -1,4 +1,5 @@
 @page "/admin/roles"
+@using TreeGraph.Blazor.Shared.Common
 @attribute [Authorize]
 @using Microsoft.AspNetCore.Authorization
 @using MudBlazor
@@ -12,11 +13,11 @@
 <PageTitle>角色管理</PageTitle>
 
 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
-    <MudText Typo="Typo.h4">角色管理</MudText>
+    <PageChromeTitle Title="角色管理" />
     <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Outlined.Add" OnClick="OpenCreateAsync">新建角色</MudButton>
 </MudStack>
 
-<MudTable T="IdentityRole" Items="_roles" Dense="true" Hover="true" Loading="_loading">
+<MudTable T="IdentityRole" Items="_roles" Dense="true" Hover="true" Loading="_loading" Breakpoint="Breakpoint.None">
     <HeaderContent>
         <MudTh>角色名</MudTh>
         <MudTh>描述</MudTh>

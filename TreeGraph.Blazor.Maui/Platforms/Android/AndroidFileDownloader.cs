@@ -32,7 +32,8 @@ public sealed class AndroidFileDownloader : IPlatformFileDownloader
                 ? "application/octet-stream"
                 : global::Android.Webkit.MimeTypeMap.Singleton?.GetMimeTypeFromExtension(ext) ?? "application/octet-stream";
 
-            if (global::Android.OS.Build.VERSION.SdkInt >= global::Android.OS.BuildVersionCodes.Q)
+            // OperatingSystem 版本判断可被平台分析器识别，避免 CA1416（API 29+ 专用成员）。
+            if (OperatingSystem.IsAndroidVersionAtLeast(29))
             {
                 // API 29+: MediaStore Downloads，无需存储权限
                 var values = new global::Android.Content.ContentValues();
@@ -93,7 +94,10 @@ public sealed class AndroidFileDownloader : IPlatformFileDownloader
     {
         try
         {
-            using var cursor = context.ContentResolver.Query(uri, null, null, null, null);
+            var resolver = context.ContentResolver;
+            if (resolver is null) return null;
+
+            using var cursor = resolver.Query(uri, null, null, null, null);
             if (cursor is { } c && c.MoveToFirst())
             {
                 var idx = c.GetColumnIndex(global::Android.Provider.MediaStore.IMediaColumns.DisplayName);

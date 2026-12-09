@@ -1,19 +1,20 @@
-@* NodeAttributesDialog.razor — 节点属性对话框：内嵌「属性定义」列表（EntityTypes，对话框模式）。
+@* NodeAttributesDialog.razor — 节点属性工作区路由页：内嵌「属性定义」列表（EntityTypes，对话框模式）。
    工具栏右侧提供「选项集」入口。
-   入口：空间管理 → 空间列表 → 行展开二级列表 → 节点属性。 *@
+   入口：空间管理 → 空间维护 → 节点属性。 *@
+@page "/metadata/node-attributes"
 @namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
 
 @using TreeGraph.Blazor.Shared.Common
 @using TreeGraph.Blazor.Shared.NodeEavSky.Pages.Metadata
-@using MudBlazor.Extensions.Options
 
 @inject IDialogService DialogService
 
-<DialogSky Title="节点属性"
-           SubmitButtonVisible="false"
-           CancelButtonVisible="true"
-           CancelButtonText="关闭"
-           OnCanceledClick="@Close">
+<DialogShell Title="节点属性"
+             Presentation="DialogPresentation.Route"
+             BackPage="@(SafeBackUrl ?? "/spaces")"
+             SubmitButtonVisible="false"
+             CancelButtonVisible="true"
+             CancelButtonText="关闭">
     <ToolBarRightContent>
         <MudButton Variant="Variant.Text"
                    Color="Color.Primary"
@@ -27,29 +28,34 @@
     <DialogContent>
         <EntityTypes IsDialogMode="true" />
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
-    [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
+    /// <summary>路由入口：返回地址（仅接受站内相对路径）。</summary>
+    [SupplyParameterFromQuery(Name = "back")]
+    public string? BackUrl { get; set; }
 
-    private void Close()
-    {
-        MudDialog?.Close(DialogResult.Cancel());
-    }
+    private string? SafeBackUrl =>
+        BackUrl is { Length: > 0 } url
+        && url.StartsWith('/')
+        && !url.StartsWith("//", StringComparison.Ordinal)
+        && !url.Contains('\\')
+        && !url.Contains("://", StringComparison.Ordinal)
+            ? url
+            : null;
 
     /// <summary>管理对话框通用打开参数：顶部居中、小尺寸、可最大化。</summary>
-    private static readonly DialogOptionsEx ManageOptions = new()
+    private static readonly DialogOptions ManageOptions = new()
     {
         Position = DialogPosition.TopCenter,
         MaxWidth = MaxWidth.Small,
         FullWidth = true,
-        MaximizeButton = true,
         BackdropClick = false
     };
 
     private async Task OpenOptionSetsAsync()
     {
-        var dialog = await DialogService.ShowExAsync<OptionSetManageDialog>(string.Empty, ManageOptions);
+        var dialog = await DialogService.ShowAsync<OptionSetManageDialog>(string.Empty, ManageOptions);
         await dialog.Result;
     }
 }

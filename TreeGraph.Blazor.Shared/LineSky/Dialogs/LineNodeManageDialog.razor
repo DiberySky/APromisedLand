@@ -1,22 +1,26 @@
-@* LineNodeManageDialog.razor — 线路节点管理（一级弹窗）：列表 + 新建/编辑/删除（二级弹窗）
-   入口：「空间管理」页 →「线路」选项卡 → 行内「设置」图标。
-   列表使用服务端分页（线路节点可能成百上千）。 *@
+@* LineNodeManageDialog.razor — 线路节点工作区路由页：/lines/{LineId}/nodes?lineName=&focusNodeName=&back=
+   列表 + 新建/编辑/删除（二级对话框）；列表使用服务端分页（线路节点可能成百上千）。
+   线路名缺省时由 LineId 自取。 *@
+@page "/lines/{LineId}/nodes"
 @namespace TreeGraph.Blazor.Shared.LineSky.Dialogs
 @using TreeGraph.Blazor.Shared.LineSky
 @using TreeGraph.Blazor.Shared.LineSky.Components
 @using TreeGraph.Blazor.Shared.LineSky.Services
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
 @inject LineNodeManageApiClient Api
+@inject LineManageApiClient LineApi
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@inject NavigationManager Nav
 
-<DialogSky Title="线路节点"
-           SubmitButtonVisible="false"
-           CancelButtonVisible="true"
-           CancelButtonText="关闭">
-    <ToolBarContent>
-        <MudText Typo="Typo.subtitle1" Color="Color.Info">@LineName</MudText>
-    </ToolBarContent>
+<PageTitle>线路节点</PageTitle>
+
+<DialogShell Title="@TitleText"
+             Presentation="DialogPresentation.Route"
+             BackPage="@(SafeBackUrl ?? "/spaces")"
+             SubmitButtonVisible="false"
+             CancelButtonVisible="true"
+             CancelButtonText="关闭">
     <ToolBarRightContent>
         @* 仅当前线路的名称模糊搜索；触发后回到第一页并刷新下方列表 *@
         <LineNodeSearchBar Placeholder="搜索节点名称" Width="230px" @bind-Value="_query" OnSearch="OnSearchAsync" />
@@ -29,7 +33,7 @@
                   Elevation="0"
                   RowsPerPage="30"
                   LoadingProgressColor="Color.Primary"
-                  Style="max-height: 56vh; overflow-y: auto; background-color: #000000;">
+                  Style="max-height: 56vh; overflow-y: auto; background-color: #000000;" Breakpoint="Breakpoint.None">
             <HeaderContent>
                 <MudTh>名称</MudTh>
                 <MudTh>线路名</MudTh>
@@ -68,36 +72,55 @@
             </PagerContent>
         </MudTable>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
-    /// <summary>所属线路 ID。</summary>
+    /// <summary>路由参数：所属线路 ID。</summary>
     [Parameter, EditorRequired] public string LineId { get; set; } = string.Empty;
 
-    /// <summary>所属线路名称（仅用于标题展示）。</summary>
-    [Parameter] public string LineName { get; set; } = string.Empty;
+    /// <summary>返回地址（仅接受站内相对路径）。</summary>
+    [SupplyParameterFromQuery(Name = "back")] public string? BackUrl { get; set; }
+
+    /// <summary>所属线路名称（仅用于标题展示；缺省时按 LineId 自取）。</summary>
+    [SupplyParameterFromQuery(Name = "lineName")] public string? LineName { get; set; }
 
     /// <summary>定位节点名称（非空时作为初始搜索词，对齐 SpaceNodesDialog 的定位体验）。</summary>
-    [Parameter] public string? FocusNodeName { get; set; }
+    [SupplyParameterFromQuery(Name = "focusNodeName")] public string? FocusNodeName { get; set; }
+
+    private string? SafeBackUrl => TreeRoutes.SafeBack(BackUrl);
+
+    private string TitleText =>
+        string.IsNullOrEmpty(LineName) ? "线路节点" : $"线路节点 · {LineName}";
 
     private MudTable<LineNodeDto>? _table;
 
     /// <summary>搜索关键字（仅按当前线路的节点名称模糊匹配）。</summary>
     private string? _query;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         // 定位：首次加载即按目标节点名收敛列表（搜索框同步显示该名称）
         if (!string.IsNullOrWhiteSpace(FocusNodeName))
             _query = FocusNodeName;
+
+        if (string.IsNullOrEmpty(LineName))
+        {
+            try
+            {
+                LineName = (await LineApi.GetByIdAsync(LineId))?.Name;
+            }
+            catch
+            {
+                // 名称仅用于标题展示，失败不阻断列表
+            }
+        }
     }
 
     /// <summary>二级弹窗选项（与 TableRowManageDialog 一致）。</summary>
-    private static readonly DialogOptionsEx NestedOptions = new()
+    private static readonly DialogOptions NestedOptions = new()
     {
         MaxWidth = MaxWidth.Small,
         FullWidth = true,
-        MaximizeButton = true,
         BackdropClick = false
     };
 
@@ -141,7 +164,7 @@
     {
         // 已在「线路节点维护」内，宿主不再提供跳转项（showLineManage: false）
         var outcome = await LineNodeActions.OperateAsync(
-            DialogService, Api, node.Id, LineName, showLineManage: false, snackbar: Snackbar);
+            DialogService, Nav, Api, node.Id, LineName, showLineManage: false, snackbar: Snackbar);
         if (outcome is LineNodeHostOutcome.Changed or LineNodeHostOutcome.Deleted)
             await ReloadAsync();
     }
@@ -153,7 +176,7 @@
             { x => x.LineId, LineId }
         };
 
-        var dialog = await DialogService.ShowExAsync<LineNodeCreateDialog>(
+        var dialog = await DialogService.ShowAsync<LineNodeCreateDialog>(
             "新建线路节点", parameters, NestedOptions);
         var result = await dialog.Result;
 

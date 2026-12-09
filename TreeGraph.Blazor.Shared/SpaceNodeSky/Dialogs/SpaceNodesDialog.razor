@@ -1,21 +1,26 @@
-@* SpaceNodesDialog.razor — 空间节点管理对话框（图空间级资源）。
-   打开参数 SpaceId/SpaceName：整个维护作用于该空间，不再有空间列。
+@* SpaceNodesDialog.razor — 空间节点工作区路由页：/spaces/{SpaceId}/nodes?focusNodeId=&back=
    列表 + 新建/删除 + 节点内容（只读）→ 设置修改（属性/关系绑定）。
-   对齐 LinesDialog.razor 与 LineNodeActionsDialog 风格。 *@
+   空间名由 SpaceId 自取，直链与刷新均可用。 *@
+@page "/spaces/{SpaceId}/nodes"
 @namespace TreeGraph.Blazor.Shared.SpaceNodeSky.Dialogs
 @using TreeGraph.Blazor.Shared.SpaceNodeSky
 @using TreeGraph.Blazor.Shared.SpaceNodeSky.Services
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
+@using TreeGraph.Blazor.Shared.SpaceSky.Services
 @using TreeGraph.Shared.SpaceNodeSky.Dtos
 @inject SpaceNodeApiClient Api
+@inject SpaceApiClient SpaceApi
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 
-<DialogSky Title="空间节点"
-           SubmitButtonVisible="false">
-    <ToolBarContent>
-        <MudText Typo="Typo.subtitle1" Color="Color.Info">@(SpaceName ?? SpaceId)</MudText>
-    </ToolBarContent>
+<PageTitle>空间节点</PageTitle>
+
+<DialogShell Title="@TitleText"
+             Presentation="DialogPresentation.Route"
+             BackPage="@(SafeBackUrl ?? "/spaces")"
+             SubmitButtonVisible="false"
+             CancelButtonVisible="true"
+             CancelButtonText="关闭">
     <ToolBarRightContent>
         @* 名称模糊搜索（客户端过滤） *@
         <MudTextField T="string"
@@ -32,7 +37,7 @@
         @* 表格始终渲染：空态走 NoRecordsContent（EmptyStateSky），
            表头操作列的新建 + 按钮在空态时同样可用 *@
         <MudTable Items="FilteredNodes" Hover="true" Bordered="true" Dense="true"
-                  Loading="@_loading" LoadingProgressColor="Color.Primary">
+                  Loading="@_loading" LoadingProgressColor="Color.Primary" Breakpoint="Breakpoint.None">
             <HeaderContent>
                 <MudTh>名称</MudTh>
                 <MudTh>描述</MudTh>
@@ -81,20 +86,21 @@
             </NoRecordsContent>
         </MudTable>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
-    /// <summary>打开参数：目标图空间 Id（整个维护作用于该空间）。</summary>
+    /// <summary>路由参数：目标图空间 Id（整个维护作用于该空间）。</summary>
     [Parameter] public string SpaceId { get; set; } = string.Empty;
 
-    /// <summary>打开参数：目标图空间显示名（仅标题展示用；缺省回退显示 Id）。</summary>
-    [Parameter] public string? SpaceName { get; set; }
+    /// <summary>返回地址（仅接受站内相对路径）。</summary>
+    [SupplyParameterFromQuery(Name = "back")] public string? BackUrl { get; set; }
 
-    /// <summary>打开参数：需定位的节点 Id（可选，语义搜索跳转用）；加载后按该节点名称过滤列表。</summary>
-    [Parameter] public string? FocusNodeId { get; set; }
+    /// <summary>需定位的节点 Id（可选，语义搜索跳转用）；加载后按该节点名称过滤列表。</summary>
+    [SupplyParameterFromQuery(Name = "focusNodeId")] public string? FocusNodeId { get; set; }
 
+    private string? SafeBackUrl => TreeRoutes.SafeBack(BackUrl);
+
+    private string? _spaceName;
     private IReadOnlyList<SpaceNodeDto>? _nodes;
     private bool _loading;
 
@@ -103,6 +109,10 @@
 
     /// <summary>定位参数是否已应用（只作用于首次加载，避免刷新后反复收敛列表）。</summary>
     private bool _focusApplied;
+
+    private string SpaceDisplay => string.IsNullOrEmpty(_spaceName) ? SpaceId : _spaceName;
+
+    private string TitleText => $"空间节点 · {SpaceDisplay}";
 
     /// <summary>按名称模糊过滤后的节点列表。</summary>
     private IReadOnlyList<SpaceNodeDto> FilteredNodes =>
@@ -119,16 +129,32 @@
     };
 
     /// <summary>节点内容/设置修改共用选项：顶部居中、可最大化。</summary>
-    private static readonly DialogOptionsEx NodeDialogOptions = new()
+    private static readonly DialogOptions NodeDialogOptions = new()
     {
         Position = DialogPosition.TopCenter,
         MaxWidth = MaxWidth.Small,
         FullWidth = true,
-        MaximizeButton = true,
         BackdropClick = false
     };
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSpaceNameAsync();
+        await LoadAsync();
+    }
+
+    /// <summary>直链进入时自取空间名（取不到则回退显示 Id）。</summary>
+    private async Task LoadSpaceNameAsync()
+    {
+        try
+        {
+            _spaceName = (await SpaceApi.GetByIdAsync(SpaceId))?.Name;
+        }
+        catch
+        {
+            // 名称仅用于标题展示，失败不阻断列表
+        }
+    }
 
     private async Task LoadAsync()
     {
@@ -180,10 +206,10 @@
         var parameters = new DialogParameters<SpaceNodeEditDialog>
         {
             { x => x.SpaceId, SpaceId },
-            { x => x.SpaceName, SpaceName ?? SpaceId },
+            { x => x.SpaceName, SpaceDisplay },
             { x => x.Node, node }
         };
-        var dialog = await DialogService.ShowExAsync<SpaceNodeEditDialog>(
+        var dialog = await DialogService.ShowAsync<SpaceNodeEditDialog>(
             "设置修改", parameters, NodeDialogOptions);
         var result = await dialog.Result;
 
@@ -228,9 +254,9 @@
             var parameters = new DialogParameters<SpaceNodeDetailDialog>
             {
                 { x => x.Node, current },
-                { x => x.SpaceName, SpaceName ?? SpaceId }
+                { x => x.SpaceName, SpaceDisplay }
             };
-            var dialog = await DialogService.ShowExAsync<SpaceNodeDetailDialog>(
+            var dialog = await DialogService.ShowAsync<SpaceNodeDetailDialog>(
                 "节点内容", parameters, NodeDialogOptions);
             var result = await dialog.Result;
 

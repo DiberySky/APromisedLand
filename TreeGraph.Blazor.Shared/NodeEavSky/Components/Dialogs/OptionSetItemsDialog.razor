@@ -8,7 +8,7 @@
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 
-<DialogSky Title="选项定义"
+<DialogShell Title="选项定义"
            SubmitButtonVisible="false"
            CancelButtonVisible="true"
            CancelButtonText="关闭"
@@ -93,7 +93,7 @@
             </MudTable>
         }
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

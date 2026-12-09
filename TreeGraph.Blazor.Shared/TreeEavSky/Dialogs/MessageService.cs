@@ -1,7 +1,4 @@
 using MudBlazor;
-using MudBlazor.Extensions;
-using MudBlazor.Extensions.Components;
-using MudBlazor.Extensions.Options;
 
 namespace TreeGraph.Blazor.Shared.TreeEavSky.Dialogs;
 /// <summary>
@@ -9,17 +6,13 @@ namespace TreeGraph.Blazor.Shared.TreeEavSky.Dialogs;
 /// </summary>
 public class MessageService(IDialogService dialogService, ISnackbar snackbar)
 {
-    public DialogOptionsEx DialogOptions { get; set; } = new DialogOptionsEx
+    public DialogOptions DialogOptions { get; set; } = new DialogOptions
     {
-        MaximizeButton = true,
         CloseButton = false,
         FullWidth = true,
         MaxWidth = MaxWidth.Small,
         BackdropClick = false,
         Position = DialogPosition.Center,
-        Resizeable = true,
-        DragMode = MudDialogDragMode.Simple,
-        AnimateClose = true,
     };
 
     public async Task<bool> DeleteBox(string? message, string? title = "删除")

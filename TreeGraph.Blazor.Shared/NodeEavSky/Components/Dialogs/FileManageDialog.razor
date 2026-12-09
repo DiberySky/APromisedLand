@@ -5,7 +5,7 @@
 @using System.Text.Json
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.FieldRenderers
 
-<DialogSky Title="@DisplayName"
+<DialogShell Title="@DisplayName"
            SubmitButtonVisible="false"
            CancelButtonVisible="true"
            CancelButtonText="关闭">
@@ -42,7 +42,7 @@
             <MudText Typo="Typo.caption" Color="Color.Primary">@ConstraintHint</MudText>
         }
     </DialogLeftActions>
-</DialogSky>
+</DialogShell>
 
 @code {
     /// <summary>绑定名（对话框标题）。</summary>

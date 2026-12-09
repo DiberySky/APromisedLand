@@ -1,4 +1,4 @@
-@* UserProfileDialog.razor — 用户资料编辑（DialogSky 外壳） *@
+@* UserProfileDialog.razor — 用户资料编辑（DialogShell 外壳） *@
 @using Microsoft.AspNetCore.Components
 @using MudBlazor
 @using TreeGraph.Shared.Identity
@@ -7,7 +7,7 @@
 @inject IAdminActorAccessor ActorAccessor
 @inject ISnackbar Snackbar
 
-<DialogSky Title="@($"用户资料 — {_user?.Username ?? Username}")"
+<DialogShell Title="@($"用户资料 — {_user?.Username ?? Username}")"
            FullWidth="true"
            SubmitButtonVisible="true"
            SubmitButtonColor="Color.Primary"
@@ -37,7 +37,7 @@
                           Class="mb-3" />
         }
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;

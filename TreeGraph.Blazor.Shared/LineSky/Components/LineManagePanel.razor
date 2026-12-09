@@ -10,6 +10,7 @@
 @inject SpaceApiClient SpaceApi
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@inject NavigationManager Nav
 
 @if (_loading)
 {
@@ -25,7 +26,7 @@ else
 
     @* 表格始终渲染：空态走 NoRecordsContent（EmptyStateSky，与 SpaceManagePanel 对齐），
        表头操作列的新建 + 按钮在空态时同样可用 *@
-    <MudTable Items="FilteredLines" Hover="true" Bordered="true" Dense="true">
+    <MudTable Items="FilteredLines" Hover="true" Bordered="true" Dense="true" Breakpoint="Breakpoint.None">
         <HeaderContent>
             <MudTh>名称</MudTh>
             <MudTh>空间</MudTh>
@@ -48,7 +49,7 @@ else
                 <MudIconButton Icon="@Icons.Material.Outlined.Settings"
                                Color="Color.Success"
                                Size="Size.Small"
-                               OnClick="@(async () => await OpenLineNodesAsync(context))"
+                               OnClick="@(() => OpenLineNodes(context))"
                                title="线路节点设置" />
             </MudTd>
             <MudTd>@context.Description</MudTd>
@@ -201,26 +202,13 @@ else
     /// 打开该线路的节点维护对话框（线路由 LineNode 串联而成）。
     /// 节点 CRUD 在对话框内完成，不回刷本列表（线路实体本身未变更）。
     /// </summary>
-    private async Task OpenLineNodesAsync(LineDto line)
+    private void OpenLineNodes(LineDto line)
     {
-        var parameters = new DialogParameters<LineNodeManageDialog>
-        {
-            { x => x.LineId, line.Id },
-            { x => x.LineName, line.Name }
-        };
-        var options = new DialogOptionsEx
-        {
-            MaxWidth = MaxWidth.Small,
-            FullWidth = true,
-            Position = DialogPosition.TopCenter,
-            MaximizeButton = true,
-            // Extensions 的遮罩点击在打开时按初始 options 注册，
-            // DialogSky 运行时 SetOptionsAsync 对其无效，必须在打开点显式关闭。
-            BackdropClick = false
-        };
-
-        await DialogService.ShowExAsync<LineNodeManageDialog>(
-            "线路节点", parameters, options);
+        var back = "/" + Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.NavigateTo(
+            $"/lines/{Uri.EscapeDataString(line.Id)}/nodes"
+            + $"?lineName={Uri.EscapeDataString(line.Name)}"
+            + $"&back={Uri.EscapeDataString(back)}");
     }
 
     /// <summary>
@@ -232,17 +220,16 @@ else
         {
             { x => x.Line, line }
         };
-        var options = new DialogOptionsEx
+        var options = new DialogOptions
         {
             Position = DialogPosition.TopCenter,
             MaxWidth = MaxWidth.Small,
             FullWidth = true,
-            MaximizeButton = true,
             // Extensions 的遮罩点击在打开时按初始 options 注册，
-            // DialogSky 运行时 SetOptionsAsync 对其无效，必须在打开点显式关闭。
+            // DialogShell 运行时 SetOptionsAsync 对其无效，必须在打开点显式关闭。
             BackdropClick = false
         };
-        await DialogService.ShowExAsync<LineVectorRefreshDialog>(
+        await DialogService.ShowAsync<LineVectorRefreshDialog>(
             "向量刷新", parameters, options);
     }
 }

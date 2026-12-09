@@ -1,0 +1,316 @@
+@* DialogShell.razor — 全项目唯一对话框/工作区外壳。
+   呈现形态由 DialogPresentationPolicy 依据 IPlatformContext 决定：
+     手机短表单 = 底部 Sheet；桌面/平板 = 居中卡片；工作区 = 真实路由页。
+   统一负责：Busy 防重入、异常提示、编程式关闭、Android 物理返回键注册。
+   路由形态复用 PageSky（顶部栏 + 正文 + 底部操作栏），不再用弹窗模拟页面。 *@
+@namespace TreeGraph.Blazor.Shared.Dialogs
+@using TreeGraph.Blazor.Shared.Platform
+@implements IDisposable
+@implements IDialogBackHandler
+@inject IPlatformContext Platform
+@inject ISnackbar Snackbar
+@inject DialogBackRegistry BackRegistry
+@inject NavigationManager Nav
+
+@if (IsRoute)
+{
+    <PageSky Title="@Title"
+             MaxWidth="MaxWidth.False"
+             ArrowBackVisible="@ArrowBackVisible"
+             BottomBarVisible="@HasActions"
+             BackPage="@EffectiveBackPage"
+             OnBackClick="CancelAsync">
+        <TopBarRightContent>
+            @ToolBarRightContent
+        </TopBarRightContent>
+        <PageContent>
+            @if (ToolBarContent is not null)
+            {
+                <MudPaper>
+                    <MudToolBar Dense>
+                        @ToolBarContent
+                    </MudToolBar>
+                </MudPaper>
+            }
+            @if (DialogContent is not null)
+            {
+                @DialogContent
+            }
+        </PageContent>
+        <BottomBarContent>
+            @if (HasActions)
+            {
+                <MudStack Row="@_row"
+                          Spacing="2"
+                          AlignItems="@(_row ? AlignItems.Center : AlignItems.Stretch)"
+                          Class="@ActionsContentClass">
+                    @if (DialogLeftActions is not null)
+                    {
+                        @DialogLeftActions
+                    }
+
+                    @if (_row)
+                    {
+                        <MudSpacer/>
+                    }
+
+                    @if (DialogRightActions is not null)
+                    {
+                        @DialogRightActions
+                    }
+
+                    @ActionButtons
+                </MudStack>
+            }
+        </BottomBarContent>
+    </PageSky>
+}
+else
+{
+    <MudDialog Class="@_shellClass"
+               Options="@_options"
+               TitleClass="@TitleClass"
+               ContentClass="@ContentClass"
+               ActionsClass="@ActionsClass">
+        <TitleContent>
+            @if (!string.IsNullOrEmpty(Title))
+            {
+                <MudToolBar Dense>
+                    @if (ArrowBackVisible)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Outlined.ArrowBack"
+                                       Edge="Edge.Start" Color="Color.Warning"
+                                       aria-label="返回"
+                                       OnClick="CancelAsync" Size="Size.Small" />
+                    }
+
+                    <MudSpacer/>
+                    <DevDialogSourceButton>
+                        <MudText Color="Color.Inherit">@Title</MudText>
+                    </DevDialogSourceButton>
+                    <MudSpacer/>
+
+                    @if (ToolBarRightContent is not null)
+                    {
+                        @ToolBarRightContent
+                    }
+                </MudToolBar>
+            }
+
+            @if (ToolBarContent is not null)
+            {
+                <MudPaper>
+                    <MudToolBar Dense>
+                        @ToolBarContent
+                    </MudToolBar>
+                </MudPaper>
+            }
+        </TitleContent>
+        <DialogContent>
+            @if (DialogContent is not null)
+            {
+                @DialogContent
+            }
+        </DialogContent>
+        <DialogActions>
+            <MudContainer MaxWidth="@ActionsMaxWidth">
+                <MudStack Row="@_row"
+                          Spacing="2"
+                          AlignItems="@(_row ? AlignItems.Center : AlignItems.Stretch)"
+                          Class="@ActionsContentClass">
+                    @if (DialogLeftActions is not null)
+                    {
+                        @DialogLeftActions
+                    }
+
+                    @if (_row)
+                    {
+                        <MudSpacer/>
+                    }
+
+                    @if (DialogRightActions is not null)
+                    {
+                        @DialogRightActions
+                    }
+
+                    @ActionButtons
+                </MudStack>
+            </MudContainer>
+        </DialogActions>
+    </MudDialog>
+}
+
+@code {
+    [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public required string Title { get; set; }
+
+    /// <summary>业务意图，决定手机/桌面形态。默认短表单。</summary>
+    [Parameter] public DialogIntent Intent { get; set; } = DialogIntent.ShortForm;
+
+    /// <summary>显式覆盖形态（一般用于预览类全屏/路由）。为空时按策略解析。</summary>
+    [Parameter] public DialogPresentation? Presentation { get; set; }
+
+    /// <summary>路由形态的返回地址（仅 Presentation=Route 生效；必须是站内相对路径）。</summary>
+    [Parameter] public string? BackPage { get; set; }
+
+    [Parameter] public bool ArrowBackVisible { get; set; } = true;
+    [Parameter] public bool CancelButtonVisible { get; set; } = true;
+    [Parameter] public bool SubmitButtonVisible { get; set; }
+    [Parameter] public bool SubmitButtonDisabled { get; set; }
+    [Parameter] public bool IconsVisible { get; set; } = true;
+    [Parameter] public Color SubmitButtonColor { get; set; } = Color.Success;
+    [Parameter] public string CancelButtonText { get; set; } = "取消";
+    [Parameter] public string SubmitButtonText { get; set; } = "提交";
+
+    [Parameter] public MaxWidth ActionsMaxWidth { get; set; } = MudBlazor.MaxWidth.False;
+    [Parameter] public string TitleClass { get; set; } = "mud-theme-success px-0 pa-0";
+    [Parameter] public string ContentClass { get; set; } = "mud-theme-dark";
+    [Parameter] public string ActionsClass { get; set; } = "mud-theme-default";
+    [Parameter] public string ActionsContentClass { get; set; } = "";
+
+    [Parameter] public RenderFragment? ToolBarContent { get; set; }
+    [Parameter] public RenderFragment? ToolBarRightContent { get; set; }
+    [Parameter] public RenderFragment? DialogContent { get; set; }
+    [Parameter] public RenderFragment? DialogLeftActions { get; set; }
+    [Parameter] public RenderFragment? DialogRightActions { get; set; }
+
+    [Parameter] public EventCallback OnSubmitClick { get; set; }
+    [Parameter] public EventCallback OnCanceledClick { get; set; }
+
+    private DialogPresentation _presentation;
+    private DialogOptions _options = new();
+    private string? _shellClass;
+    private bool _row = true;
+    private bool _busy;
+    private bool _closing;
+
+    private bool IsRoute => _presentation == DialogPresentation.Route;
+
+    /// <summary>返回地址只允许站内单斜杠绝对路径，拒绝 //外域、反斜杠和 URI scheme。</summary>
+    private string EffectiveBackPage =>
+        BackPage is { Length: > 0 } url
+        && url.StartsWith('/')
+        && !url.StartsWith("//", StringComparison.Ordinal)
+        && !url.Contains('\\')
+        && !url.Contains("://", StringComparison.Ordinal)
+            ? url
+            : "/";
+
+    private bool HasActions =>
+        CancelButtonVisible
+        || SubmitButtonVisible
+        || DialogLeftActions is not null
+        || DialogRightActions is not null;
+
+    private RenderFragment ActionButtons => @<text>
+        @if (CancelButtonVisible)
+        {
+            <MudButton Variant="Variant.Text"
+                       StartIcon="@(IconsVisible ? Icons.Material.Outlined.Close : null)"
+                       Color="Color.Default"
+                       Size="Size.Small"
+                       OnClick="CancelAsync">
+                @CancelButtonText
+            </MudButton>
+        }
+
+        @if (SubmitButtonVisible)
+        {
+            <MudButton Variant="Variant.Filled"
+                       Color="@SubmitButtonColor"
+                       Disabled="@(SubmitButtonDisabled || _busy)"
+                       StartIcon="@(IconsVisible ? Icons.Material.Outlined.SaveAs : null)"
+                       Size="Size.Small"
+                       OnClick="SubmitAsync">
+                @(_busy ? "处理中…" : SubmitButtonText)
+            </MudButton>
+        }
+    </text>;
+
+    protected override void OnInitialized()
+    {
+        _presentation = Presentation ?? DialogPresentationPolicy.Resolve(Platform, Intent);
+
+        // 对话框与工作区路由页共用同一个 .NET 返回栈：
+        // Android 物理返回键先关闭栈顶对话框，无对话框时返回工作区来源页。
+        BackRegistry.Push(this);
+    }
+
+    protected override void OnParametersSet()
+    {
+        _presentation = Presentation ?? DialogPresentationPolicy.Resolve(Platform, Intent);
+        _options = DialogPresentationPolicy.BuildOptions(_presentation);
+        _shellClass = _presentation == DialogPresentation.Sheet ? "tg-dialog-sheet" : null;
+        _row = _presentation != DialogPresentation.Sheet;
+    }
+
+    /// <summary>Android 物理返回键：关闭栈顶对话框（由 DialogBackRegistry 调用）。</summary>
+    public async Task HandleBackAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        await CancelAsync();
+    }
+
+    /// <summary>供内容组件以强类型结果关闭对话框。</summary>
+    public void Close(DialogResult result) => MudDialog?.Close(result);
+
+    private async Task CancelAsync()
+    {
+        if (_closing)
+        {
+            return;
+        }
+
+        _closing = true;
+
+        if (IsRoute)
+        {
+            await InvokeAsync(() => Nav.NavigateTo(EffectiveBackPage));
+        }
+        else
+        {
+            MudDialog?.Close(DialogResult.Cancel());
+        }
+
+        try
+        {
+            await OnCanceledClick.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"关闭回调失败：{ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_busy || SubmitButtonDisabled)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await OnSubmitClick.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"操作失败：{ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        BackRegistry.Remove(this);
+    }
+}

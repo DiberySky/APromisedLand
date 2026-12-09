@@ -60,7 +60,7 @@
         }
         else
         {
-            <MudTable Items="_nodes" Hover="true">
+            <MudTable Items="_nodes" Hover="true" Breakpoint="Breakpoint.None">
                 <HeaderContent>
                     <MudTh>名称</MudTh>
                     <MudTh>描述</MudTh>
@@ -105,12 +105,11 @@
         _spaces.FirstOrDefault(s => s.Id == _selectedSpaceId)?.Name ?? _selectedSpaceId ?? string.Empty;
 
     /// <summary>管理对话框通用打开参数：顶部居中、小尺寸、可最大化。</summary>
-    private static readonly DialogOptionsEx ManageOptions = new()
+    private static readonly DialogOptions ManageOptions = new()
     {
         Position = DialogPosition.TopCenter,
         MaxWidth = MaxWidth.Small,
         FullWidth = true,
-        MaximizeButton = true,
         BackdropClick = false
     };
 
@@ -170,7 +169,7 @@
         {
             { x => x.SpaceId, _selectedSpaceId }
         };
-        var dialog = await DialogService.ShowExAsync<SpaceNodeEditDialog>(
+        var dialog = await DialogService.ShowAsync<SpaceNodeEditDialog>(
             string.Empty, parameters, ManageOptions);
         var result = await dialog.Result;
 
@@ -192,7 +191,7 @@
             { x => x.SpaceName, SelectedSpaceName },
             { x => x.Node, node }
         };
-        var dialog = await DialogService.ShowExAsync<SpaceNodeEditDialog>(
+        var dialog = await DialogService.ShowAsync<SpaceNodeEditDialog>(
             "设置修改", parameters, ManageOptions);
         var result = await dialog.Result;
 
@@ -222,7 +221,7 @@
             { x => x.SpaceId, _selectedSpaceId },
             { x => x.Node, node }
         };
-        var dialog = await DialogService.ShowExAsync<SpaceNodeDeleteDialog>(
+        var dialog = await DialogService.ShowAsync<SpaceNodeDeleteDialog>(
             string.Empty, parameters, ManageOptions);
         var result = await dialog.Result;
 
@@ -241,7 +240,7 @@
                 { x => x.Node, current },
                 { x => x.SpaceName, SelectedSpaceName }
             };
-            var dialog = await DialogService.ShowExAsync<SpaceNodeDetailDialog>(
+            var dialog = await DialogService.ShowAsync<SpaceNodeDetailDialog>(
                 "节点内容", parameters, ManageOptions);
             var result = await dialog.Result;
 

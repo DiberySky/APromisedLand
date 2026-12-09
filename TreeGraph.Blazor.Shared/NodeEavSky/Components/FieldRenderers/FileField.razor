@@ -5,6 +5,7 @@
 
 @inject IFileStorageClient FileStorage
 @inject IDialogService Dialog
+@inject NavigationManager Nav
 @inject TreeGraph.Blazor.Shared.Platform.IPlatformContext Platform
 @using TreeGraph.Blazor.Shared.FileStorageSky.Services
 @using TreeGraph.Blazor.Shared.Common
@@ -173,16 +174,14 @@
         };
     }
 
-    private async Task OnPreviewAsync(FileMeta meta)
+    /// <summary>预览是工作区：走真实路由（可直链、可刷新），返回地址带回当前页。</summary>
+    private Task OnPreviewAsync(FileMeta meta)
     {
-        var parameters = new DialogParameters
-        {
-            { nameof(FilePreviewDialog.FileMeta), new FilePreviewDialog.FilePreviewMeta(
-                meta.DocId, meta.FileName, meta.ContentType, meta.Version, meta.Size) }
-        };
-        var options = DialogOptionsSky.FullScreen(maximizeButton: false);
-        options.CloseOnEscapeKey = true;
-        await Dialog.ShowExAsync<FilePreviewDialog>(string.Empty, parameters, options);
+        var back = "/" + Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.NavigateTo(
+            $"/files/{Uri.EscapeDataString(meta.DocId)}/preview/{meta.Version}" +
+            $"?back={Uri.EscapeDataString(back)}");
+        return Task.CompletedTask;
     }
 
     // ============================================================
@@ -210,13 +209,13 @@
             {
                 { nameof(UploadProgressDialog.Request), request }
             };
-            var options = new DialogOptionsEx
+            var options = new DialogOptions
             {
                 FullScreen = false, FullWidth = false, MaxWidth = MaxWidth.Small,
                 CloseButton = true, BackdropClick = false, CloseOnEscapeKey = true,
                 Position = DialogPosition.Center,
             };
-            var dialogRef = await Dialog.ShowExAsync<UploadProgressDialog>(
+            var dialogRef = await Dialog.ShowAsync<UploadProgressDialog>(
                 string.Empty, parameters, options);
             var result = await dialogRef.Result;
 
@@ -255,13 +254,13 @@
             { nameof(DownloadProgressDialog.Request), new DownloadProgressDialog.DownloadRequest(
                 meta.DocId, meta.Version, meta.FileName, meta.Size) }
         };
-        var options = new DialogOptionsEx
+        var options = new DialogOptions
         {
             FullScreen = false, FullWidth = false, MaxWidth = MaxWidth.Small,
             CloseButton = true, BackdropClick = false, CloseOnEscapeKey = true,
             Position = DialogPosition.Center,
         };
-        var dialogRef = await Dialog.ShowExAsync<DownloadProgressDialog>(
+        var dialogRef = await Dialog.ShowAsync<DownloadProgressDialog>(
             string.Empty, parameters, options);
         var result = await dialogRef.Result;
 

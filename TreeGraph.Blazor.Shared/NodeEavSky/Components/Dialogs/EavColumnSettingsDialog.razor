@@ -2,7 +2,7 @@
 @namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
 
-<DialogSky Title="列设置"
+<DialogShell Title="列设置"
            SubmitButtonVisible="true"
            SubmitButtonText="保存"
            SubmitButtonColor="Color.Primary"
@@ -22,7 +22,7 @@
                          Color="Color.Primary" />
         }
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

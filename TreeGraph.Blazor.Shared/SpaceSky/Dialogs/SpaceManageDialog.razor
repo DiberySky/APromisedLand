@@ -1,19 +1,21 @@
-@* SpaceManageDialog.razor — 空间维护对话框（内嵌 SpaceManagePanel 完整功能：CRUD + 关系/线路/同步）。
+@* SpaceManageDialog.razor — 空间维护工作区路由页（内嵌 SpaceManagePanel 完整功能：CRUD + 关系/线路/同步）。
    工具栏右侧提供「同步刷新」「节点属性」入口。 *@
+@page "/spaces/manage"
 @namespace TreeGraph.Blazor.Shared.SpaceSky.Dialogs
 
 @using TreeGraph.Blazor.Shared.Common
 @using TreeGraph.Blazor.Shared.SpaceSky.Components
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
-@using MudBlazor.Extensions
 
 @inject IDialogService DialogService
+@inject NavigationManager Nav
 
-<DialogSky Title="空间维护"
-           SubmitButtonVisible="false"
-           CancelButtonVisible="true"
-           CancelButtonText="关闭"
-           OnCanceledClick="@Close">
+<DialogShell Title="空间维护"
+             Presentation="DialogPresentation.Route"
+             BackPage="@(SafeBackUrl ?? "/spaces")"
+             SubmitButtonVisible="false"
+             CancelButtonVisible="true"
+             CancelButtonText="关闭">
     <ToolBarRightContent>
         <MudButton Variant="Variant.Text"
                    Color="Color.Info"
@@ -26,43 +28,47 @@
                    Color="Color.Primary"
                    Size="Size.Small"
                    StartIcon="@Icons.Material.Outlined.Tune"
-                   OnClick="OpenNodeAttributesAsync">
+                   OnClick="OpenNodeAttributes">
             节点属性
         </MudButton>
     </ToolBarRightContent>
     <DialogContent>
         <SpaceManagePanel />
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
-    [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
+    /// <summary>路由入口：返回地址（仅接受站内相对路径）。</summary>
+    [SupplyParameterFromQuery(Name = "back")]
+    public string? BackUrl { get; set; }
 
-    private void Close()
-    {
-        MudDialog?.Close(DialogResult.Cancel());
-    }
+    private string? SafeBackUrl =>
+        BackUrl is { Length: > 0 } url
+        && url.StartsWith('/')
+        && !url.StartsWith("//", StringComparison.Ordinal)
+        && !url.Contains('\\')
+        && !url.Contains("://", StringComparison.Ordinal)
+            ? url
+            : null;
 
     /// <summary>打开同步刷新对话框：分步列出 space/tree/line/edge 同步到 向量/图 的过程进度。</summary>
     private async Task OpenSyncRefreshAsync()
     {
-        var options = new DialogOptionsEx
+        var options = new DialogOptions
         {
             Position = DialogPosition.TopCenter,
             MaxWidth = MaxWidth.Small,
             FullWidth = true,
-            MaximizeButton = true,
             BackdropClick = false
         };
-        await DialogService.ShowExAsync<SyncRefreshDialog>(
+        await DialogService.ShowAsync<SyncRefreshDialog>(
             "同步刷新", new DialogParameters<SyncRefreshDialog>(), options);
     }
 
-    /// <summary>打开节点属性对话框（全屏，内嵌属性定义列表 + 组合/表格/选项集入口）。</summary>
-    private async Task OpenNodeAttributesAsync()
+    /// <summary>进入节点属性工作区，返回时回到当前空间维护页。</summary>
+    private void OpenNodeAttributes()
     {
-        var dialog = await DialogService.ShowExAsync<NodeAttributesDialog>(
-            "节点属性", DialogOptionsSky.FullScreen());
-        await dialog.Result;
+        var back = "/" + Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.NavigateTo($"/metadata/node-attributes?back={Uri.EscapeDataString(back)}");
     }
 }

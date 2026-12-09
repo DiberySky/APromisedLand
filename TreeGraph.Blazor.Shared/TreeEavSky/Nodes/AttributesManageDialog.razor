@@ -1,14 +1,14 @@
 @* AttributesManageDialog.razor — NodeEavSky 全量元数据维护入口（二级弹窗）
-   一级弹窗：本对话框以 DialogSky 外壳承载 3 个维护标签页；
+   一级弹窗：本对话框以 DialogShell 外壳承载 3 个维护标签页；
    二级弹窗：各列表内"新建/编辑/详情"操作通过 DialogService 打开子对话框，
-            全部子对话框均使用 DialogSky，与本对话框视觉风格一致。
+            全部子对话框均使用 DialogShell，与本对话框视觉风格一致。
    传入 EntityType 时锁定该类型（仅属性定义页生效）；不传时为通用模式。 *@
 @namespace TreeGraph.Blazor.Shared.TreeEavSky.Nodes
 
 @using TreeGraph.Blazor.Shared.Common
 @using TreeGraph.Blazor.Shared.NodeEavSky.Pages.Metadata
 
-<DialogSky Title="@_title"
+<DialogShell Title="@_title"
            SubmitButtonVisible="false"
            CancelButtonVisible="true"
            CancelButtonText="关闭"
@@ -27,7 +27,7 @@
             </MudTabPanel>
         </MudTabs>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

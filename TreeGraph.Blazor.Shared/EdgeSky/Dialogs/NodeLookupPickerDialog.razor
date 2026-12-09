@@ -1,5 +1,5 @@
 @* NodeLookupPickerDialog.razor — 节点选择器（名称模糊搜索 + 服务端分页，单选）
-   打开方式：IDialogService.ShowExAsync<NodeLookupPickerDialog>；
+   打开方式：IDialogService.ShowAsync<NodeLookupPickerDialog>；
    单击结果行即选中并确认，返回 DialogResult.Ok(NodeLookupDto)；取消返回 null。
    HostType 非空时仅搜索该宿主类型的节点（按图空间类型限定顶点范围）。 *@
 @namespace TreeGraph.Blazor.Shared.EdgeSky.Dialogs
@@ -10,7 +10,7 @@
 @inject EdgeApiClient Api
 @inject ISnackbar Snackbar
 
-<DialogSky Title="@Title"
+<DialogShell Title="@Title"
            CancelButtonVisible="true">
     <ToolBarContent>
         @if (!string.IsNullOrEmpty(SpaceName))
@@ -34,7 +34,7 @@
                   Elevation="0"
                   RowsPerPage="30"
                   LoadingProgressColor="Color.Primary"
-                  Style="max-height: 56vh; overflow-y: auto; background-color: #000000;">
+                  Style="max-height: 56vh; overflow-y: auto; background-color: #000000;" Breakpoint="Breakpoint.None">
             <HeaderContent>
                 <MudTh>名称</MudTh>
                 <MudTh>宿主</MudTh>
@@ -54,7 +54,7 @@
             </PagerContent>
         </MudTable>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

@@ -1,4 +1,5 @@
 @page "/admin/realm-keys"
+@using TreeGraph.Blazor.Shared.Common
 @attribute [Authorize(Policy = IdentityConstants.AdminOnlyPolicy)]
 @using Microsoft.AspNetCore.Authorization
 @using MudBlazor
@@ -13,7 +14,7 @@
 <PageTitle>Realm 密钥</PageTitle>
 
 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
-    <MudText Typo="Typo.h4">Realm 签名密钥</MudText>
+    <PageChromeTitle Title="Realm 签名密钥" />
     <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Outlined.Add" OnClick="OpenGenerateAsync">生成新密钥</MudButton>
 </MudStack>
 
@@ -21,7 +22,7 @@
     密钥误操作会导致全站令牌校验失败。删除前请确认该密钥已为 PASSIVE 且客户端已刷新 JWKS。
 </MudAlert>
 
-<MudTable T="RealmSigningKey" Items="_keys" Dense="true" Hover="true" Loading="_loading">
+<MudTable T="RealmSigningKey" Items="_keys" Dense="true" Hover="true" Loading="_loading" Breakpoint="Breakpoint.None">
     <HeaderContent>
         <MudTh>Kid</MudTh>
         <MudTh>类型</MudTh>

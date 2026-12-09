@@ -23,7 +23,7 @@
     }
 </style>
 
-<DialogSky Title="设置修改"
+<DialogShell Title="设置修改"
            SubmitButtonVisible="true"
            SubmitButtonText="@(_submitting ? "保存中..." : "保存")"
            SubmitButtonDisabled="@_submitting"
@@ -157,7 +157,7 @@
             删除
         </MudButton>
     </DialogLeftActions>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
@@ -228,9 +228,9 @@
             { x => x.LineId, Node?.LineId },
             { x => x.ExcludeNodeId, Node?.Id }
         };
-        var dialog = await DialogService.ShowExAsync<LineNodePickerDialog>(
+        var dialog = await DialogService.ShowAsync<LineNodePickerDialog>(
             "选择前驱节点", parameters,
-            new DialogOptionsEx
+            new DialogOptions
             {
                 MaxWidth = MaxWidth.Small,
                 FullWidth = true,

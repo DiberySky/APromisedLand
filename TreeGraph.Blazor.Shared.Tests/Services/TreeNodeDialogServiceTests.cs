@@ -16,7 +16,7 @@ namespace TreeGraph.Blazor.Shared.Tests.Services;
 ///
 /// 注意：
 /// - MudBlazor 9.11 的 DialogResult 无公共构造函数，取消时 Cancel() 实际返回 null。
-/// - ShowExAsync 是扩展方法，经由非泛型 IDialogService.ShowAsync(Type,...) 落地，故 mock 该重载。
+/// - 服务调用泛型 IDialogService.ShowAsync&lt;T&gt;(title, parameters, options)，故 mock 该重载。
 /// </summary>
 public class TreeNodeDialogServiceTests
 {
@@ -26,7 +26,7 @@ public class TreeNodeDialogServiceTests
 
     public TreeNodeDialogServiceTests()
     {
-        _blazorService = new BlazorService(_dialogService.Object);
+        _blazorService = new BlazorService();
         _sut = new TreeNodeDialogService<UnitTree>(
             _dialogService.Object, _blazorService);
     }
@@ -35,16 +35,15 @@ public class TreeNodeDialogServiceTests
     // 辅助
     // ============================================================
 
-    /// <summary>ShowExAsync 扩展方法最终走非泛型 ShowAsync(Type,...)，在此 mock。</summary>
-    private void SetupExDialogResult<TDialog>(DialogResult? result)
+    /// <summary>TreeNodeDialogService 使用泛型 ShowAsync&lt;T&gt;(title, parameters, options)，在此 mock。</summary>
+    private void SetupDialogResult<TDialog>(DialogResult? result)
         where TDialog : IComponent
     {
         var dialogRef = new Mock<IDialogReference>();
         dialogRef.SetupGet(r => r.Result).Returns(Task.FromResult(result));
 
         _dialogService
-            .Setup(s => s.ShowAsync(
-                typeof(TDialog),
+            .Setup(s => s.ShowAsync<TDialog>(
                 It.IsAny<string>(),
                 It.IsAny<DialogParameters>(),
                 It.IsAny<DialogOptions>()))
@@ -64,7 +63,7 @@ public class TreeNodeDialogServiceTests
     [Fact]
     public async Task ShowActionsDialogAsync_Canceled_ReturnsNull()
     {
-        SetupExDialogResult<TreeNodeActionsDialog<UnitTree>>(DialogResult.Cancel());
+        SetupDialogResult<TreeNodeActionsDialog<UnitTree>>(DialogResult.Cancel());
 
         var result = await _sut.ShowActionsDialogAsync(MakeTemplate("1"));
 
@@ -79,7 +78,7 @@ public class TreeNodeDialogServiceTests
             Action = NodeAction.Edit,
             Node = MakeNode("1"),
         };
-        SetupExDialogResult<TreeNodeActionsDialog<UnitTree>>(DialogResult.Ok(expected));
+        SetupDialogResult<TreeNodeActionsDialog<UnitTree>>(DialogResult.Ok(expected));
 
         var result = await _sut.ShowActionsDialogAsync(MakeTemplate("1"));
 
@@ -95,7 +94,7 @@ public class TreeNodeDialogServiceTests
     [Fact]
     public async Task ShowCreateDialogAsync_Canceled_ReturnsNull()
     {
-        SetupExDialogResult<TreeNodeCreateDialog<UnitTree>>(DialogResult.Cancel());
+        SetupDialogResult<TreeNodeCreateDialog<UnitTree>>(DialogResult.Cancel());
 
         var result = await _sut.ShowCreateDialogAsync();
 
@@ -105,7 +104,7 @@ public class TreeNodeDialogServiceTests
     [Fact]
     public async Task ShowCreateDialogAsync_ReturnsNode()
     {
-        SetupExDialogResult<TreeNodeCreateDialog<UnitTree>>(
+        SetupDialogResult<TreeNodeCreateDialog<UnitTree>>(
             DialogResult.Ok(MakeNode("new-1")));
 
         var result = await _sut.ShowCreateDialogAsync();
@@ -121,7 +120,7 @@ public class TreeNodeDialogServiceTests
     [Fact]
     public async Task ShowEditDialogAsync_Canceled_ReturnsNull()
     {
-        SetupExDialogResult<TreeNodeEditDialog<UnitTree>>(DialogResult.Cancel());
+        SetupDialogResult<TreeNodeEditDialog<UnitTree>>(DialogResult.Cancel());
 
         var result = await _sut.ShowEditDialogAsync(MakeTemplate("1"));
 
@@ -131,7 +130,7 @@ public class TreeNodeDialogServiceTests
     [Fact]
     public async Task ShowEditDialogAsync_ReturnsNode()
     {
-        SetupExDialogResult<TreeNodeEditDialog<UnitTree>>(
+        SetupDialogResult<TreeNodeEditDialog<UnitTree>>(
             DialogResult.Ok(MakeNode("1")));
 
         var result = await _sut.ShowEditDialogAsync(MakeTemplate("1"));
@@ -147,7 +146,7 @@ public class TreeNodeDialogServiceTests
     [Fact]
     public async Task ShowViewDialogAsync_Ok_ReturnsTrue()
     {
-        SetupExDialogResult<TreeNodeViewDialog<UnitTree>>(DialogResult.Ok(true));
+        SetupDialogResult<TreeNodeViewDialog<UnitTree>>(DialogResult.Ok(true));
 
         var result = await _sut.ShowViewDialogAsync(MakeNode("1"));
 
@@ -157,7 +156,7 @@ public class TreeNodeDialogServiceTests
     [Fact]
     public async Task ShowViewDialogAsync_Canceled_ReturnsFalse()
     {
-        SetupExDialogResult<TreeNodeViewDialog<UnitTree>>(DialogResult.Cancel());
+        SetupDialogResult<TreeNodeViewDialog<UnitTree>>(DialogResult.Cancel());
 
         var result = await _sut.ShowViewDialogAsync(MakeNode("1"));
 
@@ -171,7 +170,7 @@ public class TreeNodeDialogServiceTests
     [Fact]
     public async Task ShowSortDialogAsync_Canceled_ReturnsNull()
     {
-        SetupExDialogResult<TreeNodeSortDialog<UnitTree>>(DialogResult.Cancel());
+        SetupDialogResult<TreeNodeSortDialog<UnitTree>>(DialogResult.Cancel());
 
         var result = await _sut.ShowSortDialogAsync(
             new TreeNodeItem<UnitTree> { Value = MakeNode("1") });
@@ -183,7 +182,7 @@ public class TreeNodeDialogServiceTests
     public async Task ShowSortDialogAsync_ReturnsSortedList()
     {
         var sorted = new List<UnitTree> { MakeNode("2"), MakeNode("1") };
-        SetupExDialogResult<TreeNodeSortDialog<UnitTree>>(DialogResult.Ok(sorted));
+        SetupDialogResult<TreeNodeSortDialog<UnitTree>>(DialogResult.Ok(sorted));
 
         var result = await _sut.ShowSortDialogAsync(
             new TreeNodeItem<UnitTree> { Value = MakeNode("1") });
@@ -198,20 +197,9 @@ public class TreeNodeDialogServiceTests
     // ============================================================
 
     [Fact]
-    public async Task ShowDialogPageAsync_Ok_ReturnsNode()
-    {
-        SetupExDialogResult<TreeDialogPageSky<UnitTree>>(
-            DialogResult.Ok(MakeNode("reg-1")));
-
-        var result = await _sut.ShowDialogPageAsync();
-
-        Assert.Equal("reg-1", result?.Id);
-    }
-
-    [Fact]
     public async Task ShowTreeSelectDialogAsync_Ok_ReturnsNode()
     {
-        SetupExDialogResult<TreeNodePickDialog<UnitTree>>(
+        SetupDialogResult<TreeNodePickDialog<UnitTree>>(
             DialogResult.Ok(MakeNode("pick-1")));
 
         var result = await _sut.ShowTreeSelectDialogAsync();
@@ -234,7 +222,7 @@ public class TreeNodeDialogServiceTests
             }
         };
         // 选中的节点 Id 与当前 ParentId 相同 → 无变化
-        SetupExDialogResult<TreeNodeParentSelectDialog<UnitTree>>(
+        SetupDialogResult<TreeNodeParentSelectDialog<UnitTree>>(
             DialogResult.Ok(MakeNode("parent-1")));
 
         var result = await _sut.ShowParentSelectDialogAsync(node);
@@ -249,7 +237,7 @@ public class TreeNodeDialogServiceTests
     [Fact]
     public async Task ExecuteNodeOperationAsync_Canceled_ReturnsNull()
     {
-        SetupExDialogResult<TreeNodeActionsDialog<UnitTree>>(DialogResult.Cancel());
+        SetupDialogResult<TreeNodeActionsDialog<UnitTree>>(DialogResult.Cancel());
 
         var result = await _sut.ExecuteNodeOperationAsync(MakeTemplate("1"));
 
@@ -264,7 +252,7 @@ public class TreeNodeDialogServiceTests
             Action = NodeAction.Delete,
             Node = MakeNode("1"),
         };
-        SetupExDialogResult<TreeNodeActionsDialog<UnitTree>>(DialogResult.Ok(actionResult));
+        SetupDialogResult<TreeNodeActionsDialog<UnitTree>>(DialogResult.Ok(actionResult));
 
         var result = await _sut.ExecuteNodeOperationAsync(MakeTemplate("1"));
 

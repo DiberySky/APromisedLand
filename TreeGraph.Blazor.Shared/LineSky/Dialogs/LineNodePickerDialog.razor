@@ -1,5 +1,5 @@
 @* LineNodePickerDialog.razor — 线路节点选择器（名称模糊搜索 + 服务端分页，单选）
-   打开方式：IDialogService.ShowExAsync<LineNodePickerDialog>；
+   打开方式：IDialogService.ShowAsync<LineNodePickerDialog>；
    单击结果行即选中并确认，返回 DialogResult.Ok(LineNodeDto)；取消返回 null。
    工具栏线路下拉：列出全部线路，切换即重新过滤节点（始终定位到某条具体线路）。
    注意：Lines（线路列表）必须由调用方预加载传入——MudDialog 标题栏内容在首渲后
@@ -12,7 +12,7 @@
 @inject LineNodeManageApiClient NodeApi
 @inject ISnackbar Snackbar
 
-<DialogSky Title="@Title"
+<DialogShell Title="@Title"
            CancelButtonVisible="true">
     <ToolBarContent>
         @* 线路下拉：列出全部线路，切换即重新过滤节点表 *@
@@ -47,7 +47,7 @@
                   Elevation="0"
                   RowsPerPage="30"
                   LoadingProgressColor="Color.Primary"
-                  Style="max-height: 56vh; overflow-y: auto; background-color: #000000;">
+                  Style="max-height: 56vh; overflow-y: auto; background-color: #000000;" Breakpoint="Breakpoint.None">
             <HeaderContent>
                 <MudTh>名称</MudTh>
                 <MudTh>线路</MudTh>
@@ -67,7 +67,7 @@
             </PagerContent>
         </MudTable>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

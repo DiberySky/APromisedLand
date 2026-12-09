@@ -3,7 +3,7 @@
 @namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.FieldRenderers
 
-<DialogSky Title="@(DisplayName ?? "组织架构")"
+<DialogShell Title="@(DisplayName ?? "组织架构")"
            SubmitButtonVisible="@(!ReadOnly)"
            SubmitButtonText="保存"
            SubmitButtonDisabled="@_submitting"
@@ -22,7 +22,7 @@
                                   ReadOnly="@ReadOnly" />
         </div>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

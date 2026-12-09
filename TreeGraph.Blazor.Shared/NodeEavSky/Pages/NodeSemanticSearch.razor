@@ -28,7 +28,7 @@
 @inject SpaceApiClient SpaceApi
 @inject ILogger<NodeSemanticSearch> Logger
 @inject IDialogService DialogService
-@inject BlazorService BlazorService
+@inject NavigationManager Nav
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
@@ -250,12 +250,11 @@
     private bool _spaceHasLines;
 
     /// <summary>空间节点内容/设置对话框选项（顶部居中，可最大化）。</summary>
-    private static readonly DialogOptionsEx SpaceNodeDialogOptions = new()
+    private static readonly DialogOptions SpaceNodeDialogOptions = new()
     {
         Position = DialogPosition.TopCenter,
         MaxWidth = MaxWidth.Small,
         FullWidth = true,
-        MaximizeButton = true,
         BackdropClick = false
     };
 
@@ -299,82 +298,49 @@
     // ═══════════════════════════════════════════════════════
 
     /// <summary>打开所选空间的树：单位/类型/知识空间走各自树对话框，其余走空间树。</summary>
-    private async Task OpenSelectedSpaceTreeAsync()
+    private Task OpenSelectedSpaceTreeAsync()
     {
-        if (_selectedSpace is not { } space) return;
+        if (_selectedSpace is not { } space) return Task.CompletedTask;
 
         switch (space.Type)
         {
             case "Unit":
-                await BlazorService.ShowUnitTreeDialogPageAsync();
+                Nav.NavigateTo(TreeRoutes.Build<UnitTree>(null, CurrentBack));
                 break;
             case "Type":
-                await BlazorService.ShowCategoryTreeDialogPageAsync();
+                Nav.NavigateTo(TreeRoutes.Build<CategoryTree>(null, CurrentBack));
                 break;
             case "Knowledge":
-                await BlazorService.ShowKnowledgeTreeDialogPageAsync();
+                Nav.NavigateTo(TreeRoutes.Build<KnowledgeTree>(null, CurrentBack));
                 break;
             default:
-            {
-                var parameters = new DialogParameters<SpaceTreeDialogPage>
-                {
-                    { x => x.RootId, space.Id },
-                    { x => x.SpaceName, space.Name },
-                };
-                var options = new DialogOptionsEx
-                {
-                    Position = DialogPosition.TopCenter,
-                    MaxWidth = MaxWidth.Small,
-                    FullWidth = true,
-                    MaximizeButton = true,
-                    BackdropClick = false
-                };
-                await DialogService.ShowExAsync<SpaceTreeDialogPage>(string.Empty, parameters, options);
+                // 空间树走工作区路由，与空间列表/维护面板保持同一入口。
+                Nav.NavigateTo(
+                    $"/spaces/{Uri.EscapeDataString(space.Id)}/tree?back={Uri.EscapeDataString(CurrentBack)}");
                 break;
-            }
         }
+
+        return Task.CompletedTask;
     }
 
-    /// <summary>打开所选空间的空间节点列表对话框。</summary>
-    private async Task OpenSelectedSpaceNodesAsync()
+    /// <summary>进入所选空间的空间节点工作区路由。</summary>
+    private Task OpenSelectedSpaceNodesAsync()
     {
-        if (_selectedSpace is not { } space) return;
+        if (_selectedSpace is not { } space) return Task.CompletedTask;
 
-        var parameters = new DialogParameters<SpaceNodesDialog>
-        {
-            { x => x.SpaceId, space.Id },
-            { x => x.SpaceName, space.Name },
-        };
-        var options = new DialogOptionsEx
-        {
-            Position = DialogPosition.TopCenter,
-            MaxWidth = MaxWidth.Small,
-            FullWidth = true,
-            MaximizeButton = true,
-            BackdropClick = false
-        };
-        await DialogService.ShowExAsync<SpaceNodesDialog>("空间节点", parameters, options);
+        Nav.NavigateTo(
+            $"/spaces/{Uri.EscapeDataString(space.Id)}/nodes?back={Uri.EscapeDataString(CurrentBack)}");
+        return Task.CompletedTask;
     }
 
-    /// <summary>打开所选空间的线路维护对话框。</summary>
-    private async Task OpenSelectedSpaceLinesAsync()
+    /// <summary>进入所选空间的线路工作区路由。</summary>
+    private Task OpenSelectedSpaceLinesAsync()
     {
-        if (_selectedSpace is not { } space) return;
+        if (_selectedSpace is not { } space) return Task.CompletedTask;
 
-        var parameters = new DialogParameters<LinesDialog>
-        {
-            { x => x.SpaceId, space.Id },
-            { x => x.SpaceName, space.Name },
-        };
-        var options = new DialogOptionsEx
-        {
-            Position = DialogPosition.TopCenter,
-            MaxWidth = MaxWidth.Small,
-            FullWidth = true,
-            MaximizeButton = true,
-            BackdropClick = false
-        };
-        await DialogService.ShowExAsync<LinesDialog>("线路", parameters, options);
+        Nav.NavigateTo(
+            $"/spaces/{Uri.EscapeDataString(space.Id)}/lines?back={Uri.EscapeDataString(CurrentBack)}");
+        return Task.CompletedTask;
     }
 
     private async Task DoSearchAsync()
@@ -500,10 +466,9 @@
         var options = new DialogConfig
         {
             MaxWidth = MaxWidth.Small,
-            DragMode = MudDialogDragMode.None, // 本对话框不可移动
         }.ToDialogOptions();
 
-        await DialogService.ShowExAsync<NodeExpandDialog>(
+        await DialogService.ShowAsync<NodeExpandDialog>(
             "AI 综合", parameters, options);
     }
 
@@ -522,22 +487,29 @@
         switch (item.HostType)
         {
             case "SpaceTree":
-                await ShowTreeDialogAsync<SpaceTree>(item.InodeId, SpaceNameOf(item));
+                Nav.NavigateTo(TreeRoutes.Build<SpaceTree>(item.InodeId, CurrentBack));
                 break;
             case "UnitTree":
-                await ShowTreeDialogAsync<UnitTree>(item.InodeId, "");
+                Nav.NavigateTo(TreeRoutes.Build<UnitTree>(item.InodeId, CurrentBack));
                 break;
             case "CategoryTree":
-                await ShowTreeDialogAsync<CategoryTree>(item.InodeId, "");
+                Nav.NavigateTo(TreeRoutes.Build<CategoryTree>(item.InodeId, CurrentBack));
                 break;
             case "KnowledgeTree":
-                await ShowTreeDialogAsync<KnowledgeTree>(item.InodeId, "");
+                Nav.NavigateTo(TreeRoutes.Build<KnowledgeTree>(item.InodeId, CurrentBack));
                 break;
             case "SpaceNode":
-                await ShowSpaceNodesDialogAsync(item);
+                Nav.NavigateTo(
+                    $"/spaces/{Esc(item.RootId)}/nodes"
+                    + $"?focusNodeId={Esc(item.InodeId)}"
+                    + $"&back={Esc(CurrentBack)}");
                 break;
             case "LineNode":
-                await ShowLineNodesDialogAsync(item);
+                Nav.NavigateTo(
+                    $"/lines/{Esc(item.RootId)}/nodes"
+                    + $"?lineName={Esc(item.ParentName)}"
+                    + $"&focusNodeName={Esc(item.NodeName)}"
+                    + $"&back={Esc(CurrentBack)}");
                 break;
             case "Line":
                 await ShowLineContentAsync(item);
@@ -547,6 +519,11 @@
                 break;
         }
     }
+
+    /// <summary>当前页面地址（用于工作区路由的返回）。</summary>
+    private string CurrentBack => "/" + Nav.ToBaseRelativePath(Nav.Uri);
+
+    private static string Esc(string? value) => Uri.EscapeDataString(value ?? string.Empty);
 
     /// <summary>空间节点：打开「节点内容」（只读详情 → 设置修改循环）。</summary>
     private async Task ShowSpaceNodesDialogAsync(SemanticSearchItemDto item)
@@ -589,7 +566,7 @@
                 { x => x.Node, current },
                 { x => x.SpaceName, spaceName },
             };
-            var dialog = await DialogService.ShowExAsync<SpaceNodeDetailDialog>(
+            var dialog = await DialogService.ShowAsync<SpaceNodeDetailDialog>(
                 "节点内容", parameters, SpaceNodeDialogOptions);
             var result = await dialog.Result;
 
@@ -619,7 +596,7 @@
             { x => x.SpaceName, spaceName },
             { x => x.Node, node },
         };
-        var dialog = await DialogService.ShowExAsync<SpaceNodeEditDialog>(
+        var dialog = await DialogService.ShowAsync<SpaceNodeEditDialog>(
             "设置修改", parameters, SpaceNodeDialogOptions);
         var result = await dialog.Result;
 
@@ -653,7 +630,7 @@
     private async Task ShowLineNodesDialogAsync(SemanticSearchItemDto item)
     {
         var outcome = await LineNodeActions.OperateAsync(
-            DialogService, LineNodeApi, item.InodeId, item.ParentName,
+            DialogService, Nav, LineNodeApi, item.InodeId, item.ParentName,
             showLineManage: true);
 
         if (outcome == LineNodeHostOutcome.Deleted)
@@ -707,28 +684,4 @@
         return idx > 0 ? path[..idx] : path;
     }
 
-    private async Task ShowTreeDialogAsync<TItem>(string rootId, string titleToolBar)
-        where TItem : class, ITreeNodeBase<TItem>, new()
-    {
-        var parameters = new DialogParameters<TreeDialogPageSky<TItem>>
-        {
-            { x => x.Title, "树节点" },
-            { x => x.TitleToolBar, titleToolBar },
-            { x => x.RootId, rootId },
-        };
-
-        var options = BlazorService.DialogOptions;
-
-        var dialog = await DialogService.ShowExAsync<TreeDialogPageSky<TItem>>(
-            "树节点", parameters, options);
-
-        var result = await dialog.Result;
-
-        // 用户在树对话框中选择了节点
-        if (result is { Canceled: false, Data: TItem selectedNode })
-        {
-            _error = null;
-            StateHasChanged();
-        }
-    }
 }

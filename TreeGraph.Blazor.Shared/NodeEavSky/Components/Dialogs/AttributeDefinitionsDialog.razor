@@ -7,7 +7,7 @@
 @using TreeGraph.Blazor.Shared.Common
 @using TreeGraph.Blazor.Shared.NodeEavSky.Pages.Metadata
 
-<DialogSky Title="属性定义"
+<DialogShell Title="属性定义"
            SubmitButtonVisible="false"
            CancelButtonVisible="true"
            CancelButtonText="关闭"
@@ -20,7 +20,7 @@
         <Attributes EntityType="@EntityType"
                     OnAttributesChanged="@OnAttributesChanged" />
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

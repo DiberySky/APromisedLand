@@ -1,9 +1,7 @@
 using MudBlazor;
-using MudBlazor.Extensions;
 using TreeGraph.Blazor.Shared.TreeEavSky;
 using TreeGraph.Blazor.Shared.TreeEavSky.Nodes;
 using TreeGraph.Blazor.Shared.TreeEavSky.Contracts;
-using TreeGraph.Blazor.Shared.TreeEavSky.Pages;
 using TreeGraph.Shared.TreeEavSky.Models;
 using TreeGraph.Shared.TreeEavSky.Abstractions;
 
@@ -18,25 +16,6 @@ public class TreeNodeDialogService<TItem>(
     BlazorService blazorService)
     where TItem : class, ITreeNodeBase<TItem>, new()
 {
-    public async Task<TItem?> ShowDialogPageAsync()
-    {
-        var parameters = new DialogParameters<TreeDialogPageSky<TItem>>
-        {
-            { x => x.TitleToolBar, "" },
-            { x => x.Title, "注册" },
-        };
-
-        var options = blazorService.DialogOptions;
-
-        var dialog = await dialogService.ShowExAsync<TreeDialogPageSky<TItem>>("注册", parameters, options);
-
-        var result = await dialog.Result;
-        if (result?.Canceled != false || result.Data is not TItem actionResult)
-            return null;
-
-        return actionResult;
-    }
-
     public async Task<TItem?> ShowTreeSelectDialogAsync()
     {
         var parameters = new DialogParameters<TreeNodePickDialog<TItem>>
@@ -47,7 +26,7 @@ public class TreeNodeDialogService<TItem>(
 
         var options = blazorService.DialogOptions;
 
-        var dialog = await dialogService.ShowExAsync<TreeNodePickDialog<TItem>>("选择节点", parameters, options);
+        var dialog = await dialogService.ShowAsync<TreeNodePickDialog<TItem>>("选择节点", parameters, options);
 
         var result = await dialog.Result;
         if (result?.Canceled != false || result.Data is not TItem actionResult)
@@ -76,7 +55,7 @@ public class TreeNodeDialogService<TItem>(
             MaxWidth = MaxWidth.Small,
         }).ToDialogOptions();
 
-        var dialog = await dialogService.ShowExAsync<TreeNodeActionsDialog<TItem>>("节点内容", parameters, options);
+        var dialog = await dialogService.ShowAsync<TreeNodeActionsDialog<TItem>>("节点内容", parameters, options);
 
         var result = await dialog.Result;
         if (result?.Canceled != false || result.Data is not NodeActionResult<TItem> actionResult)
@@ -103,7 +82,7 @@ public class TreeNodeDialogService<TItem>(
         };
 
         var options = (config ?? new DialogConfig { MaxWidth = MaxWidth.Small }).ToDialogOptions();
-        var dialog = await dialogService.ShowExAsync<TreeNodeViewDialog<TItem>>("节点详情", parameters, options);
+        var dialog = await dialogService.ShowAsync<TreeNodeViewDialog<TItem>>("节点详情", parameters, options);
 
         var result = await dialog.Result;
         return result is { Canceled: false };
@@ -123,7 +102,7 @@ public class TreeNodeDialogService<TItem>(
         };
 
         var options = (config ?? new DialogConfig { MaxWidth = MaxWidth.Small }).ToDialogOptions();
-        var dialog = await dialogService.ShowExAsync<TreeNodeCreateDialog<TItem>>("创建节点", parameters, options);
+        var dialog = await dialogService.ShowAsync<TreeNodeCreateDialog<TItem>>("创建节点", parameters, options);
 
         var result = await dialog.Result;
         if (result?.Canceled != false || result.Data is not TItem formModel)
@@ -148,7 +127,7 @@ public class TreeNodeDialogService<TItem>(
         };
 
         var options = (config ?? new DialogConfig { MaxWidth = MaxWidth.Small }).ToDialogOptions();
-        var dialog = await dialogService.ShowExAsync<TreeNodeEditDialog<TItem>>("编辑节点", parameters, options);
+        var dialog = await dialogService.ShowAsync<TreeNodeEditDialog<TItem>>("编辑节点", parameters, options);
 
         var result = await dialog.Result;
         if (result?.Canceled != false)
@@ -187,7 +166,7 @@ public class TreeNodeDialogService<TItem>(
         };
 
         var options = blazorService.DialogOptions;
-        var dialog = await dialogService.ShowExAsync<TreeNodeParentSelectDialog<TItem>>("选择上级节点", parameters, options);
+        var dialog = await dialogService.ShowAsync<TreeNodeParentSelectDialog<TItem>>("选择上级节点", parameters, options);
 
         var result = await dialog.Result;
         if (result?.Canceled != false || result.Data is not TItem actionResult)
@@ -218,7 +197,7 @@ public class TreeNodeDialogService<TItem>(
             BackdropClick = false
         }).ToDialogOptions();
 
-        var dialog = await dialogService.ShowExAsync<TreeNodeSortDialog<TItem>>(
+        var dialog = await dialogService.ShowAsync<TreeNodeSortDialog<TItem>>(
             "拖拽排序", parameters, options);
 
         var result = await dialog.Result;
@@ -254,95 +233,4 @@ public class TreeNodeDialogService<TItem>(
 
     #endregion
 
-    #region 文件附件
-
-    public async Task<NodeActionResult<TItem>?> ShowTreeFileDialogAsync(
-        DialogConfig? config = null)
-    {
-        var parameters = new DialogParameters();
-
-        var options = (config ?? new DialogConfig
-        {
-            FullScreen = true,
-        }).ToDialogOptions();
-
-        var dialog = await dialogService.ShowExAsync<TreeFileDialogPage<TItem>>("文件附件", parameters, options);
-
-        var result = await dialog.Result;
-        if (result?.Canceled != false || result.Data is not NodeActionResult<TItem> actionResult)
-            return null;
-
-        return actionResult;
-    }
-
-    #endregion
-
-    #region 图片附件
-
-    public async Task<NodeActionResult<TItem>?> ShowTreeImageDialogAsync(
-        DialogConfig? config = null)
-    {
-        var parameters = new DialogParameters();
-
-        var options = (config ?? new DialogConfig
-        {
-            FullScreen = true,
-        }).ToDialogOptions();
-
-        var dialog = await dialogService.ShowExAsync<TreeImageDialogPage<TItem>>("图片附件", parameters, options);
-
-        var result = await dialog.Result;
-        if (result?.Canceled != false || result.Data is not NodeActionResult<TItem> actionResult)
-            return null;
-
-        return actionResult;
-    }
-
-    #endregion
-
-    #region 视频附件
-
-    public async Task<NodeActionResult<TItem>?> ShowTreeVideoDialogAsync(
-        DialogConfig? config = null)
-    {
-        var parameters = new DialogParameters();
-
-        var options = (config ?? new DialogConfig
-        {
-            FullScreen = true,
-        }).ToDialogOptions();
-
-        var dialog = await dialogService.ShowExAsync<TreeVideoDialogPage<TItem>>("视频附件", parameters, options);
-
-        var result = await dialog.Result;
-        if (result?.Canceled != false || result.Data is not NodeActionResult<TItem> actionResult)
-            return null;
-
-        return actionResult;
-    }
-
-    #endregion
-
-    #region 位置附件
-
-    public async Task<NodeActionResult<TItem>?> ShowTreeLocationDialogAsync(
-        DialogConfig? config = null)
-    {
-        var parameters = new DialogParameters();
-
-        var options = (config ?? new DialogConfig
-        {
-            FullScreen = true,
-        }).ToDialogOptions();
-
-        var dialog = await dialogService.ShowExAsync<TreeLocationDialogPage<TItem>>("位置附件", parameters, options);
-
-        var result = await dialog.Result;
-        if (result?.Canceled != false || result.Data is not NodeActionResult<TItem> actionResult)
-            return null;
-
-        return actionResult;
-    }
-
-    #endregion
 }

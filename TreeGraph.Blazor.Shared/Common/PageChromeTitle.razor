@@ -1,0 +1,16 @@
+@* PageChromeTitle.razor — 把页面标题登记到宿主唯一顶栏（MainLayout）。
+   用于不使用 PageSky 的普通页面，替代正文里的大号标题，避免「应用名 + 页面名」两层标题。
+   页面销毁时只清除自己登记的标题。 *@
+@namespace TreeGraph.Blazor.Shared.Common
+@implements IDisposable
+
+@code {
+    [CascadingParameter] private PageChromeState? Chrome { get; set; }
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    protected override void OnParametersSet()
+        => Chrome?.Update(this, Title, showBack: false, backHandler: null, actions: null);
+
+    public void Dispose() => Chrome?.Clear(this);
+}

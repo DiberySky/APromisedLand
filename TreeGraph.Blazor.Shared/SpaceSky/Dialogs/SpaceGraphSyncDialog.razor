@@ -9,7 +9,7 @@
 @implements IDisposable
 @inject EavApiClient EavApi
 
-<DialogSky Title="@($"图同步 · {Space.Name}")"
+<DialogShell Title="@($"图同步 · {Space.Name}")"
            CancelButtonVisible="true" CancelButtonText="关闭"
            SubmitButtonVisible="true" SubmitButtonText="@_submitText"
            SubmitButtonColor="Color.Info"
@@ -67,7 +67,7 @@
             <MudText Typo="Typo.body2" Color="Color.Error">@_error</MudText>
         }
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     /// <summary>目标空间。</summary>

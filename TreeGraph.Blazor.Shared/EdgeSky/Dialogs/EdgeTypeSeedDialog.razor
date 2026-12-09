@@ -5,7 +5,7 @@
 @using TreeGraph.Shared.EdgeSky
 @using TreeGraph.Shared.EdgeSky.Dtos
 
-<DialogSky Title="预置关系"
+<DialogShell Title="预置关系"
            SubmitButtonVisible="true"
            SubmitButtonText="创建"
            OnSubmitClick="Submit">
@@ -40,7 +40,7 @@
             </div>
         }
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;

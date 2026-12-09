@@ -1,0 +1,79 @@
+/* dialogs.css — DialogShell 形态样式
+   仅作用于 .tg-dialog-sheet（手机短表单的底部 Sheet），
+   桌面/平板卡片与全屏形态不受影响，保证 Windows / WASM 桌面外观零变化。 */
+
+.tg-dialog-sheet {
+    /* 固定贴底：不受 MudDialog 容器内边距/对齐方式影响 */
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    top: auto !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 16px 16px 0 0 !important;
+    max-height: 92dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* 顶部拖拽把手（视觉提示；实际关闭由返回键/取消按钮完成） */
+.tg-dialog-sheet::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 36px;
+    height: 4px;
+    margin: 8px auto 0;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.35);
+}
+
+.tg-dialog-sheet .mud-dialog-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px 16px 0;
+}
+
+.tg-dialog-sheet .mud-dialog-actions {
+    flex: 0 0 auto;
+    padding: 8px 16px calc(12px + env(safe-area-inset-bottom));
+}
+
+/* 全屏预览：内容区纵向弹性，正文占满剩余高度（不再依赖 100vh - 魔法数） */
+.tg-preview-content {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.tg-preview-body {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 60dvh;
+    min-width: 0;
+}
+
+.tg-preview-body > pre {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.tg-preview-body > img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    margin: auto;
+}
+
+.tg-preview-body > iframe {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}

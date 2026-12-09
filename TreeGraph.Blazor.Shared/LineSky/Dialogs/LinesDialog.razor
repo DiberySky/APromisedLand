@@ -1,20 +1,27 @@
-@* LinesDialog.razor — 线路管理对话框（图空间级资源）。
-   打开参数 SpaceId/SpaceName：整个维护作用于该空间，不再有空间列。
-   列表 + 新建/编辑/删除 + 线路节点/线路结构/向量刷新入口。 *@
+@* LinesDialog.razor — 线路工作区路由页：/spaces/{SpaceId}/lines?focusLineId=&back=
+   列表 + 新建/编辑/删除 + 线路节点/线路结构/向量刷新入口。
+   空间名由 SpaceId 自取，直链与刷新均可用。 *@
+@page "/spaces/{SpaceId}/lines"
 @namespace TreeGraph.Blazor.Shared.LineSky.Dialogs
 @using TreeGraph.Blazor.Shared.LineSky
 @using TreeGraph.Blazor.Shared.LineSky.Components
 @using TreeGraph.Blazor.Shared.LineSky.Services
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
+@using TreeGraph.Blazor.Shared.SpaceSky.Services
 @inject LineManageApiClient Api
+@inject SpaceApiClient SpaceApi
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
+@inject NavigationManager Nav
 
-<DialogSky Title="线路"
-           SubmitButtonVisible="false">
-    <ToolBarContent>
-        <MudText Typo="Typo.subtitle1" Color="Color.Info">@(SpaceName ?? SpaceId)</MudText>
-    </ToolBarContent>
+<PageTitle>线路</PageTitle>
+
+<DialogShell Title="@TitleText"
+             Presentation="DialogPresentation.Route"
+             BackPage="@(SafeBackUrl ?? "/spaces")"
+             SubmitButtonVisible="false"
+             CancelButtonVisible="true"
+             CancelButtonText="关闭">
     <ToolBarRightContent>
         @* 名称模糊搜索（客户端过滤） *@
         <LineSearchField Placeholder="搜索线路名称" Width="230px" @bind-Value="_query" OnSearch="OnSearchAsync" />
@@ -23,7 +30,7 @@
         @* 表格始终渲染：空态走 NoRecordsContent（EmptyStateSky），
            表头操作列的新建 + 按钮在空态时同样可用 *@
         <MudTable Items="FilteredLines" Hover="true" Bordered="true" Dense="true"
-                  Loading="@_loading" LoadingProgressColor="Color.Primary">
+                  Loading="@_loading" LoadingProgressColor="Color.Primary" Breakpoint="Breakpoint.None">
             <HeaderContent>
                 <MudTh>名称</MudTh>
                 <MudTh>描述</MudTh>
@@ -67,11 +74,11 @@
                                    title="查看线路" />
                 </MudTd>
                 <MudTd Style="white-space: nowrap; text-align: center;">
-                    @* 详情：打开该线路的 LineNode 维护对话框 *@
+                    @* 详情：进入该线路的 LineNode 维护工作区 *@
                     <MudIconButton Icon="@Icons.Material.Outlined.Route"
                                    Color="Color.Success"
                                    Size="Size.Small"
-                                   OnClick="@(async () => await OpenLineNodesAsync(context))"
+                                   OnClick="@(() => OpenLineNodes(context))"
                                    title="详情" />
                 </MudTd>
             </RowTemplate>
@@ -85,20 +92,21 @@
             </NoRecordsContent>
         </MudTable>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-
-    /// <summary>打开参数：目标图空间 Id（整个维护作用于该空间）。</summary>
+    /// <summary>路由参数：目标图空间 Id（整个维护作用于该空间）。</summary>
     [Parameter] public string SpaceId { get; set; } = string.Empty;
 
-    /// <summary>打开参数：目标图空间显示名（仅标题展示用；缺省回退显示 Id）。</summary>
-    [Parameter] public string? SpaceName { get; set; }
+    /// <summary>返回地址（仅接受站内相对路径）。</summary>
+    [SupplyParameterFromQuery(Name = "back")] public string? BackUrl { get; set; }
 
     /// <summary>定位线路 Id（语义搜索跳转）：首次加载后按该线路名称收敛列表。</summary>
-    [Parameter] public string? FocusLineId { get; set; }
+    [SupplyParameterFromQuery(Name = "focusLineId")] public string? FocusLineId { get; set; }
 
+    private string? SafeBackUrl => TreeRoutes.SafeBack(BackUrl);
+
+    private string? _spaceName;
     private IReadOnlyList<LineDto>? _lines;
     private bool _loading;
 
@@ -107,6 +115,9 @@
 
     /// <summary>搜索关键字（按线路名称模糊匹配，客户端过滤）。</summary>
     private string? _query;
+
+    private string TitleText =>
+        string.IsNullOrEmpty(_spaceName) ? "线路" : $"线路 · {_spaceName}";
 
     /// <summary>按名称模糊过滤后的线路列表。</summary>
     private IReadOnlyList<LineDto> FilteredLines =>
@@ -127,7 +138,24 @@
         FullWidth = true
     };
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSpaceNameAsync();
+        await LoadAsync();
+    }
+
+    /// <summary>直链进入时自取空间名（取不到则回退显示 Id）。</summary>
+    private async Task LoadSpaceNameAsync()
+    {
+        try
+        {
+            _spaceName = (await SpaceApi.GetByIdAsync(SpaceId))?.Name;
+        }
+        catch
+        {
+            // 名称仅用于标题展示，失败不阻断列表
+        }
+    }
 
     private async Task LoadAsync()
     {
@@ -158,11 +186,11 @@
 
     private async Task OpenCreateAsync()
     {
-        // 打开参数 space 透传：新建作用于当前对话框所在空间（对话框内只读展示）
+        // 打开参数 space 透传：新建作用于当前路由所在空间（对话框内只读展示）
         var parameters = new DialogParameters<LineCreateDialog>
         {
             { x => x.SpaceId, SpaceId },
-            { x => x.SpaceName, SpaceName }
+            { x => x.SpaceName, _spaceName }
         };
         var dialog = await DialogService.ShowAsync<LineCreateDialog>(
             string.Empty, parameters, DialogOptions);
@@ -175,7 +203,7 @@
     /// <summary>查看：只读「线路内容」宿主，「设置修改」在其内部进入编辑并循环重开。</summary>
     private async Task OpenViewAsync(LineDto line)
     {
-        if (await LineActions.OperateAsync(DialogService, Api, line.Id, SpaceName, Snackbar))
+        if (await LineActions.OperateAsync(DialogService, Api, line.Id, _spaceName, Snackbar))
             await LoadAsync();
     }
 
@@ -209,28 +237,14 @@
             await LoadAsync();
     }
 
-    /// <summary>
-    /// 打开该线路的节点维护对话框（线路由 LineNode 串联而成）。
-    /// 节点 CRUD 在对话框内完成，不回刷本列表（线路实体本身未变更）。
-    /// </summary>
-    private async Task OpenLineNodesAsync(LineDto line)
+    /// <summary>进入该线路的节点维护工作区路由（线路由 LineNode 串联而成）。</summary>
+    private void OpenLineNodes(LineDto line)
     {
-        var parameters = new DialogParameters<LineNodeManageDialog>
-        {
-            { x => x.LineId, line.Id },
-            { x => x.LineName, line.Name }
-        };
-        var options = new DialogOptionsEx
-        {
-            MaxWidth = MaxWidth.Small,
-            FullWidth = true,
-            Position = DialogPosition.TopCenter,
-            MaximizeButton = true,
-            BackdropClick = false
-        };
-
-        await DialogService.ShowExAsync<LineNodeManageDialog>(
-            "线路节点", parameters, options);
+        var back = "/" + Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.NavigateTo(
+            $"/lines/{Uri.EscapeDataString(line.Id)}/nodes"
+            + $"?lineName={Uri.EscapeDataString(line.Name)}"
+            + $"&back={Uri.EscapeDataString(back)}");
     }
 
     /// <summary>
@@ -242,15 +256,14 @@
         {
             { x => x.Line, line }
         };
-        var options = new DialogOptionsEx
+        var options = new DialogOptions
         {
             Position = DialogPosition.TopCenter,
             MaxWidth = MaxWidth.Small,
             FullWidth = true,
-            MaximizeButton = true,
             BackdropClick = false
         };
-        await DialogService.ShowExAsync<LineVectorRefreshDialog>(
+        await DialogService.ShowAsync<LineVectorRefreshDialog>(
             "向量刷新", parameters, options);
     }
 }

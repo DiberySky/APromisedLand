@@ -1,4 +1,4 @@
-@* LineCreateDialog.razor — 新建线路（DialogSky 外壳，与 SpaceCreateDialog 风格一致）。
+@* LineCreateDialog.razor — 新建线路（DialogShell 外壳，与 SpaceCreateDialog 风格一致）。
    线路为图空间级资源：创建时必须指定所属空间（创建后不可变更）。
    打开参数 SpaceId（必传）/ SpaceName（可选，仅展示）。 *@
 @using TreeGraph.Blazor.Shared.LineSky
@@ -6,7 +6,7 @@
 @inject LineManageApiClient Api
 @inject ISnackbar Snackbar
 
-<DialogSky Title="新建线路"
+<DialogShell Title="新建线路"
            SubmitButtonVisible="true"
            SubmitButtonText="@(_submitting ? "创建中..." : "创建")"
            SubmitButtonDisabled="@_submitting"
@@ -24,7 +24,7 @@
                       Variant="Variant.Outlined"
                       Lines="3" />
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

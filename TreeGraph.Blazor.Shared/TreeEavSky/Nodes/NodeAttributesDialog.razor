@@ -6,7 +6,7 @@
 
 @inject IDialogService DialogService
 
-<DialogSky Title="@_title"
+<DialogShell Title="@_title"
            SubmitButtonVisible="true"
            CancelButtonVisible="true"
            SubmitButtonText="保存属性"
@@ -29,7 +29,7 @@
                                    AllowManage="true" />
         </MudContainer>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
@@ -72,16 +72,15 @@
             { x => x.OnAttributesChanged, EventCallback.Factory.Create(this, RefreshAttributesAsync) }
         };
 
-        var options = new DialogOptionsEx
+        var options = new DialogOptions
         {
             Position = DialogPosition.TopCenter,
             MaxWidth = MaxWidth.Large,
             FullWidth = true,
-            MaximizeButton = true,
             BackdropClick = false
         };
 
-        var dialog = await DialogService.ShowExAsync<AttributesManageDialog>(
+        var dialog = await DialogService.ShowAsync<AttributesManageDialog>(
             string.Empty, parameters, options);
         await dialog.Result;
 

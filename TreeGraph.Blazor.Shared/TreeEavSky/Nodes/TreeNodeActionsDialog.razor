@@ -22,7 +22,7 @@
     }
 </style>
 
-<DialogSky Title="节点内容">
+<DialogShell Title="节点内容">
     <ToolBarContent>
         @if (IsBoot)
         {
@@ -165,7 +165,7 @@
             }
         }
     </DialogLeftActions>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
@@ -174,7 +174,7 @@
     [Inject] private ITreeClientService<TItem> ClientService { get; set; } = default!;
 
     [Inject] private IDialogService DialogService { get; set; } = default!;
-    [Inject] private BlazorService BlazorService { get; set; } = default!;
+    [Inject] private NavigationManager Nav { get; set; } = default!;
 
     [Parameter] public required NodeTemplate<TItem> NodeTemplate { get; set; }
     [Parameter] public TItem? ParentNode { get; set; }
@@ -225,30 +225,22 @@
         var options = new DialogConfig
         {
             MaxWidth = MaxWidth.Small,
-            DragMode = MudDialogDragMode.None, // 本对话框不可移动
         }.ToDialogOptions();
 
-        await DialogService.ShowExAsync<NodeExpandDialog>("AI 综合", parameters, options);
+        await DialogService.ShowAsync<NodeExpandDialog>("AI 综合", parameters, options);
     }
 
-    /// <summary>以指定节点为根打开树对话框页。</summary>
-    private async Task ShowSubTreeDialogAsync(TreeNodeItem<TItem> node)
+    /// <summary>以指定节点为根进入树工作区路由（返回时回到当前树页）。</summary>
+    private Task ShowSubTreeDialogAsync(TreeNodeItem<TItem> node)
     {
-        if (node.Value == null) return;
+        if (node.Value == null) return Task.CompletedTask;
 
-        var parameters = new DialogParameters<TreeDialogPageSky<TItem>>
-        {
-            { x => x.Title, ClientService.Title },
-            { x => x.TitleToolBar, node.Value.Parent?.Name ?? ParentNode?.Name ?? node.Value.Name },
-            { x => x.RootId, node.Value.Id },
-            { x => x.EditTemplate, NodeTemplate.EditTemplate },
-            { x => x.ActionTemplate, NodeTemplate.ActionTemplate },
-        };
+        // 先关闭节点内容宿主，避免路由切换后对话框仍浮在新页面上。
+        MudDialog?.Close(DialogResult.Cancel());
 
-        var dialog = await DialogService.ShowExAsync<TreeDialogPageSky<TItem>>(
-            ClientService.Title, parameters, BlazorService.DialogOptions);
-
-        await dialog.Result;
+        var back = "/" + Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.NavigateTo(TreeRoutes.Build<TItem>(node.Value.Id, back));
+        return Task.CompletedTask;
     }
 
     private void OnEdit() => CloseWithAction(NodeAction.Edit);

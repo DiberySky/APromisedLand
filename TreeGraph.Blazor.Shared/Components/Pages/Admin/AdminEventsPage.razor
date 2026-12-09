@@ -1,4 +1,5 @@
 @page "/admin/events"
+@using TreeGraph.Blazor.Shared.Common
 @attribute [Authorize(Policy = IdentityConstants.AdminOnlyPolicy)]
 @using Microsoft.AspNetCore.Authorization
 @using MudBlazor
@@ -9,7 +10,7 @@
 
 <PageTitle>事件</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">事件</MudText>
+<PageChromeTitle Title="事件" />
 
 <MudTabs Elevation="0">
     <MudTabPanel Text="管理事件">
@@ -24,7 +25,7 @@
                 <MudItem xs="12" sm="2"><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@_adminLoading" OnClick="LoadAdminAsync">查询</MudButton></MudItem>
             </MudGrid>
         </MudPaper>
-        <MudTable T="AdminEventEntry" Items="_adminEvents" Dense="true" Hover="true" Loading="_adminLoading">
+        <MudTable T="AdminEventEntry" Items="_adminEvents" Dense="true" Hover="true" Loading="_adminLoading" Breakpoint="Breakpoint.None">
             <HeaderContent>
                 <MudTh>时间</MudTh><MudTh>操作</MudTh><MudTh>资源路径</MudTh><MudTh>资源类型</MudTh><MudTh>ClientId</MudTh><MudTh>UserId</MudTh><MudTh>结果</MudTh>
             </HeaderContent>
@@ -55,7 +56,7 @@
                 <MudItem xs="12" sm="2"><MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@_loginLoading" OnClick="LoadLoginAsync">查询</MudButton></MudItem>
             </MudGrid>
         </MudPaper>
-        <MudTable T="LoginEventEntry" Items="_loginEvents" Dense="true" Hover="true" Loading="_loginLoading">
+        <MudTable T="LoginEventEntry" Items="_loginEvents" Dense="true" Hover="true" Loading="_loginLoading" Breakpoint="Breakpoint.None">
             <HeaderContent>
                 <MudTh>时间</MudTh><MudTh>类型</MudTh><MudTh>ClientId</MudTh><MudTh>UserId</MudTh><MudTh>SessionId</MudTh><MudTh>IP</MudTh><MudTh>结果</MudTh>
             </HeaderContent>

@@ -8,13 +8,12 @@
 @using TreeGraph.Shared.NodeEavSky.Dtos
 @implements IDisposable
 
-<DialogSky Title="@Title"
+<DialogShell Title="@Title"
            CancelButtonVisible="true" CancelButtonText="关闭"
            SubmitButtonVisible="true" SubmitButtonText="@_submitText"
            SubmitButtonDisabled="_running"
            OnSubmitClick="@RefreshAsync">
-    @* 状态文字不放 ToolBarContent：MudBlazor.Extensions 宿主在标题区注入 header-actions 后，
-       Blazor 对标题区的后续更新会打到游离节点（状态冻结在初始渲染值）；内容区更新可靠 *@
+    @* 状态文字放在正文而不是 ToolBarContent：内容区随对账状态持续刷新，标题栏保持稳定 *@
     <DialogContent>
         <MudPaper Class="pa-4" Elevation="0" Outlined="true">
             <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-2">@StatusText</MudText>
@@ -82,7 +81,7 @@
             }
         </MudPaper>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

@@ -2,7 +2,7 @@
 @using TreeGraph.Blazor.Shared.Common
 @namespace TreeGraph.Blazor.Shared.NodeEavSky.Pages.Inodes
 
-<DialogSky Title="@Title"
+<DialogShell Title="@Title"
            SubmitButtonVisible="true"
            SubmitButtonText="@SubmitText"
            OnSubmitClick="Submit">
@@ -15,7 +15,7 @@
                       MaxLength="200"
                       HelperText="@HelperText" />
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

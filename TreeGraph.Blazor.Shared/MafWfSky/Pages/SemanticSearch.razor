@@ -6,7 +6,6 @@
 @inject MafWfSseReader SseReader
 @inject NavigationManager Nav
 @inject IDialogService DialogService
-@inject BlazorService BlazorService
 @inject ILogger<SemanticSearch> Logger
 
 <PageSky Title="语义搜索"
@@ -324,110 +323,51 @@
     // 树对话框
     // ═══════════════════════════════════════════════════════
 
-    private async Task OpenTreeDialogAsync(SemanticSearchItemDto item)
+    private Task OpenTreeDialogAsync(SemanticSearchItemDto item)
     {
         if (string.IsNullOrEmpty(item.RootId))
         {
             _lastReply = "该节点没有根节点信息，无法打开树视图";
-            return;
+            return Task.CompletedTask;
         }
 
         switch (item.HostType)
         {
             case "SpaceTree":
-                await ShowTreeDialogAsync<SpaceTree>(item.RootId);
+                Nav.NavigateTo(TreeRoutes.Build<SpaceTree>(item.RootId, CurrentBack));
                 break;
             case "UnitTree":
-                await ShowTreeDialogAsync<UnitTree>(item.RootId);
+                Nav.NavigateTo(TreeRoutes.Build<UnitTree>(item.RootId, CurrentBack));
                 break;
             case "CategoryTree":
-                await ShowTreeDialogAsync<CategoryTree>(item.RootId);
+                Nav.NavigateTo(TreeRoutes.Build<CategoryTree>(item.RootId, CurrentBack));
                 break;
             case "KnowledgeTree":
-                await ShowTreeDialogAsync<KnowledgeTree>(item.RootId);
+                Nav.NavigateTo(TreeRoutes.Build<KnowledgeTree>(item.RootId, CurrentBack));
                 break;
             case "SpaceNode":
-                await ShowSpaceNodesDialogAsync(item);
+                Nav.NavigateTo(
+                    $"/spaces/{Esc(item.RootId)}/nodes"
+                    + $"?focusNodeId={Esc(item.InodeId)}"
+                    + $"&back={Esc(CurrentBack)}");
                 break;
             case "LineNode":
-                await ShowLineNodesDialogAsync(item);
+                Nav.NavigateTo(
+                    $"/lines/{Esc(item.RootId)}/nodes"
+                    + $"?lineName={Esc(item.ParentName)}"
+                    + $"&focusNodeName={Esc(item.NodeName)}"
+                    + $"&back={Esc(CurrentBack)}");
                 break;
             default:
                 _lastReply = $"未知的节点类型：{item.HostType}";
                 break;
         }
+
+        return Task.CompletedTask;
     }
 
-    /// <summary>空间节点：打开所属空间的空间节点对话框并定位该节点。</summary>
-    private async Task ShowSpaceNodesDialogAsync(SemanticSearchItemDto item)
-    {
-        var parameters = new DialogParameters<SpaceNodesDialog>
-        {
-            { x => x.SpaceId, item.RootId ?? "" },
-            { x => x.SpaceName, item.ParentName },
-            { x => x.FocusNodeId, item.InodeId },
-        };
+    /// <summary>当前页面地址（用于工作区路由的返回）。</summary>
+    private string CurrentBack => "/" + Nav.ToBaseRelativePath(Nav.Uri);
 
-        var options = new DialogOptionsEx
-        {
-            Position = DialogPosition.TopCenter,
-            MaxWidth = MaxWidth.Small,
-            FullWidth = true,
-            MaximizeButton = true,
-            BackdropClick = false
-        };
-
-        await DialogService.ShowExAsync<SpaceNodesDialog>("空间节点", parameters, options);
-    }
-
-    /// <summary>线路节点：打开所属线路的线路节点对话框并按节点名定位。</summary>
-    private async Task ShowLineNodesDialogAsync(SemanticSearchItemDto item)
-    {
-        var parameters = new DialogParameters<LineNodeManageDialog>
-        {
-            { x => x.LineId, item.RootId ?? "" },
-            { x => x.LineName, item.ParentName },
-            { x => x.FocusNodeName, item.NodeName },
-        };
-
-        var options = new DialogOptionsEx
-        {
-            Position = DialogPosition.TopCenter,
-            MaxWidth = MaxWidth.Small,
-            FullWidth = true,
-            MaximizeButton = true,
-            BackdropClick = false
-        };
-
-        await DialogService.ShowExAsync<LineNodeManageDialog>("线路节点", parameters, options);
-    }
-
-    private async Task ShowTreeDialogAsync<TItem>(string rootId)
-        where TItem : class, ITreeNodeBase<TItem>, new()
-    {
-        var parameters = new DialogParameters<TreeDialogPageSky<TItem>>
-        {
-            { x => x.Title, "树节点" },
-            { x => x.TitleToolBar, "" },
-            { x => x.RootId, rootId },
-        };
-
-        var options = BlazorService.DialogOptions;
-
-        var dialog = await DialogService.ShowExAsync<TreeDialogPageSky<TItem>>(
-            "树节点", parameters, options);
-
-        var result = await dialog.Result;
-
-        // 用户在树对话框中选择了节点
-        if (result is { Canceled: false, Data: TItem selectedNode })
-        {
-            // 显示选中节点的信息
-            _lastReply = $"已选择节点：{selectedNode.Name} (ID: {selectedNode.Id})";
-            StateHasChanged();
-
-            // 跳转到节点详情页
-            Nav.NavigateTo($"/inodes/{selectedNode.Id}");
-        }
-    }
+    private static string Esc(string? value) => Uri.EscapeDataString(value ?? string.Empty);
 }

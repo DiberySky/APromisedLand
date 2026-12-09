@@ -38,7 +38,7 @@
     }
 </style>
 
-<DialogSky Title="节点内容"
+<DialogShell Title="节点内容"
            SubmitButtonVisible="false"
            CancelButtonVisible="true"
            CancelButtonText="关闭">
@@ -117,7 +117,7 @@
             </MudButton>
         }
     </DialogRightActions>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
@@ -151,10 +151,9 @@
         var options = new DialogConfig
         {
             MaxWidth = MaxWidth.Small,
-            DragMode = MudDialogDragMode.None,
         }.ToDialogOptions();
 
-        await DialogService.ShowExAsync<NodeExpandDialog>("AI 综合", parameters, options);
+        await DialogService.ShowAsync<NodeExpandDialog>("AI 综合", parameters, options);
     }
 
     private void CloseWithAction(LineNodeHostAction action)

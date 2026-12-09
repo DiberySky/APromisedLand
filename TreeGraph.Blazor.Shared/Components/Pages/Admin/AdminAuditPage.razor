@@ -1,4 +1,5 @@
 @page "/admin/audit"
+@using TreeGraph.Blazor.Shared.Common
 @attribute [Authorize(Policy = IdentityConstants.AdminOnlyPolicy)]
 @using Microsoft.AspNetCore.Authorization
 @using MudBlazor
@@ -9,7 +10,7 @@
 
 <PageTitle>管理审计</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">管理审计</MudText>
+<PageChromeTitle Title="管理审计" />
 
 <MudTable T="AdminAuditEntry"
           ServerData="LoadAudit"
@@ -18,7 +19,7 @@
           Hover="true"
           Dense="true"
           Loading="_loading"
-          LoadingProgressColor="Color.Primary">
+          LoadingProgressColor="Color.Primary" Breakpoint="Breakpoint.None">
     <ToolBarContent>
         <MudTextField @bind-Value="_action"
                       Placeholder="动作（如 user.disable）"

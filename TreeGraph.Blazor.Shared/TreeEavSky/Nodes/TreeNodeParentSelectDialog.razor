@@ -10,7 +10,7 @@
 @inject ITreeClientService<TItem> ClientService
 @inject ISnackbar Snackbar
 
-<DialogSky Title="@Title"
+<DialogShell Title="@Title"
            CancelButtonVisible="true"
            CancelButtonText="关闭">
     <ToolBarContent>
@@ -31,7 +31,7 @@
                         OnClickItemText="Pick"/>
         </MudContainer>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

@@ -1,4 +1,5 @@
 @page "/admin/spaces"
+@using TreeGraph.Blazor.Shared.Common
 @attribute [Authorize(Policy = IdentityConstants.AdminOnlyPolicy)]
 @using Microsoft.AspNetCore.Authorization
 @using MudBlazor
@@ -12,7 +13,7 @@
 <PageTitle>空间管理</PageTitle>
 
 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
-    <MudText Typo="Typo.h4">空间管理</MudText>
+    <PageChromeTitle Title="空间管理" />
     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
         <MudTextField @bind-Value="_newSpaceId"
                       Label="空间 ID"
@@ -29,7 +30,7 @@
     空间以 Keycloak 组承载（前缀 space-，位于 /spaces 下）；空间组的删除需通过业务侧解绑，不在此页提供。
 </MudText>
 
-<MudTable T="IdentityGroup" Items="_spaces" Dense="true" Hover="true" Loading="_loading">
+<MudTable T="IdentityGroup" Items="_spaces" Dense="true" Hover="true" Loading="_loading" Breakpoint="Breakpoint.None">
     <HeaderContent>
         <MudTh>空间 ID</MudTh>
         <MudTh>路径</MudTh>

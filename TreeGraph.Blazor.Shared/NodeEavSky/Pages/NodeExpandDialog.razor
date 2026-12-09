@@ -8,7 +8,7 @@
 @inject IJSRuntime JS
 @inject ISnackbar Snackbar
 
-<DialogSky Title="AI 综合"
+<DialogShell Title="AI 综合"
            CancelButtonText="关闭"
            ActionsMaxWidth="MaxWidth.Medium">
     <ToolBarContent>
@@ -82,7 +82,7 @@
             }
         </MudContainer>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [Parameter, EditorRequired] public string InodeId { get; set; } = "";

@@ -1,4 +1,5 @@
 @page "/admin/identity-providers"
+@using TreeGraph.Blazor.Shared.Common
 @attribute [Authorize(Policy = IdentityConstants.AdminOnlyPolicy)]
 @using Microsoft.AspNetCore.Authorization
 @using MudBlazor
@@ -12,11 +13,11 @@
 <PageTitle>身份提供方</PageTitle>
 
 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
-    <MudText Typo="Typo.h4">身份提供方（Identity Providers）</MudText>
+    <PageChromeTitle Title="身份提供方（Identity Providers）" />
     <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Outlined.Add" OnClick="OpenCreateAsync">新建</MudButton>
 </MudStack>
 
-<MudTable T="IdentityProviderSummary" Items="_providers" Dense="true" Hover="true" Loading="_loading">
+<MudTable T="IdentityProviderSummary" Items="_providers" Dense="true" Hover="true" Loading="_loading" Breakpoint="Breakpoint.None">
     <HeaderContent>
         <MudTh>Alias</MudTh>
         <MudTh>Provider</MudTh>

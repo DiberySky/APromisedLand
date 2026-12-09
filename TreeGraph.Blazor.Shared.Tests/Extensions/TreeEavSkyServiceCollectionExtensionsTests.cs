@@ -51,7 +51,7 @@ public class TreeEavSkyServiceCollectionExtensionsTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        // 与真实宿主一致：AddTreeEavSky 依赖 MudBlazor 服务已注册（AddMudExtensions 扫描需要）
+        // 与真实宿主一致：AddTreeEavSky 依赖 MudBlazor 服务已注册（对话框服务由此提供）
         services.AddMudServices();
         // 不配置 BaseAddress：本测试只验证容器解析链，不发起请求
         services.AddTreeEavSky();

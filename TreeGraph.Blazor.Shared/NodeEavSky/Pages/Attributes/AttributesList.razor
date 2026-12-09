@@ -119,7 +119,7 @@ else
             共 <b>@_filteredAll.Count</b> 个属性，第 @_page / @TotalPages 页
         </MudText>
 
-        <MudTable Items="_pagedItems" Hover="true" Bordered="true" Dense="true">
+        <MudTable Items="_pagedItems" Hover="true" Bordered="true" Dense="true" Breakpoint="Breakpoint.None">
             <HeaderContent>
                 <MudTh>属性定义</MudTh>
                 <MudTh>属性名</MudTh>
@@ -323,16 +323,15 @@ else
             parameters.Add(x => x.EntityType, entityType);
         }
 
-        var options = new DialogOptionsEx
+        var options = new DialogOptions
         {
             Position = DialogPosition.TopCenter,
             MaxWidth = MaxWidth.Large,
             FullWidth = true,
-            MaximizeButton = true,
             BackdropClick = false
         };
 
-        await DialogService.ShowExAsync<AttributesManageDialog>(
+        await DialogService.ShowAsync<AttributesManageDialog>(
             string.Empty, parameters, options);
     }
 

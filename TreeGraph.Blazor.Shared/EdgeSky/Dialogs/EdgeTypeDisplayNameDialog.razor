@@ -1,7 +1,7 @@
 @* EdgeTypeDisplayNameDialog.razor — 编辑边类型中文显示名（非 Nebula 概念，仅 UI 展示）。 *@
 @using TreeGraph.Blazor.Shared.Common
 
-<DialogSky Title="@($"编辑显示名 - {Name}")"
+<DialogShell Title="@($"编辑显示名 - {Name}")"
            SubmitButtonVisible="true"
            SubmitButtonText="保存"
            OnSubmitClick="Submit">
@@ -11,7 +11,7 @@
                       HelperText="留空 = 清除显示名（回退为英文名）"
                       Placeholder="关注关系" />
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;

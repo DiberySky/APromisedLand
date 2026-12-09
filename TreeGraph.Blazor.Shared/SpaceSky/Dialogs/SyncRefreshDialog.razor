@@ -9,13 +9,12 @@
 @implements IDisposable
 @inject EavApiClient EavApi
 
-<DialogSky Title="同步刷新"
+<DialogShell Title="同步刷新"
            CancelButtonVisible="true" CancelButtonText="关闭"
            SubmitButtonVisible="true" SubmitButtonText="@_submitText"
            SubmitButtonDisabled="_running"
            OnSubmitClick="@RunAllAsync">
-    @* 状态文字不放 ToolBarContent：MudBlazor.Extensions 宿主在标题区注入 header-actions 后，
-       Blazor 对标题区的后续更新会打到游离节点（状态冻结）；内容区更新可靠 *@
+    @* 状态文字放在正文而不是 ToolBarContent：内容区随运行状态持续刷新，标题栏保持稳定 *@
     <DialogContent>
         <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-2">@SummaryText</MudText>
         <MudSimpleTable Hover="false" Dense="true" Bordered="true">
@@ -75,7 +74,7 @@
             </MudExpansionPanels>
         }
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

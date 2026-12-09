@@ -1,9 +1,9 @@
-@* OptionSetItemDialog.razor — 添加 / 编辑选项（DialogSky 外壳，与新建选项集风格一致） *@
+@* OptionSetItemDialog.razor — 添加 / 编辑选项（DialogShell 外壳，与新建选项集风格一致） *@
 @using TreeGraph.Blazor.Shared.MafWfSky.Components
 @inject EavApiClient Api
 @inject ISnackbar Snackbar
 
-<DialogSky Title="@(EditingItem is null ? "添加选项" : "编辑选项")"
+<DialogShell Title="@(EditingItem is null ? "添加选项" : "编辑选项")"
                SubmitButtonVisible="true"
                SubmitButtonText="@(_submitting ? "保存中..." : "保存")"
                SubmitButtonDisabled="@_submitting"
@@ -37,7 +37,7 @@
                          Disabled="@(EditingItem is not null)"
                          HelperText="@(EditingItem is not null ? "存储的稳定标识，不可修改；如需变更请新建选项" : null)" />
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

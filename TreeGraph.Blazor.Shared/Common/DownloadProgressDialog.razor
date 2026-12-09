@@ -1,4 +1,4 @@
-@* DownloadProgressDialog.razor — 下载进度对话框（DialogSky 外壳） *@
+@* DownloadProgressDialog.razor — 下载进度对话框（DialogShell 外壳） *@
 @* WASM 默认通过 File System Access API 将 DotNetStreamReference 分块写入磁盘；旧 Server 保留原下载流程。 *@
 @namespace TreeGraph.Blazor.Shared.Common
 @using Microsoft.JSInterop
@@ -6,7 +6,8 @@
 @using TreeGraph.Blazor.Shared.Platform
 @implements IAsyncDisposable
 
-<DialogSky Title="@Title"
+<DialogShell Title="@Title"
+           Presentation="DialogPresentation.Card"
            CancelButtonVisible="true" CancelButtonText="取消"
            SubmitButtonVisible="@OperatingSystem.IsBrowser()"
            SubmitButtonText="保存文件"
@@ -32,7 +33,7 @@
             }
         </MudPaper>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

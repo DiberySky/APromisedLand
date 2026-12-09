@@ -33,7 +33,7 @@
     }
 </style>
 
-<DialogSky Title="编辑关系属性"
+<DialogShell Title="编辑关系属性"
            SubmitButtonVisible="true"
            SubmitButtonText="@(_submitting ? "保存中..." : "保存")"
            SubmitButtonDisabled="@_submitting"
@@ -164,7 +164,7 @@
             </MudExpansionPanel>
         </MudStack>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = default!;

@@ -9,7 +9,7 @@
 @inject EavApiClient Api
 @inject MessageService Message
 
-<DialogSky Title="@(_isEdit ? "编辑行" : "新增行")"
+<DialogShell Title="@(_isEdit ? "编辑行" : "新增行")"
            SubmitButtonVisible="true"
            SubmitButtonText="@(_saving ? "保存中..." : "保存")"
            SubmitButtonDisabled="@_saving"
@@ -29,7 +29,7 @@
                      HideSubmitButton="true"
                      OnSubmit="HandleSubmitAsync" />
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

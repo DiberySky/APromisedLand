@@ -9,7 +9,7 @@
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 
-<DialogSky Title="新建线路节点"
+<DialogShell Title="新建线路节点"
            SubmitButtonVisible="true"
            SubmitButtonText="@(_submitting ? "创建中..." : "创建")"
            SubmitButtonDisabled="@_submitting"
@@ -49,7 +49,7 @@
             </MudStack>
         </MudStack>
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
@@ -95,9 +95,9 @@
             { x => x.Lines, lines },
             { x => x.LineId, LineId }
         };
-        var dialog = await DialogService.ShowExAsync<LineNodePickerDialog>(
+        var dialog = await DialogService.ShowAsync<LineNodePickerDialog>(
             "选择前驱节点", parameters,
-            new DialogOptionsEx
+            new DialogOptions
             {
                 MaxWidth = MaxWidth.Small,
                 FullWidth = true,

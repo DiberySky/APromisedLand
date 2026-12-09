@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor.Extensions;
 using TreeGraph.Blazor.Shared.TreeEavSky.Dialogs;
 using TreeGraph.Blazor.Shared.TreeEavSky.Navigation;
 using TreeGraph.Blazor.Shared.TreeEavSky.Services;
@@ -15,8 +14,7 @@ public static class TreeEavSkyServiceCollectionExtensions
     /// <param name="httpClientName">内部 HttpClient 名称（默认 TreeSky）</param>
     /// <param name="configureClient">可选：配置 API 基地址等</param>
     /// <remarks>
-    /// 前置条件：宿主需已调用 <c>services.AddMudServices()</c>（内部 AddMudExtensions
-    /// 依赖 MudBlazor 服务已注册，否则启动时抛 InvalidOperationException）。
+    /// 前置条件：宿主需已调用 <c>services.AddMudServices()</c>（对话框服务由此注册）。
     /// 泛型 <see cref="ITreeClientService{TTree}"/> 由宿主按具体节点类型自行注册实现。
     /// </remarks>
     public static IServiceCollection AddTreeEavSky(
@@ -25,9 +23,6 @@ public static class TreeEavSkyServiceCollectionExtensions
         Action<HttpClient>? configureClient = null,
         Action<IHttpClientBuilder>? configureClientBuilder = null)
     {
-        // MudBlazor.Extensions（ShowExAsync / DialogOptionsEx 运行时依赖）
-        services.AddMudExtensions();
-
         services.AddScoped<BlazorService>();
         services.AddScoped<MessageService>();
         services.AddScoped(typeof(TreeNodeDialogService<>));

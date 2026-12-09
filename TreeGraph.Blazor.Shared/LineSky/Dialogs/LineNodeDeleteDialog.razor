@@ -6,7 +6,7 @@
 @inject EdgeApiClient EdgeApi
 @inject ISnackbar Snackbar
 
-<DialogSky Title="删除线路节点"
+<DialogShell Title="删除线路节点"
            SubmitButtonVisible="true"
            SubmitButtonText="@(_submitting ? "删除中..." : "确认删除")"
            SubmitButtonColor="Color.Error"
@@ -39,7 +39,7 @@
             </MudAlert>
         }
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }

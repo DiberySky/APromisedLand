@@ -1,4 +1,5 @@
 @page "/admin/groups"
+@using TreeGraph.Blazor.Shared.Common
 @attribute [Authorize(Policy = IdentityConstants.AdminOnlyPolicy)]
 @using Microsoft.AspNetCore.Authorization
 @using MudBlazor
@@ -13,11 +14,11 @@
 <PageTitle>组管理</PageTitle>
 
 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
-    <MudText Typo="Typo.h4">组管理</MudText>
+    <PageChromeTitle Title="组管理" />
     <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Material.Outlined.Add" OnClick='() => OpenCreateAsync(null, string.Empty)'>新建顶层组</MudButton>
 </MudStack>
 
-<MudTable T="IdentityGroup" Items="_rows" Dense="true" Hover="true" Loading="_loading">
+<MudTable T="IdentityGroup" Items="_rows" Dense="true" Hover="true" Loading="_loading" Breakpoint="Breakpoint.None">
     <HeaderContent>
         <MudTh>组名</MudTh>
         <MudTh>路径</MudTh>

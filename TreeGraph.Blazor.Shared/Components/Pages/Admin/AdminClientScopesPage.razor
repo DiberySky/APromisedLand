@@ -1,4 +1,5 @@
 @page "/admin/client-scopes"
+@using TreeGraph.Blazor.Shared.Common
 @attribute [Authorize(Policy = IdentityConstants.AdminOnlyPolicy)]
 @using Microsoft.AspNetCore.Authorization
 @using MudBlazor
@@ -13,7 +14,7 @@
 <PageTitle>客户端作用域</PageTitle>
 
 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
-    <MudText Typo="Typo.h4">客户端作用域（Client Scopes）</MudText>
+    <PageChromeTitle Title="客户端作用域（Client Scopes）" />
     <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Refresh" OnClick="LoadAsync">刷新</MudButton>
 </MudStack>
 
@@ -29,7 +30,7 @@
     </MudStack>
 </MudPaper>
 
-<MudTable T="IdentityClientScope" Items="_scopes" Dense="true" Hover="true" Loading="_loading">
+<MudTable T="IdentityClientScope" Items="_scopes" Dense="true" Hover="true" Loading="_loading" Breakpoint="Breakpoint.None">
     <HeaderContent>
         <MudTh>名称</MudTh>
         <MudTh>描述</MudTh>

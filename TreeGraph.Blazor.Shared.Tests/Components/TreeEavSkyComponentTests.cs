@@ -29,7 +29,7 @@ public class TreeEavSkyComponentTests : BunitTestBase {
         Services.AddSingleton<IPlatformContext>(new FakePlatformContext());
 
         // 注册 TreeEavSky 全部服务（BlazorService/MessageService/TreeNodeDialogService/
-        // 导航历史/TreeApiClient + AddMudExtensions + HttpClient 工厂）
+        // 导航历史/TreeApiClient + HttpClient 工厂）
         Services.AddTreeEavSky();
 
         _clientService.SetupProperty(s => s.Title, "测试树");
@@ -85,11 +85,11 @@ public class TreeEavSkyComponentTests : BunitTestBase {
     }
 
     // ============================================================
-    // 空数据：与加载中同占位
+    // 空数据：显示空态，不渲染树或持续加载占位
     // ============================================================
 
     [Fact]
-    public void Render_EmptyData_ShowsProgressCircular()
+    public void Render_EmptyData_ShowsEmptyState()
     {
         _clientService
             .Setup(s => s.LoadInitialDataAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
@@ -98,9 +98,10 @@ public class TreeEavSkyComponentTests : BunitTestBase {
         var cut = Render<TreeEavSky<UnitTree>>();
 
         cut.WaitForState(
-            () => cut.Markup.Contains("mud-progress-circular", StringComparison.Ordinal),
+            () => cut.Markup.Contains("该树暂无根节点。", StringComparison.Ordinal),
             TimeSpan.FromSeconds(2));
         Assert.DoesNotContain("mud-treeview", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("mud-progress-circular", cut.Markup, StringComparison.Ordinal);
     }
 
     // ============================================================

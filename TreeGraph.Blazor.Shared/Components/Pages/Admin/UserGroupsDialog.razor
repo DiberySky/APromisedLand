@@ -1,4 +1,4 @@
-@* UserGroupsDialog.razor — 用户组管理（DialogSky 外壳） *@
+@* UserGroupsDialog.razor — 用户组管理（DialogShell 外壳） *@
 @using Microsoft.AspNetCore.Components
 @using MudBlazor
 @using TreeGraph.Shared.Identity
@@ -8,7 +8,7 @@
 @inject IAdminActorAccessor ActorAccessor
 @inject ISnackbar Snackbar
 
-<DialogSky Title="@($"组 — {_user?.Username ?? Username}")"
+<DialogShell Title="@($"组 — {_user?.Username ?? Username}")"
            FullWidth="true">
     <DialogContent>
         @if (_loading)
@@ -58,7 +58,7 @@
             }
         }
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;

@@ -16,7 +16,7 @@
     }
 </style>
 
-<DialogSky Title="@Title"
+<DialogShell Title="@Title"
            ContentClass="mud-theme-dark bcd-content"
            SubmitButtonVisible="true"
            SubmitButtonText="@SubmitText"
@@ -59,7 +59,7 @@
             </MudSelect>
         }
     </DialogContent>
-</DialogSky>
+</DialogShell>
 
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
