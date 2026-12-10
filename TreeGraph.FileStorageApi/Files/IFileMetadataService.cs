@@ -42,8 +42,10 @@ public interface IFileMetadataService
     Task<bool> DeleteByDocIdAsync(string docId, int? version, CancellationToken ct);
 
     /// <summary>
-    /// 列出所有文档的 docId（跨租户）。
-    /// 供 TreeGraph.Api 的 OrphanedFileCleanupService 做差集对比（EAV ↔ FileStorageApi）。
+    /// 列出未删除文档的 docId（跨租户），可按宿主类型过滤。
+    /// 供 TreeGraph.Api 的 OrphanedFileCleanupService 做差集对比（EAV ↔ FileStorageApi）：
+    /// 只应传 "eav-binding"（payload 引用的文件），否则核查照片等非 payload 宿主会被误判为孤儿；
+    /// 已删除记录不再返回，避免清理服务反复重删同一批记录。
     /// </summary>
-    Task<List<string>> GetAllDocIdsAsync(CancellationToken ct);
+    Task<List<string>> GetAllDocIdsAsync(string? hostType, CancellationToken ct);
 }

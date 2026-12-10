@@ -8,6 +8,6 @@ namespace TreeGraph.Api.NodeEavSky.Services;
 /// </summary>
 public interface IFileInventoryClient
 {
-    /// <summary>获取 FileStorageApi 中所有去重后的 docId。</summary>
-    Task<HashSet<string>> GetAllDocIdsAsync(CancellationToken ct = default);
+    /// <summary>获取 FileStorageApi 中去重后的 docId，可按宿主类型过滤（孤儿清理只取 eav-binding）。</summary>
+    Task<HashSet<string>> GetAllDocIdsAsync(string? hostType = null, CancellationToken ct = default);
 }

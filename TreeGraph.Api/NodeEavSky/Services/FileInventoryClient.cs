@@ -13,12 +13,14 @@ public class FileInventoryClient : IFileInventoryClient
         _logger = logger;
     }
 
-    public async Task<HashSet<string>> GetAllDocIdsAsync(CancellationToken ct = default)
+    public async Task<HashSet<string>> GetAllDocIdsAsync(string? hostType = null, CancellationToken ct = default)
     {
         try
         {
-            var ids = await _http.GetFromJsonAsync<List<string>>(
-                "Files/all-doc-ids", ct);
+            var url = string.IsNullOrWhiteSpace(hostType)
+                ? "Files/all-doc-ids"
+                : $"Files/all-doc-ids?hostType={Uri.EscapeDataString(hostType)}";
+            var ids = await _http.GetFromJsonAsync<List<string>>(url, ct);
             return ids?.ToHashSet() ?? new HashSet<string>();
         }
         catch (HttpRequestException ex)

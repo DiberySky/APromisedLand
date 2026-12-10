@@ -164,9 +164,14 @@ public sealed class FileMetadataService : IFileMetadataService
         return await DeleteInternalAsync(m, ct);
     }
 
-    public async Task<List<string>> GetAllDocIdsAsync(CancellationToken ct)
+    public async Task<List<string>> GetAllDocIdsAsync(string? hostType, CancellationToken ct)
     {
-        return await _db.DocumentMetadata
+        var query = _db.DocumentMetadata
+            .Where(m => m.Status != "deleted");
+        if (!string.IsNullOrWhiteSpace(hostType))
+            query = query.Where(m => m.HostType == hostType);
+
+        return await query
             .Select(m => m.DocId)
             .Distinct()
             .ToListAsync(ct);

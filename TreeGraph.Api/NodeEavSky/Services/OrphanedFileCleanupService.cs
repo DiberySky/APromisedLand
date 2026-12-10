@@ -125,8 +125,10 @@ public sealed class OrphanedFileCleanupService : BackgroundService
                 }
             }
 
-            // 2. FileStorageApi 侧：所有 docId
-            var storageDocIds = await inventory.GetAllDocIdsAsync(stoppingToken);
+            // 2. FileStorageApi 侧：只取 payload 引用的宿主类型（eav-binding）。
+            //    核查照片等其它宿主（eav-evidence）不在 binding_payload 里，
+            //    若参与差集会被误判为孤儿并全部删除。
+            var storageDocIds = await inventory.GetAllDocIdsAsync("eav-binding", stoppingToken);
 
             if (storageDocIds.Count == 0)
             {

@@ -140,7 +140,8 @@
         Schema.OrderBy(a => a.DisplayOrder);
 
     /// <summary>
-    /// 数值字段的核查照片宿主：HostType=eav-binding，HostId 由「绑定 ID + 实体 ID」组成。
+    /// 数值字段的核查照片宿主：HostType=eav-evidence（独立于 eav-binding，
+    /// 避免被孤儿文件清理按 payload 差集误删），HostId 由「绑定 ID + 实体 ID」组成。
     /// BindingId 是绑定定义级的，同一模板下不同节点会重复使用，因此必须并入 EntityId，
     /// 否则不同节点的同属性照片会互相覆盖。
     /// Usage 用「绑定 ID + 属性名」而非仅属性名：属性在不同实体里可能同名（如都叫 decimal），
@@ -152,7 +153,7 @@
             ? null
             : new MediaHostContext
             {
-                HostType = "eav-binding",
+                HostType = "eav-evidence",
                 HostId = $"{BindingId}:{EntityId}",
                 Usage = $"evidence:{BindingId}:{attr.AttributeName}",
             };

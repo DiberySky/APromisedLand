@@ -175,10 +175,13 @@ public sealed class FilesController(IFileMetadataService files) : ControllerBase
     /// 列出所有去重后的 docId（跨租户）。
     /// 供 TreeGraph.Api 的 OrphanedFileCleanupService 做差集对比。
     /// </summary>
+    /// <summary>
+    /// 列出未删除文档的 docId，可按宿主类型过滤（孤儿清理只取 eav-binding，避免误删核查照片等）。
+    /// </summary>
     [HttpGet("all-doc-ids")]
     [ProducesResponseType(typeof(IReadOnlyList<string>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAllDocIds(CancellationToken ct)
-        => Ok(await files.GetAllDocIdsAsync(ct));
+    public async Task<IActionResult> GetAllDocIds([FromQuery] string? hostType, CancellationToken ct)
+        => Ok(await files.GetAllDocIdsAsync(hostType, ct));
 
     [DebuggerDisableUserUnhandledExceptions]                    // ★
     private async Task<IActionResult> FullDownloadAsync(Guid id, CancellationToken ct)
