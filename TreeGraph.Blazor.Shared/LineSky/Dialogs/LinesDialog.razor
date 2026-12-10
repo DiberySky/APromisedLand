@@ -8,11 +8,13 @@
 @using TreeGraph.Blazor.Shared.LineSky.Services
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
 @using TreeGraph.Blazor.Shared.SpaceSky.Services
+@using TreeGraph.Blazor.Shared.Platform
 @inject LineManageApiClient Api
 @inject SpaceApiClient SpaceApi
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @inject NavigationManager Nav
+@inject IPlatformContext Platform
 
 <PageTitle>线路</PageTitle>
 
@@ -33,7 +35,11 @@
                   Loading="@_loading" LoadingProgressColor="Color.Primary" Breakpoint="Breakpoint.None">
             <HeaderContent>
                 <MudTh>名称</MudTh>
-                <MudTh>描述</MudTh>
+                @* compact（手机/平板，<960dp）隐藏描述列，避免被挤压；描述仍可在编辑/查看对话框中看到 *@
+                @if (!Platform.IsCompact)
+                {
+                    <MudTh>描述</MudTh>
+                }
                 <MudTh Style="width: 1%; white-space: nowrap; text-align: center;">图同步</MudTh>
                 <MudTh Style="width: 1%; white-space: nowrap; text-align: right;">
                     <MudIconButton Icon="@Icons.Material.Outlined.Add"
@@ -46,7 +52,10 @@
             </HeaderContent>
             <RowTemplate>
                 <MudTd>@context.Name</MudTd>
-                <MudTd>@context.Description</MudTd>
+                @if (!Platform.IsCompact)
+                {
+                    <MudTd>@context.Description</MudTd>
+                }
                 <MudTd Style="white-space: nowrap; text-align: center;">
                     @* 向量刷新：按该线路自身 + 其下线路节点范围对账（补缺 + 删孤） *@
                     <MudIconButton Icon="@Icons.Material.Outlined.Refresh"

@@ -68,7 +68,6 @@ public class CategoryTreeServiceTests
                          .Where(t => t.ClrType != typeof(CategoryTree)
                                   && t.ClrType != typeof(Node)
                                   && t.ClrType != typeof(Edge)
-                                  && t.ClrType != typeof(EdgeType)
                                   && t.ClrType != typeof(InodeEntity)
                                   && t.ClrType != typeof(DeleteAuditLog))
                          .ToList())
@@ -94,8 +93,6 @@ public class CategoryTreeServiceTests
 
             // 节点删除守卫依赖：被边引用 / 仍有挂载实体数据 / 类型声明随宿主清理
             mb.Entity<Edge>(e => e.HasKey(x => new { x.EdgeType, x.SrcVid, x.Rank, x.DstVid }));
-            // parent_of 派生边写入器依赖：边类型存在性检查（TreeParentEdgeWriter）
-            mb.Entity<EdgeType>(e => e.HasKey(x => new { x.SpaceId, x.Name }));
             mb.Entity<InodeEntity>(e => e.HasKey(x => new { x.InodeId, x.EntityType }));
             // 基类 SaveChanges 会为被删除实体补写审计行（InMemory 需自生成主键）
             mb.Entity<DeleteAuditLog>(e =>

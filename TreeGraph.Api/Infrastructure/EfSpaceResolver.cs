@@ -28,9 +28,7 @@ public sealed class EfSpaceResolver : ISpaceResolver
 
         return row.HostType switch
         {
-            "UnitTree" => SeedSpaceIds.Unit,
-            "CategoryTree" => SeedSpaceIds.Type,
-            "KnowledgeTree" => SeedSpaceIds.Knowledge,
+            // 单位树/分类树/知识树不再归属空间：返回 null（落入授权默认口径）。
             "SpaceTree" => await ResolveSpaceTreeRootAsync(nodeId, ct),
             "Line" => await _db.Lines.AsNoTracking()
                 .Where(l => l.Id == nodeId)

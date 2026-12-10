@@ -17,14 +17,13 @@ public static class EdgeTypeTestSeed
     public static async Task SeedAsync(TreeGraphDbContext db, CancellationToken ct = default)
     {
         var spaces = await db.Spaces.AsNoTracking()
-            .Select(s => new { s.Id, s.Type })
+            .Select(s => new { s.Id })
             .ToListAsync(ct);
 
         foreach (var space in spaces)
         {
-            var names = space.Type == SpaceType.Dynamic
-                ? new[] { "parent_of", "line_segment" }
-                : new[] { "parent_of" };
+            // 移除空间 Type 区分后，所有空间统一补种 parent_of + line_segment
+            var names = new[] { "parent_of", "line_segment" };
             var existing = await db.EdgeTypes
                 .Where(t => t.SpaceId == space.Id && names.Contains(t.Name))
                 .Select(t => t.Name)

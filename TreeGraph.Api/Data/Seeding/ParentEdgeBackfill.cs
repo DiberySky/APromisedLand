@@ -52,17 +52,7 @@ public static class ParentEdgeBackfill
             }
         }
 
-        var units = await db.UnitTrees.AsNoTracking()
-            .Select(t => new { t.Id, t.ParentId }).ToListAsync(ct);
-        Collect(units.Select(t => (t.Id, t.ParentId)), SeedSpaceIds.Unit);
-
-        var categories = await db.CategoryTrees.AsNoTracking()
-            .Select(t => new { t.Id, t.ParentId }).ToListAsync(ct);
-        Collect(categories.Select(t => (t.Id, t.ParentId)), SeedSpaceIds.Type);
-
-        var knowledges = await db.KnowledgeTrees.AsNoTracking()
-            .Select(t => new { t.Id, t.ParentId }).ToListAsync(ct);
-        Collect(knowledges.Select(t => (t.Id, t.ParentId)), SeedSpaceIds.Knowledge);
+        // 单位树/分类树/知识树不再同步到图：不收集其 parent_of 边。
 
         // 空间树：归属空间 = 根祖先（根节点 Id 即 Space.Id）
         var spaceRows = await db.SpaceTrees.AsNoTracking()

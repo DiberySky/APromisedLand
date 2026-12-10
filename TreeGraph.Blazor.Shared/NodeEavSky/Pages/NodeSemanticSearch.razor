@@ -297,29 +297,13 @@
     // 空间快捷入口（对齐空间管理页二级菜单）
     // ═══════════════════════════════════════════════════════
 
-    /// <summary>打开所选空间的树：单位/类型/知识空间走各自树对话框，其余走空间树。</summary>
+    /// <summary>打开所选空间的空间树。</summary>
     private Task OpenSelectedSpaceTreeAsync()
     {
         if (_selectedSpace is not { } space) return Task.CompletedTask;
 
-        switch (space.Type)
-        {
-            case "Unit":
-                Nav.NavigateTo(TreeRoutes.Build<UnitTree>(null, CurrentBack));
-                break;
-            case "Type":
-                Nav.NavigateTo(TreeRoutes.Build<CategoryTree>(null, CurrentBack));
-                break;
-            case "Knowledge":
-                Nav.NavigateTo(TreeRoutes.Build<KnowledgeTree>(null, CurrentBack));
-                break;
-            default:
-                // 空间树走工作区路由，与空间列表/维护面板保持同一入口。
-                Nav.NavigateTo(
-                    $"/spaces/{Uri.EscapeDataString(space.Id)}/tree?back={Uri.EscapeDataString(CurrentBack)}");
-                break;
-        }
-
+        Nav.NavigateTo(
+            $"/spaces/{Uri.EscapeDataString(space.Id)}/tree?back={Uri.EscapeDataString(CurrentBack)}");
         return Task.CompletedTask;
     }
 

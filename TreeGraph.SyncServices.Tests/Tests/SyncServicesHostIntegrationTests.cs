@@ -16,7 +16,6 @@ using TreeGraph.GraphSync;
 using TreeGraph.Persistence.Data;
 using TreeGraph.Persistence.SpaceNodeSky.Entities;
 using TreeGraph.Shared.NodeSky.Entities;
-using TreeGraph.Shared.TreeEavSky.Entities;
 using TreeGraph.SyncServices.GraphSync;
 using TreeGraph.SyncServices.SemanticSearch;
 using Wolverine;
@@ -27,6 +26,8 @@ namespace TreeGraph.SyncServices.Tests.Tests;
 [Collection("SyncServicesHost")]
 public sealed class SyncServicesHostIntegrationTests : IAsyncLifetime
 {
+    private const string TestSpaceId = "7a1e3f5d-9b2c-4a8e-1f0d-3c5b7e9a1c2d";
+
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("TreeGraphDb")
         .WithUsername("postgres")
@@ -42,6 +43,10 @@ public sealed class SyncServicesHostIntegrationTests : IAsyncLifetime
         .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(
             request => request.ForPort(6333).ForPath("/readyz")))
         .Build();
+    private readonly IContainer _redis = new ContainerBuilder("redis:7-alpine")
+        .WithPortBinding(6379, true)
+        .WithWaitStrategy(Wait.ForUnixContainer().UntilInternalTcpPortIsAvailable(6379))
+        .Build();
     private readonly RecordingNebulaHandler _nebula = new();
     private readonly FailOnceEmbeddingHandler _embedding = new();
     private SyncFactory _factory = null!;
@@ -52,8 +57,9 @@ public sealed class SyncServicesHostIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        await Task.WhenAll(_postgres.StartAsync(), _rabbit.StartAsync(), _qdrant.StartAsync());
+        await Task.WhenAll(_postgres.StartAsync(), _rabbit.StartAsync(), _qdrant.StartAsync(), _redis.StartAsync());
         _rabbitUri = $"amqp://guest:guest@{_rabbit.Hostname}:{_rabbit.GetMappedPublicPort(5672)}/";
+        var redisUri = $"{_redis.Hostname}:{_redis.GetMappedPublicPort(6379)}";
 
         var dbOptions = new DbContextOptionsBuilder<TreeGraphDbContext>()
             .UseNpgsql(_postgres.GetConnectionString())
@@ -65,6 +71,7 @@ public sealed class SyncServicesHostIntegrationTests : IAsyncLifetime
             _postgres.GetConnectionString(),
             _rabbitUri,
             $"http://{_qdrant.Hostname}:{_qdrant.GetMappedPublicPort(6334)}",
+            redisUri,
             _nebula,
             _embedding);
         _client = _factory.CreateClient();
@@ -82,6 +89,7 @@ public sealed class SyncServicesHostIntegrationTests : IAsyncLifetime
         _client.Dispose();
         await _factory.DisposeAsync();
         await _qdrant.DisposeAsync();
+        await _redis.DisposeAsync();
         await _rabbit.DisposeAsync();
         await _postgres.DisposeAsync();
     }
@@ -118,7 +126,7 @@ public sealed class SyncServicesHostIntegrationTests : IAsyncLifetime
         await _factory.Services.GetRequiredService<QdrantInitializer>()
             .EnsureReadyAsync().WaitAsync(TimeSpan.FromSeconds(30));
 
-        var inodeId = await SeedUnitNodeAsync();
+        var inodeId = await SeedSpaceNodeAsync();
         await using var busScope = _factory.Services.CreateAsyncScope();
         var bus = busScope.ServiceProvider.GetRequiredService<IMessageBus>();
         var inodeEndpoint = bus.EndpointFor(RabbitMqEndpointUri.Queue(MessagingQueueNames.InodeChanged));
@@ -151,7 +159,7 @@ public sealed class SyncServicesHostIntegrationTests : IAsyncLifetime
             "重复/乱序事件未幂等重放图投影");
         Assert.Single(await RetrieveNodePointsAsync(inodeId));
 
-        var spaceId = SeedSpaceIds.Unit;
+        var spaceId = TestSpaceId;
         var suffix = Guid.NewGuid().ToString("N");
         var sourceId = $"s{suffix}";
         var tagName = $"tag_{suffix}";
@@ -182,16 +190,13 @@ public sealed class SyncServicesHostIntegrationTests : IAsyncLifetime
             "Deleted 事件未驱动图侧 DROP TAG");
     }
 
-    private async Task<string> SeedUnitNodeAsync()
+    private async Task<string> SeedSpaceNodeAsync()
     {
         var id = Guid.NewGuid().ToString();
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TreeGraphDbContext>();
-        db.Nodes.Add(new Node { Id = id, HostType = "UnitTree", Name = "集成测试单位" });
-        db.UnitTrees.Add(new UnitTree
-        {
-            Id = id, Abbreviation = "IT", CanHaveChildren = true
-        });
+        db.Nodes.Add(new Node { Id = id, HostType = SpaceNode.HostTypeName, Name = "集成测试空间节点" });
+        db.SpaceNodes.Add(new SpaceNode { Id = id, SpaceId = TestSpaceId });
         await db.SaveChangesAsync();
         return id;
     }
@@ -219,7 +224,7 @@ public sealed class SyncServicesHostIntegrationTests : IAsyncLifetime
     }
 
     private sealed class SyncFactory(
-        string database, string rabbit, string qdrant,
+        string database, string rabbit, string qdrant, string redis,
         HttpMessageHandler nebula, HttpMessageHandler embedding) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -228,6 +233,7 @@ public sealed class SyncServicesHostIntegrationTests : IAsyncLifetime
             builder.UseSetting("ConnectionStrings:TreeGraphDb", database);
             builder.UseSetting("ConnectionStrings:RabbitMQ", rabbit);
             builder.UseSetting("ConnectionStrings:Qdrant", qdrant);
+            builder.UseSetting("ConnectionStrings:Redis", redis);
             builder.UseSetting("NebulaFastApi:Endpoint", "http://nebula.test/");
             builder.UseSetting("Embedding:Endpoint", "http://embedding.test/v1/");
             builder.UseSetting("SemanticSearch:EmbeddingFailureCooldownSeconds", "0");

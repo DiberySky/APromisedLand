@@ -81,16 +81,3 @@ public static class GraphNaming
             [SpaceNodeTag] = ["name", "node_type", "is_archived"]
         };
 }
-
-/// <summary>内置种子空间 Id（与 Space.SeedData 对齐）：树 → 图空间路由锚点。</summary>
-public static class SeedSpaceIds
-{
-    /// <summary>「类型」空间：分类树（CategoryTree）路由目标。</summary>
-    public const string Type = "8b2f4a6e-0c3d-5b9f-2a1e-4d6c8f0b2d3e";
-
-    /// <summary>「单位」空间：单位树（UnitTree）路由目标。</summary>
-    public const string Unit = "9c3a5b7f-1d4e-6c0a-3b2f-5e7d9a1c3e4f";
-
-    /// <summary>「知识库」空间：知识树（KnowledgeTree）路由目标。</summary>
-    public const string Knowledge = "ad5e6c8f-2b3d-4a7e-9c0f-1d2b3e4f5a6b";
-}

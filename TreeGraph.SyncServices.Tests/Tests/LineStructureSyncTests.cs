@@ -167,7 +167,6 @@ public class LineStructureSyncTests
             {
                 Id = TestSpaceId,
                 Name = "测试空间",
-                Type = SpaceType.Dynamic
             });
             await seed.SaveChangesAsync();
             await EdgeTypeTestSeed.SeedAsync(seed);
@@ -201,7 +200,6 @@ public class LineStructureSyncTests
             {
                 Id = TestSpaceId,
                 Name = "测试空间",
-                Type = SpaceType.Dynamic
             });
         db.Nodes.Add(new Node { Id = lineId, HostType = "Line", Name = "测试线路" });
         db.Lines.Add(new TreeGraph.Shared.LineSky.Entities.Line

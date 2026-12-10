@@ -264,7 +264,7 @@ public sealed class EdgeService
 
         var space = await _db.Spaces.AsNoTracking()
             .Where(s => s.Id == spaceId)
-            .Select(s => new { s.Id, s.Name, s.Type })
+            .Select(s => new { s.Id, s.Name })
             .FirstOrDefaultAsync(ct);
         if (space is null) return null;
 
@@ -277,7 +277,6 @@ public sealed class EdgeService
         {
             SpaceId = space.Id,
             SpaceName = space.Name,
-            SpaceType = space.Type.ToString(),
             NodeHostType = hostType
         };
     }
@@ -345,15 +344,8 @@ public sealed class EdgeService
             .Select(st => st.Id)
             .ToListAsync(ct);
 
-        var isUnit = spaceId == SeedSpaceIds.Unit;
-        var isType = spaceId == SeedSpaceIds.Type;
-        var isKnowledge = spaceId == SeedSpaceIds.Knowledge;
-
         return q.Where(n =>
             n.HostType == "Node" || n.HostType == "EavTree"
-            || (isUnit && n.HostType == "UnitTree")
-            || (isType && n.HostType == "CategoryTree")
-            || (isKnowledge && n.HostType == "KnowledgeTree")
             || (n.HostType == "SpaceTree" && treeIds.Contains(n.Id))
             || (n.HostType == "SpaceNode" &&
                 _db.SpaceNodes.Any(s => s.Id == n.Id && s.SpaceId == spaceId))
@@ -377,9 +369,7 @@ public sealed class EdgeService
 
         return row.HostType switch
         {
-            "UnitTree" => SeedSpaceIds.Unit,
-            "CategoryTree" => SeedSpaceIds.Type,
-            "KnowledgeTree" => SeedSpaceIds.Knowledge,
+            // 单位树/分类树/知识树不再归属空间：返回 null。
             "SpaceTree" => await ResolveSpaceTreeRootAsync(nodeId, ct),
             "Line" => await _db.Lines.AsNoTracking()
                 .Where(l => l.Id == nodeId)

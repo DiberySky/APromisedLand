@@ -106,6 +106,7 @@ public class TreeGraphDbContext : DbContext
         {
             DeleteAuditLogs.Add(new DeleteAuditLog
             {
+                AuditId = Guid.NewGuid().ToString(),
                 EntityType = entry.Metadata.ClrType.Name,
                 EntityKey = BuildPrimaryKey(entry),
                 DeletedBy = string.IsNullOrWhiteSpace(actor) ? "system" : actor,

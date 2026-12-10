@@ -225,8 +225,6 @@ public class CategoryTreeService(TreeGraphDbContext dbContext, IEventPublisher p
         await dbContext.CategoryTrees.AddAsync(entity, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        // 结构派生边 parent_of 落 PG：EdgeSky 独立事实源，树写路径直写，不经 Nebula 同步管道
-        await TreeParentEdgeWriter.SyncAsync(dbContext, SeedSpaceIds.Type, entity.Id, entity.ParentId, cancellationToken);
 
         await PublishAsync(entity.Id, InodeChangeKind.Saved, pathAffected: false, cancellationToken);
 
@@ -252,8 +250,6 @@ public class CategoryTreeService(TreeGraphDbContext dbContext, IEventPublisher p
         dbContext.Update(entity);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        // 结构派生边 parent_of 落 PG：EdgeSky 独立事实源，树写路径直写，不经 Nebula 同步管道
-        await TreeParentEdgeWriter.SyncAsync(dbContext, SeedSpaceIds.Type, entity.Id, entity.ParentId, cancellationToken);
 
         await PublishAsync(entity.Id, InodeChangeKind.Saved, pathAffected: true, cancellationToken);
 
@@ -360,8 +356,6 @@ public class CategoryTreeService(TreeGraphDbContext dbContext, IEventPublisher p
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        // 结构派生边 parent_of 落 PG：EdgeSky 独立事实源，树写路径直写，不经 Nebula 同步管道
-        await TreeParentEdgeWriter.SyncAsync(dbContext, SeedSpaceIds.Type, nodeId, newParentId, cancellationToken);
 
         await PublishAsync(nodeId, InodeChangeKind.Saved, pathAffected: true, cancellationToken);
 

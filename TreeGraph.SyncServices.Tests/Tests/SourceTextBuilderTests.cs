@@ -156,7 +156,7 @@ public class SourceTextBuilderTests
 
         var dbName = Guid.NewGuid().ToString();
         await using var db = CreateDb(dbName);
-        db.Spaces.Add(new Space { Id = spaceId, Name = "武汉供电段", Type = SpaceType.Dynamic });
+        db.Spaces.Add(new Space { Id = spaceId, Name = "武汉供电段" });
         db.Nodes.Add(new Node { Id = spaceNodeId, HostType = SpaceNode.HostTypeName, Name = "武东变电所" });
         db.SpaceNodes.Add(new SpaceNode { Id = spaceNodeId, SpaceId = spaceId });
         await db.SaveChangesAsync();
@@ -174,6 +174,35 @@ public class SourceTextBuilderTests
         Assert.Equal(new[] { spaceId, spaceNodeId }, result.PathIds);
         Assert.Equal(1, result.Depth);
         Assert.Empty(result.EntityTexts);
+    }
+
+    [Theory]
+    [InlineData("UnitTree")]
+    [InlineData("CategoryTree")]
+    [InlineData("KnowledgeTree")]
+    public async Task Build_全局参考树节点_向量归属Default(string hostType)
+    {
+        var inodeId = Guid.NewGuid().ToString();
+        await using var db = CreateDb(Guid.NewGuid().ToString());
+        db.Nodes.Add(new Node { Id = inodeId, HostType = hostType, Name = "全局参考节点" });
+        switch (hostType)
+        {
+            case "UnitTree":
+                db.UnitTrees.Add(new UnitTree { Id = inodeId, Abbreviation = "REF" });
+                break;
+            case "CategoryTree":
+                db.CategoryTrees.Add(new CategoryTree { Id = inodeId });
+                break;
+            case "KnowledgeTree":
+                db.KnowledgeTrees.Add(new KnowledgeTree { Id = inodeId });
+                break;
+        }
+        await db.SaveChangesAsync();
+
+        var result = await new SourceTextBuilder(db).BuildAsync(inodeId);
+
+        Assert.NotNull(result);
+        Assert.Equal("default", result!.SpaceId);
     }
 
     [Fact]

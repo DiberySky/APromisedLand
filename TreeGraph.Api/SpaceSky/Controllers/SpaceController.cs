@@ -91,7 +91,6 @@ public class SpaceController(
 
         space.Name = input.Name;
         space.Description = input.Description;
-        space.Type = input.Type;
 
         // 同步空间树根节点：root id = space id；名称存 nodes 注册表（R2 Name 收编）
         var root = await db.SpaceTrees.FindAsync([id], cancellationToken);

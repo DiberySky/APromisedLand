@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using TreeGraph.Api.Tests.Fixtures;
-using TreeGraph.GraphSync;
 using TreeGraph.Shared.NodeEavSky.Dtos;
 using Xunit;
 
@@ -83,11 +82,11 @@ public class DeletePrincipleTests : IntegrationTestBase
     // ============================================================
 
     [Theory]
-    [InlineData("/UnitTree", SeedSpaceIds.Unit)]
-    [InlineData("/CategoryTree", SeedSpaceIds.Type)]
-    [InlineData("/SpaceTree", null)]
-    [InlineData("/EavTree", null)]
-    public async Task TreeNodeDelete_WhenChildrenExist_Returns409(string tree, string? edgeSpaceId)
+    [InlineData("/UnitTree")]
+    [InlineData("/CategoryTree")]
+    [InlineData("/SpaceTree")]
+    [InlineData("/EavTree")]
+    public async Task TreeNodeDelete_WhenChildrenExist_Returns409(string tree)
     {
         var parentId = $"P_{Guid.NewGuid():N}";
         var childId = $"C_{Guid.NewGuid():N}";
@@ -110,15 +109,6 @@ public class DeletePrincipleTests : IntegrationTestBase
         var resp = await Client.DeleteAsync($"{tree}/{parentId}");
         Assert.Equal(HttpStatusCode.Conflict, resp.StatusCode);
         Assert.Contains("子节点", await resp.Content.ReadAsStringAsync());
-
-        // 方案 A：结构派生边 parent_of 同样计为引用，先删边再删子节点
-        if (edgeSpaceId is not null)
-        {
-            var dropEdge = await Client.DeleteAsync(
-                $"/api/spaces/{edgeSpaceId}/edge/edges/parent_of/{parentId}/0/{childId}");
-            Assert.True(dropEdge.IsSuccessStatusCode,
-                await dropEdge.Content.ReadAsStringAsync());
-        }
 
         // 父节点与其子节点都还在 → 都能正常删除
         Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync($"{tree}/{childId}")).StatusCode);

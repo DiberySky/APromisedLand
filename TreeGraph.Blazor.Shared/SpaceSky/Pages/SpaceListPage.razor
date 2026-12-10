@@ -2,7 +2,6 @@
 @page "/spaces"
 @using TreeGraph.Blazor.Shared.Common
 @using TreeGraph.Blazor.Shared.SpaceSky
-@using TreeGraph.Blazor.Shared.SpaceSky.Components
 @using TreeGraph.Blazor.Shared.SpaceSky.Dialogs
 @using TreeGraph.Blazor.Shared.SpaceSky.Services
 @using TreeGraph.Blazor.Shared.SpaceNodeSky.Dialogs
@@ -84,9 +83,9 @@
                                                         Style="background-color: #000;">
                                             <tbody>
                                                 <tr>
-                                                    <td>@TreeLabel(context.Type)</td>
+                                                    <td>空间树</td>
                                                     <td style="white-space: nowrap; text-align: right;">
-                                                        @* 打开该空间对应的树（沿用行级 OpenTreeAsync 逻辑） *@
+                                                        @* 打开该空间的空间树 *@
                                                         <MudIconButton Icon="@Icons.Material.Outlined.AccountTree"
                                                                        Color="Color.Primary"
                                                                        Size="Size.Small"
@@ -197,11 +196,6 @@
     private IEnumerable<LineDto> LinesOf(string spaceId)
         => _lines?.Where(l => l.SpaceId == spaceId) ?? [];
 
-    /// <summary>二级列表树行项目名称：空间类型对应的树标签（空间树/单位树/类型树/知识树）。</summary>
-    private static string TreeLabel(string? type)
-        => SpaceManagePanel.SpaceTypeOptions.FirstOrDefault(o => o.Value == type).Label
-           ?? "空间树";
-
     /// <summary>进入该空间的线路工作区路由（与空间维护 → 线路设置 同一入口）。</summary>
     private void OpenLines(SpaceDto space)
     {
@@ -216,37 +210,8 @@
         Nav.NavigateTo($"/spaces/manage?back={Uri.EscapeDataString(back)}");
     }
 
-    /// <summary>
-    /// 根据空间类型打开对应树：
-    /// - Type = Unit → 打开单位树（整棵树，不使用空间 Id）
-    /// - Type = Type → 打开分类树（整棵树，不使用空间 Id）
-    /// - Type = Knowledge → 打开知识树（整棵树，不使用空间 Id）
-    /// - 其他（Dynamic）→ 打开空间树（RootId = Space.Id）
-    /// </summary>
-    private void OpenTree(SpaceDto space)
-    {
-        switch (space.Type)
-        {
-            case "Unit":
-                Nav.NavigateTo(TreeRoutes.Build<UnitTree>(null, CurrentBack));
-                break;
-
-            case "Type":
-                Nav.NavigateTo(TreeRoutes.Build<CategoryTree>(null, CurrentBack));
-                break;
-
-            case "Knowledge":
-                Nav.NavigateTo(TreeRoutes.Build<KnowledgeTree>(null, CurrentBack));
-                break;
-
-            default:
-                OpenSpaceTree(space);
-                break;
-        }
-    }
-
     /// <summary>进入空间树工作区路由（根节点自检由该路由页完成）。</summary>
-    private void OpenSpaceTree(SpaceDto space)
+    private void OpenTree(SpaceDto space)
     {
         Nav.NavigateTo(
             $"/spaces/{Uri.EscapeDataString(space.Id)}/tree?back={Uri.EscapeDataString(CurrentBack)}");

@@ -580,63 +580,37 @@ public sealed class VectorSynchronizer
     }
 
     /// <summary>
-    /// 解析某空间对应的 inode 范围（与空间维护页打开树的规则一致）：
-    /// 动态空间 → 空间树中以空间 Id 为根的子树（含根，根作为 space 节点后续被排除）；
-    /// 单位空间 → 单位树全体节点；类型空间 → 分类树全体节点；知识库空间 → 知识树全体节点；
-    /// 任意类型空间另含归属该空间的线路及其下线路节点（与向量 payload space_id 同口径）。
-    /// 空间不存在时返回空集合。
+    /// 解析某空间对应的 inode 范围：
+    /// 现存空间（均为动态空间）→ 空间树中以空间 Id 为根的子树（含根，根作为 space 节点后续被排除）；
+    /// 另含归属该空间的线路及其下线路节点（与向量 payload space_id 同口径）。
+    /// 空间不存在（含已移除的类型/单位/知识库全局树锚点空间）时返回空集合。
+    /// 三棵树节点的向量同步由全量对账覆盖，归属 default（见 SourceTextBuilder）。
     /// </summary>
     private async Task<HashSet<string>> ResolveScopeAsync(string spaceId, CancellationToken ct)
     {
-        var spaceType = await _db.Spaces
-            .AsNoTracking()
-            .Where(s => s.Id == spaceId)
-            .Select(s => (SpaceType?)s.Type)
-            .FirstOrDefaultAsync(ct);
-
-        if (spaceType is null)
+        // 空间不存在（含已移除的类型/单位/知识库全局树锚点空间）→ 空范围。
+        var spaceExists = await _db.Spaces.AsNoTracking()
+            .AnyAsync(s => s.Id == spaceId, ct);
+        if (!spaceExists)
             return new HashSet<string>(StringComparer.Ordinal);
 
-        HashSet<string> scope;
-        switch (spaceType.Value)
-        {
-            case SpaceType.Unit:
-                scope = (await _db.UnitTrees.AsNoTracking()
-                        .Select(n => n.Id).ToListAsync(ct))
-                    .ToHashSet(StringComparer.Ordinal);
-                break;
+        // 现存空间均为动态空间：范围 = 以空间 Id 为根的空间树子树（含根）。
+        const string subtreeSql = """
+            WITH RECURSIVE subtree AS (
+                SELECT id FROM "space_trees" WHERE id = @spaceId
+                UNION ALL
+                SELECT c.id FROM "space_trees" c
+                INNER JOIN subtree s ON c."parent_id" = s.id
+            )
+            SELECT id AS "Value" FROM subtree
+            """;
+        var param = new NpgsqlParameter("@spaceId", spaceId);
+        var ids = await _db.Database
+            .SqlQueryRaw<string>(subtreeSql, param)
+            .ToListAsync(ct);
+        var scope = ids.ToHashSet(StringComparer.Ordinal);
 
-            case SpaceType.Type:
-                scope = (await _db.CategoryTrees.AsNoTracking()
-                        .Select(n => n.Id).ToListAsync(ct))
-                    .ToHashSet(StringComparer.Ordinal);
-                break;
-
-            case SpaceType.Knowledge:
-                scope = (await _db.KnowledgeTrees.AsNoTracking()
-                        .Select(n => n.Id).ToListAsync(ct))
-                    .ToHashSet(StringComparer.Ordinal);
-                break;
-
-            default:
-                const string subtreeSql = """
-                    WITH RECURSIVE subtree AS (
-                        SELECT id FROM "space_trees" WHERE id = @spaceId
-                        UNION ALL
-                        SELECT c.id FROM "space_trees" c
-                        INNER JOIN subtree s ON c."parent_id" = s.id
-                    )
-                    SELECT id AS "Value" FROM subtree
-                    """;
-                var param = new NpgsqlParameter("@spaceId", spaceId);
-                var ids = await _db.Database
-                    .SqlQueryRaw<string>(subtreeSql, param)
-                    .ToListAsync(ct);
-                scope = ids.ToHashSet(StringComparer.Ordinal);
-                break;
-        }
-
-        // 空间节点扁平挂在空间下（space_id 直接归属），任何类型空间的范围内都包含它们
+        // 空间节点扁平挂在空间下（space_id 直接归属），范围内包含它们
         scope.UnionWith(await _db.SpaceNodes.AsNoTracking()
             .Where(n => n.SpaceId == spaceId)
             .Select(n => n.Id).ToListAsync(ct));

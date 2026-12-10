@@ -17,13 +17,13 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203084950_InitialCreate";
+    public override string LastMigrationId => "20261209175528_RemoveSpaceTypeAndSeedSpaces";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -980,12 +980,6 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasColumnName("name");
 
-                b.Property<string>("Type")
-                    .IsRequired()
-                    .HasMaxLength(50)
-                    .HasColumnType("character varying(50)")
-                    .HasColumnName("type");
-
                 b.HasKey("Id");
 
                 b.ToTable("spaces");
@@ -995,29 +989,7 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     {
                         Id = "7a1e3f5d-9b2c-4a8e-1f0d-3c5b7e9a1c2d",
                         Description = "武汉供电段",
-                        Name = "武汉供电段",
-                        Type = "Dynamic"
-                    },
-                    new
-                    {
-                        Id = "8b2f4a6e-0c3d-5b9f-2a1e-4d6c8f0b2d3e",
-                        Description = "类型",
-                        Name = "类型",
-                        Type = "Type"
-                    },
-                    new
-                    {
-                        Id = "9c3a5b7f-1d4e-6c0a-3b2f-5e7d9a1c3e4f",
-                        Description = "单位",
-                        Name = "单位",
-                        Type = "Unit"
-                    },
-                    new
-                    {
-                        Id = "ad5e6c8f-2b3d-4a7e-9c0f-1d2b3e4f5a6b",
-                        Description = "知识库",
-                        Name = "知识库",
-                        Type = "Knowledge"
+                        Name = "武汉供电段"
                     });
             });
 

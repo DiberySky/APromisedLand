@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using TreeGraph.Api.Tests.Fixtures;
+using TreeGraph.Persistence.Data;
 using TreeGraph.Shared.EdgeSky.Dtos;
 using Xunit;
 
@@ -485,7 +488,7 @@ public class EdgeApiTests : IntegrationTestBase
         var dto = await Client.GetEavAsync<NodeSpaceDto>($"/api/edge/node-space/{src}");
         Assert.NotNull(dto);
         Assert.Equal(TestSpaceId, dto!.SpaceId);
-        Assert.False(string.IsNullOrEmpty(dto.SpaceType));
+        Assert.False(string.IsNullOrEmpty(dto.SpaceName));
 
         // 未注册的节点 id → 404
         Assert.Equal(HttpStatusCode.NotFound,
@@ -493,14 +496,12 @@ public class EdgeApiTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task UnitTree_ParentChild_SyncsParentOfEdge_AndDeleteBlockedByEdge()
+    public async Task UnitTree_ParentChild_DoesNotWriteParentOfEdge()
     {
-        const string unitSpaceId = "9c3a5b7f-1d4e-6c0a-3b2f-5e7d9a1c3e4f";
-        var unitEdgeBase = $"/api/spaces/{unitSpaceId}/edge";
-
         var parentId = $"P_{Guid.NewGuid():N}";
         var newParentId = $"N_{Guid.NewGuid():N}";
         var childId = $"C_{Guid.NewGuid():N}";
+        var nodeIds = new[] { parentId, newParentId, childId };
 
         async Task CreateNodeAsync(string id, string? parentId)
         {
@@ -511,40 +512,28 @@ public class EdgeApiTests : IntegrationTestBase
             resp.EnsureSuccessStatusCode();
         }
 
+        async Task AssertNoParentOfEdgesAsync()
+        {
+            await using var scope = Factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<TreeGraphDbContext>();
+            Assert.False(await db.Edges.AsNoTracking().AnyAsync(e =>
+                e.EdgeType == "parent_of"
+                && (nodeIds.Contains(e.SrcVid) || nodeIds.Contains(e.DstVid))));
+        }
+
         await CreateNodeAsync(parentId, null);
         await CreateNodeAsync(childId, parentId);
+        await AssertNoParentOfEdgesAsync();
 
-        // 树服务写路径直接落 parent_of 边（不经事件/GraphSync 管道），创建后立即可查
-        var inEdges = await Client.GetEavAsync<List<EdgeDto>>(
-            $"{unitEdgeBase}/edges?nodeId={childId}&direction=in");
-        Assert.Single(inEdges!);
-        Assert.Equal("parent_of", inEdges![0].EdgeType);
-        Assert.Equal(parentId, inEdges[0].SrcVid);
-        Assert.Equal(0L, inEdges[0].Rank);
-
-        // 换父：旧父边删除、新父边写入
         await CreateNodeAsync(newParentId, null);
         var move = await Client.PostAsync(
             $"/UnitTree/move?nodeId={childId}&newParentId={newParentId}", null);
         Assert.True(move.IsSuccessStatusCode, await move.Content.ReadAsStringAsync());
+        await AssertNoParentOfEdgesAsync();
 
-        var moved = await Client.GetEavAsync<List<EdgeDto>>(
-            $"{unitEdgeBase}/edges?nodeId={childId}&direction=in");
-        Assert.Single(moved!);
-        Assert.Equal(newParentId, moved![0].SrcVid);
-
-        // 方案 A：结构派生边同样计为引用，有边时删除节点被拒绝（不做级联删除）
-        Assert.Equal(HttpStatusCode.Conflict, (await Client.DeleteAsync($"/UnitTree/{childId}")).StatusCode);
-
-        // 先删边，再删节点即可成功
-        var dropEdge = await Client.DeleteAsync(
-            $"{unitEdgeBase}/edges/parent_of/{newParentId}/0/{childId}");
-        Assert.True(dropEdge.IsSuccessStatusCode, await dropEdge.Content.ReadAsStringAsync());
-
+        // 无结构派生边时，无子节点的单位树节点可直接删除。
         Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync($"/UnitTree/{childId}")).StatusCode);
-        var afterDelete = await Client.GetEavAsync<List<EdgeDto>>(
-            $"{unitEdgeBase}/edges?nodeId={childId}&direction=either");
-        Assert.Empty(afterDelete!);
+        await AssertNoParentOfEdgesAsync();
 
         await Client.DeleteAsync($"/UnitTree/{newParentId}");
         await Client.DeleteAsync($"/UnitTree/{parentId}");

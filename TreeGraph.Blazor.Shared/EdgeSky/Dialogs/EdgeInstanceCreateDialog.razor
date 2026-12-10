@@ -1,5 +1,5 @@
 @* EdgeInstanceCreateDialog.razor — 新建节点关系（边实例）。
-   打开参数 SpaceId/SpaceName/SpaceType/NodeId/Types：
+   打开参数 SpaceId/SpaceName/NodeId/Types：
    方向（出边 = 本节点为起点 / 入边 = 本节点为终点）→ 选择边类型（空间内已定义）
    → 对端节点（同空间约束：候选必须与边同属一个空间；空间内可跨类型，如 Dynamic 空间
      同时存在空间树节点与线路/线路节点，故「树搜索」「空间节点」「线路」三个入口按空间能力并行提供）
@@ -177,9 +177,6 @@
     /// <summary>打开参数：当前节点显示名（工具栏上下文）。</summary>
     [Parameter] public string? NodeName { get; set; }
 
-    /// <summary>打开参数：空间类型（Dynamic/Type/Unit/Knowledge），决定树搜索对应的树实体。</summary>
-    [Parameter] public string? SpaceType { get; set; }
-
     /// <summary>打开参数：本节点 Id。</summary>
     [Parameter] public string NodeId { get; set; } = string.Empty;
 
@@ -304,32 +301,13 @@
         _peerHelperText = null;
     }
 
-    /// <summary>空间类型是否支持树选择（Dynamic 对应空间树，其余对应各自的树实体）。</summary>
-    private bool TreePickerAvailable => SpaceType
-        is "Unit" or "Type" or "Knowledge" or "Dynamic";
+    /// <summary>现存空间均为动态空间，均有空间树，树选择始终可用。</summary>
+    private bool TreePickerAvailable => true;
 
-    /// <summary>按空间类型实例化对应的树选择器；Dynamic 空间用空间树（根即该空间）。</summary>
+    /// <summary>对端从当前空间的空间树选择（空间树多根：根 Id 即 Space.Id，限定到当前空间）。</summary>
     private async Task OpenPeerTreePickerAsync()
     {
-        switch (SpaceType)
-        {
-            case "Unit":
-                await PickPeerFromTreeAsync<UnitTree>();
-                break;
-            case "Type":
-                await PickPeerFromTreeAsync<CategoryTree>();
-                break;
-            case "Knowledge":
-                await PickPeerFromTreeAsync<KnowledgeTree>();
-                break;
-            case "Dynamic":
-                // 空间树多根：根 Id 即 Space.Id，限定到当前空间
-                await PickPeerFromTreeAsync<SpaceTree>(SpaceId);
-                break;
-            default:
-                Snackbar.Add("当前空间没有可用的树结构，无法从树选择", Severity.Info);
-                break;
-        }
+        await PickPeerFromTreeAsync<SpaceTree>(SpaceId);
     }
 
     /// <summary>以树视图选节点；边关系对端可为任意节点，故放开叶子限制（SelectLeaf=false）。</summary>

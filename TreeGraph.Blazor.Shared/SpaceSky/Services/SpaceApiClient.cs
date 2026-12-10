@@ -25,10 +25,8 @@ public class SpaceApiClient(HttpClient httpClient)
         if (apiResponse?.Success != true || apiResponse.Data == null)
             return [];
 
-        // 排序：类型（Type）和单位（Unit）排最后，其余（如动态 Dynamic）排前；同组按名称升序。
         return apiResponse.Data
-            .OrderBy(s => s.Type is "Type" or "Unit" ? 1 : 0)
-            .ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
 

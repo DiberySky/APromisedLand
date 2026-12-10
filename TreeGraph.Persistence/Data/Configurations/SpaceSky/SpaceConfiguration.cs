@@ -13,7 +13,6 @@ public class SpaceConfiguration : IEntityTypeConfiguration<Space>
         e.Property(x => x.Id).HasColumnName("id").HasMaxLength(36);
         e.Property(x => x.Name).HasColumnName("name").HasMaxLength(200).IsRequired();
         e.Property(x => x.Description).HasColumnName("description").HasMaxLength(1000);
-        e.Property(x => x.Type).HasColumnName("type").HasConversion<string>().HasMaxLength(50).IsRequired();
 
         e.HasData(Space.SeedData());
     }

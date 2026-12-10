@@ -201,33 +201,11 @@ public sealed class GraphSynchronizer
                 return new GraphNodeInfo(inodeId, row.Name ?? string.Empty, GraphNaming.SpaceTreeTag,
                     "SpaceTree", false, parentId, null, rootSpaceId);
             }
+            // 单位树/分类树/知识树不再同步到图：直接返回 null，不解析、不入 Nebula。
             case "UnitTree":
-            {
-                var parentId = await _db.UnitTrees.AsNoTracking()
-                    .Where(n => n.Id == inodeId)
-                    .Select(n => n.ParentId)
-                    .FirstOrDefaultAsync(ct);
-                return new GraphNodeInfo(inodeId, row.Name ?? string.Empty, GraphNaming.UnitTreeTag,
-                    "UnitTree", false, parentId, null, SeedSpaceIds.Unit);
-            }
             case "CategoryTree":
-            {
-                var h = await _db.CategoryTrees.AsNoTracking()
-                    .Where(n => n.Id == inodeId)
-                    .Select(n => new { n.ParentId, n.IsArchived })
-                    .FirstOrDefaultAsync(ct);
-                return new GraphNodeInfo(inodeId, row.Name ?? string.Empty, GraphNaming.CategoryTreeTag,
-                    "CategoryTree", h?.IsArchived ?? false, h?.ParentId, null, SeedSpaceIds.Type);
-            }
             case "KnowledgeTree":
-            {
-                var h = await _db.KnowledgeTrees.AsNoTracking()
-                    .Where(n => n.Id == inodeId)
-                    .Select(n => new { n.ParentId, n.IsArchived })
-                    .FirstOrDefaultAsync(ct);
-                return new GraphNodeInfo(inodeId, row.Name ?? string.Empty, GraphNaming.KnowledgeTreeTag,
-                    "KnowledgeTree", h?.IsArchived ?? false, h?.ParentId, null, SeedSpaceIds.Knowledge);
-            }
+                return null;
             case "EavTree":
             {
                 // EAV 树不归属任何空间：SpaceId = null → 同步到全部空间（与自由 Node 同口径）
@@ -713,12 +691,7 @@ public sealed class GraphSynchronizer
 
         if (includeTrees)
         {
-            if (spaceId == SeedSpaceIds.Unit)
-                AddTree(ctx.UnitTrees, GraphNaming.UnitTreeTag, "UnitTree");
-            if (spaceId == SeedSpaceIds.Type)
-                AddTree(ctx.CategoryTrees, GraphNaming.CategoryTreeTag, "CategoryTree");
-            if (spaceId == SeedSpaceIds.Knowledge)
-                AddTree(ctx.KnowledgeTrees, GraphNaming.KnowledgeTreeTag, "KnowledgeTree");
+            // 单位树/分类树/知识树不再同步到图：已从按空间同步段移除。
             // EAV 树不归属空间：每个空间都写入（与自由 Node 同口径）
             AddTree(ctx.EavTrees, GraphNaming.EavTreeTag, "EavTree");
         }

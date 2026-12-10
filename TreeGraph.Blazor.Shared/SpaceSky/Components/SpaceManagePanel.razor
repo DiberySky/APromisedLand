@@ -29,7 +29,6 @@ else
     <MudTable Items="_spaces ?? (IReadOnlyList<SpaceDto>)[]" Hover="true" Bordered="true" Dense="true" Breakpoint="Breakpoint.None">
         <HeaderContent>
             <MudTh>名称</MudTh>
-            <MudTh>类型</MudTh>
             <MudTh>描述</MudTh>
             <MudTh Style="width: 1%; white-space: nowrap; text-align: right;">
                 <MudIconButton Icon="@Icons.Material.Outlined.Add"
@@ -41,7 +40,6 @@ else
         </HeaderContent>
         <RowTemplate>
             <MudTd>@context.Name</MudTd>
-            <MudTd>@SpaceTypeLabel(context.Type)</MudTd>
             <MudTd>@context.Description</MudTd>
             <MudTd Style="white-space: nowrap; text-align: right;">
                 <MudIconButton Icon="@Icons.Material.Outlined.Delete"
@@ -65,15 +63,15 @@ else
             @if (IsExpanded(context.Id))
             {
                 <MudTr>
-                    <td colspan="4" style="padding: 0 32px; background-color: #000;">
+                    <td colspan="3" style="padding: 0 32px; background-color: #000;">
                         @* 二级列表：树 + 线路 + 关系 + 语义刷新 + 图同步（与空间管理「空间」列表二级列表风格对齐） *@
                         <MudSimpleTable Dense="true" Hover="true"
                                         Style="background-color: #000;">
                             <tbody>
                                 <tr>
-                                    <td>@SpaceTypeLabel(context.Type)</td>
+                                    <td>空间树</td>
                                     <td style="white-space: nowrap; text-align: right;">
-                                        @* 打开该空间对应的树（类型 → 对应整棵树；动态 → 空间树 RootId = Space.Id） *@
+                                        @* 打开该空间的空间树（RootId = Space.Id） *@
                                         <MudIconButton Icon="@Icons.Material.Outlined.AccountTree"
                                                        Color="Color.Primary"
                                                        Size="Size.Small"
@@ -154,50 +152,8 @@ else
 }
 
 @code {
-    /// <summary>空间类型选项（值 = 后端 SpaceType 枚举名；标签随其承载的树命名）。</summary>
-    internal static readonly (string Value, string Label)[] SpaceTypeOptions =
-    {
-        ("Dynamic", "空间树"),
-        ("Type", "类型树"),
-        ("Unit", "单位树"),
-        ("Knowledge", "知识树"),
-    };
-
-    private static string SpaceTypeLabel(string? type)
-        => SpaceTypeOptions.FirstOrDefault(o => o.Value == type).Label
-           ?? type ?? "空间树";
-
-    /// <summary>
-    /// 根据空间类型打开对应树：
-    /// - Type = Unit → 打开单位树（整棵树，不使用空间 Id）
-    /// - Type = Type → 打开分类树（整棵树，不使用空间 Id）
-    /// - Type = Knowledge → 打开知识树（整棵树，不使用空间 Id）
-    /// - 其他（Dynamic）→ 打开空间树（RootId = Space.Id）
-    /// </summary>
-    private void OpenTree(SpaceDto space)
-    {
-        switch (space.Type)
-        {
-            case "Unit":
-                Nav.NavigateTo(TreeRoutes.Build<UnitTree>(null, CurrentBack));
-                break;
-
-            case "Type":
-                Nav.NavigateTo(TreeRoutes.Build<CategoryTree>(null, CurrentBack));
-                break;
-
-            case "Knowledge":
-                Nav.NavigateTo(TreeRoutes.Build<KnowledgeTree>(null, CurrentBack));
-                break;
-
-            default:
-                OpenSpaceTree(space);
-                break;
-        }
-    }
-
     /// <summary>进入空间树工作区路由（根节点自检由该路由页完成）。</summary>
-    private void OpenSpaceTree(SpaceDto space)
+    private void OpenTree(SpaceDto space)
     {
         Nav.NavigateTo(
             $"/spaces/{Uri.EscapeDataString(space.Id)}/tree?back={Uri.EscapeDataString(CurrentBack)}");
@@ -280,8 +236,7 @@ else
     }
 
     /// <summary>
-    /// 打开向量刷新对话框（无确认步骤）：可视化该空间范围的向量对账进度。
-    /// 范围与打开该空间的树一致：动态空间 = 空间树子树；单位空间 = 单位树；类型空间 = 分类树；知识库空间 = 知识树。
+    /// 打开向量刷新对话框（无确认步骤）：可视化该空间的空间树子树向量对账进度。
     /// </summary>
     private async Task OpenVectorRefreshAsync(SpaceDto space)
     {

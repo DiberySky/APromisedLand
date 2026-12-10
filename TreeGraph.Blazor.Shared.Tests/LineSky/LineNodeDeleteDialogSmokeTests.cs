@@ -180,7 +180,7 @@ public class LineNodeDeleteDialogSmokeTests : BunitTestBase
     [Fact]
     public async Task Precheck_RelationEdges_ShowsWarning_AndDisablesSubmit()
     {
-        var nodeSpace = new { spaceId = TestSpaceId, spaceName = "空间", spaceType = "Dynamic" };
+        var nodeSpace = new { spaceId = TestSpaceId, spaceName = "空间" };
         // 出边：1 条关系边（对端 x 不在本线）；入边：段边（p1 是同线节点，任意类型都按段边排除）
         var outEdges = new[] { Edge("rel_x", TestNodeId, "x") };
         var inEdges = new[] { Edge("line_segment", "p1", TestNodeId) };

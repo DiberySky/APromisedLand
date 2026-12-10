@@ -232,7 +232,7 @@ public sealed class SourceTextBuilder
     /// 解析节点向量的归属空间（payload space_id，供按空间检索过滤）：
     ///   空间树节点 → 自身或最近的空间祖先（Id ∈ spaces）；
     ///   EAV 树节点 → 无空间归属，归 "default"（仅全局检索可见）；
-    ///   单位/分类/知识树节点 → 对应类型空间（当前每类型单空间假设，与对账 ResolveScope 口径一致）；
+    ///   单位/分类/知识树节点 → 无空间归属，归 "default"（仅全局检索可见，三棵树不再同步到图）；
     ///   线路节点 → 所属线路的图空间（lines.space_id，与线路同口径）；
     ///   空间节点 → 自身 space_id（归属空间）；
     ///   线路 → 自身 space_id（lines.space_id，与空间节点同口径）。
@@ -294,17 +294,9 @@ public sealed class SourceTextBuilder
                 : "default";
         }
 
-        SpaceType? spaceType = unit is not null ? SpaceType.Unit
-            : category is not null ? SpaceType.Type
-            : knowledge is not null ? SpaceType.Knowledge
-            : null;
-        if (spaceType is null) return "default"; // EAV 树节点 / 线路节点
-
-        return await _db.Spaces.AsNoTracking()
-            .Where(s => s.Type == spaceType.Value)
-            .OrderBy(s => s.Id)
-            .Select(s => s.Id)
-            .FirstOrDefaultAsync(ct) ?? "default";
+        // 单位/分类/知识树节点不再归属空间：向量 payload space_id 归 "default"。
+        // （EAV 树节点也无空间归属，同归 default。）
+        return "default";
     }
 
     /// <summary>
