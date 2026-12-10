@@ -7,6 +7,7 @@ using MudBlazor;
 using MudBlazor.Services;
 using TreeGraph.Blazor.Shared.Common;
 using TreeGraph.Blazor.Shared.FileStorageSky.Services;
+using TreeGraph.Blazor.Shared.MediaCapture;
 using TreeGraph.Shared.FileStorageSky.Contracts;
 using Xunit;
 
@@ -43,7 +44,7 @@ public class UploadProgressDialogTests : BunitTestBase
     private static UploadProgressDialog.UploadRequest Request(
         string name, long size, string contentType = "application/octet-stream",
         int maxBytesPerRead = int.MaxValue) =>
-        new(new FakeBrowserFile(name, size, contentType, maxBytesPerRead));
+        new(new BrowserFileUploadSource(new FakeBrowserFile(name, size, contentType, maxBytesPerRead)));
 
     // ============================================================
     // 1. 小文件直传（< 256KB，不分块）→ Initiate → Chunk → Complete → Close
@@ -100,9 +101,49 @@ public class UploadProgressDialogTests : BunitTestBase
             uploadId, 0, It.IsAny<Stream>(), 1024,
             It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
         _storage.Verify(s => s.CompleteUploadAsync(
-            uploadId, null, It.IsAny<CancellationToken>()), Times.Once);
+            uploadId, It.IsAny<CompleteUploadRequest>(), It.IsAny<CancellationToken>()), Times.Once);
         _storage.Verify(s => s.GetFileByDocIdAsync(
             "doc-1", 1, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Upload_SendsHostContextAndMetadataToCompleteRequest()
+    {
+        var uploadId = Guid.NewGuid();
+        var bytes = new byte[] { 1, 2, 3, 4 };
+        var request = new UploadProgressDialog.UploadRequest(
+            new StreamUploadSource("现场.jpg", "image/jpeg", bytes.Length, () => new MemoryStream(bytes)),
+            new MediaHostContext { HostType = "eav-binding", HostId = "host-1", Usage = "现场照片" },
+            "photo",
+            new Dictionary<string, object?> { ["capturedAt"] = DateTimeOffset.UtcNow });
+
+        _storage.Setup(s => s.InitiateUploadAsync(It.IsAny<InitiateUploadRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new InitiateUploadResponse { UploadId = uploadId, TotalChunks = 1, ChunkSize = 4 });
+        _storage.Setup(s => s.UploadChunkAsync(
+                uploadId, 0, It.IsAny<Stream>(), 4, It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UploadChunkResponse(uploadId, 0, 1, 1));
+        _storage.Setup(s => s.CompleteUploadAsync(
+                uploadId, It.IsAny<CompleteUploadRequest?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CompleteUploadResponse { DocId = "doc-host", Version = 1, Size = 4 });
+        _storage.Setup(s => s.GetFileByDocIdAsync("doc-host", 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new FileMetadataDto
+            {
+                DocId = "doc-host", Version = 1, FileName = "现场.jpg",
+                ContentType = "image/jpeg", Size = 4, Status = "active",
+                HostType = "eav-binding", HostId = "host-1", Usage = "现场照片", MediaSource = "photo"
+            });
+
+        await OpenAsync(new DialogParameters { { nameof(UploadProgressDialog.Request), request } });
+
+        _storage.Verify(s => s.CompleteUploadAsync(
+            uploadId,
+            It.Is<CompleteUploadRequest>(r =>
+                r.HostType == "eav-binding"
+                && r.HostId == "host-1"
+                && r.Usage == "现场照片"
+                && r.MediaSource == "photo"
+                && !string.IsNullOrWhiteSpace(r.MetadataJson)),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     // ============================================================

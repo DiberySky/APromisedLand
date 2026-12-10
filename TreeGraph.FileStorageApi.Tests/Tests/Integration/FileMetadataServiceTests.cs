@@ -18,7 +18,8 @@ public sealed class FileMetadataServiceTests : ServiceTestBase
 
     private DocumentMetadataEntity Meta(
         string tenant, string docId, int version,
-        string status = "active", DateTimeOffset? createdAt = null)
+        string status = "active", DateTimeOffset? createdAt = null,
+        string? hostType = null, string? hostId = null, string? usage = null, string? mediaSource = null)
         => new()
         {
             DocId = docId,
@@ -29,6 +30,10 @@ public sealed class FileMetadataServiceTests : ServiceTestBase
             Size = 100 * version,
             ObjectKey = $"{tenant}/{docId}/v{version}/f.bin",
             Status = status,
+            HostType = hostType,
+            HostId = hostId,
+            Usage = usage,
+            MediaSource = mediaSource,
             CreatedAt = createdAt ?? DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow,
         };
@@ -76,6 +81,39 @@ public sealed class FileMetadataServiceTests : ServiceTestBase
         // take=0 → 钳为 1；take 超上限 → 钳为 200
         Assert.Single(await Files.ListAsync(0, 0, CancellationToken.None));
         Assert.Equal(5, (await Files.ListAsync(0, 1000, CancellationToken.None)).Count);
+    }
+
+    [Fact]
+    public async Task ListByHost_FiltersTenantAndHost_ExcludesDeleted_OrdersByCreatedDesc()
+    {
+        await WipeDbAsync();
+        Caller.Tenant = "t1";
+        var baseTime = DateTimeOffset.UtcNow.AddMinutes(-10);
+
+        var older = await SeedAsync(Meta("t1", "doc-a", 1,
+            createdAt: baseTime, hostType: "eav-binding", hostId: "host-1", usage: "现场照片", mediaSource: "photo"));
+        var newer = await SeedAsync(Meta("t1", "doc-b", 1,
+            createdAt: baseTime.AddMinutes(1), hostType: "eav-binding", hostId: "host-1", usage: "操作说明", mediaSource: "video"));
+        await SeedAsync(Meta("t1", "doc-c", 1,
+            status: "deleted", createdAt: baseTime.AddMinutes(2), hostType: "eav-binding", hostId: "host-1"));
+        await SeedAsync(Meta("t2", "doc-d", 1,
+            createdAt: baseTime.AddMinutes(3), hostType: "eav-binding", hostId: "host-1"));
+        await SeedAsync(Meta("t1", "doc-e", 1,
+            createdAt: baseTime.AddMinutes(4), hostType: "eav-binding", hostId: "host-2"));
+
+        var list = await Files.ListByHostAsync("eav-binding", "host-1", 0, 50, CancellationToken.None);
+
+        Assert.Equal([newer.Id, older.Id], list.Select(m => m.Id));
+        Assert.All(list, m =>
+        {
+            Assert.Equal("t1", m.Tenant);
+            Assert.Equal("eav-binding", m.HostType);
+            Assert.Equal("host-1", m.HostId);
+        });
+        Assert.Equal("video", list[0].MediaSource);
+        Assert.Equal("操作说明", list[0].Usage);
+
+        Assert.Empty(await Files.ListByHostAsync("", "host-1", 0, 50, CancellationToken.None));
     }
 
     [Fact]

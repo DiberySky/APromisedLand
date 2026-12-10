@@ -2,6 +2,8 @@
 @* 持有完整上传工作流：Initiate → Heartbeat → Chunks → Complete → CloseWith(FileMeta) *@
 
 @namespace TreeGraph.Blazor.Shared.Common
+@using System.Text.Json
+@using TreeGraph.Blazor.Shared.MediaCapture
 @using TreeGraph.Shared.FileStorageSky.Contracts
 
 <DialogShell Title="@Title"
@@ -45,7 +47,7 @@
 @code {
     [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
 
-    /// <summary>必填：上传源（IBrowserFile + 文件元数据）。</summary>
+    /// <summary>必填：上传源（浏览器文件 / MAUI 拍摄结果 / 本地待上传文件）。</summary>
     [Parameter, EditorRequired] public UploadRequest Request { get; set; } = null!;
 
     private string Title => "上传文件";
@@ -67,26 +69,25 @@
 
     protected override void OnInitialized()
     {
-        _fileName = Request.File.Name;
-        _totalBytes = Request.File.Size;
+        _fileName = Request.Source.FileName;
+        _totalBytes = Request.Source.Size;
     }
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            var fingerprint = $"{Request.File.Name}:{Request.File.Size}";
-            var chunkSize = Request.File.Size >= 256L * 1024
-                ? (int)Math.Min(8L * 1024 * 1024, Request.File.Size)
+            var fingerprint = $"{Request.Source.FileName}:{Request.Source.Size}";
+            var chunkSize = Request.Source.Size >= 256L * 1024
+                ? (int)Math.Min(8L * 1024 * 1024, Request.Source.Size)
                 : (int?)null;
 
             var ct = _cts.Token;
             var init = await FileStorage.InitiateUploadAsync(new InitiateUploadRequest
             {
-                FileName = Request.File.Name,
-                ContentType = string.IsNullOrWhiteSpace(Request.File.ContentType)
-                    ? "application/octet-stream" : Request.File.ContentType,
-                TotalSize = Request.File.Size,
+                FileName = Request.Source.FileName,
+                ContentType = Request.Source.ContentType,
+                TotalSize = Request.Source.Size,
                 ChunkSize = chunkSize,
                 Fingerprint = fingerprint,
             }, ct);
@@ -101,8 +102,8 @@
             }
 
             _ = HeartbeatLoop(init.UploadId, ct);
-            await UploadChunksAsync(Request.File, init, init.ChunkSize, ct);
-            await CompleteAndCloseAsync(init.UploadId, Request.File, ct);
+            await UploadChunksAsync(init, init.ChunkSize, ct);
+            await CompleteAndCloseAsync(init.UploadId, ct);
         }
         catch (OperationCanceledException)
         {
@@ -118,11 +119,11 @@
         }
     }
 
-    private async Task UploadChunksAsync(IBrowserFile file, InitiateUploadResponse init, int chunkSize, CancellationToken ct)
+    private async Task UploadChunksAsync(InitiateUploadResponse init, int chunkSize, CancellationToken ct)
     {
-        await using var stream = file.OpenReadStream(maxAllowedSize: 2L * 1024 * 1024 * 1024, ct);
+        await using var stream = Request.Source.OpenReadStream();
 
-        // 断点续传：IBrowserFile 流不可 Seek，先 drain 掉已上传字节
+        // 断点续传：流未必可 Seek，先 drain 掉已上传字节
         if (_uploadedBytes > 0)
         {
             var drain = new byte[Math.Min(81920, _uploadedBytes)];
@@ -175,18 +176,49 @@
         catch { /* 心跳失败不阻断主流程 */ }
     }
 
-    private async Task CompleteAndCloseAsync(Guid uploadId, IBrowserFile file, CancellationToken ct)
+    private async Task CompleteAndCloseAsync(Guid uploadId, CancellationToken ct)
     {
         if (_cancelled || _error is not null) return;
-        var complete = await FileStorage.CompleteUploadAsync(uploadId, request: null, ct);
+        var complete = await FileStorage.CompleteUploadAsync(uploadId, BuildCompleteRequest(), ct);
         var full = await FileStorage.GetFileByDocIdAsync(complete.DocId, complete.Version, ct);
         var meta = full is not null
-            ? new FileMeta(full.DocId, full.FileName, full.ContentType, full.Size, full.Sha256, full.Version, full.Status)
-            : new FileMeta(complete.DocId, file.Name,
-                string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType,
-                complete.Size, complete.Sha256, complete.Version, "active");
+            ? new FileMeta(full.DocId, full.FileName, full.ContentType, full.Size, full.Sha256, full.Version, full.Status,
+                           full.HostType, full.HostId, full.Usage, full.MediaSource)
+            : new FileMeta(complete.DocId, Request.Source.FileName, Request.Source.ContentType,
+                complete.Size, complete.Sha256, complete.Version, "active",
+                Request.HostContext?.HostType, Request.HostContext?.HostId, Request.HostContext?.Usage, Request.MediaSource);
         _completed = true;
         MudDialog?.Close(DialogResult.Ok(new UploadDialogResult(Meta: meta, Error: null)));
+    }
+
+    private CompleteUploadRequest BuildCompleteRequest()
+    {
+        var metadata = new Dictionary<string, object?>();
+        if (Request.Metadata is not null)
+        {
+            foreach (var pair in Request.Metadata)
+                metadata[pair.Key] = pair.Value;
+        }
+
+        if (Request.HostContext is { } host)
+        {
+            metadata["hostType"] = host.HostType;
+            metadata["hostId"] = host.HostId;
+            if (!string.IsNullOrWhiteSpace(host.Usage))
+                metadata["usage"] = host.Usage;
+        }
+
+        if (!string.IsNullOrWhiteSpace(Request.MediaSource))
+            metadata["mediaSource"] = Request.MediaSource;
+
+        return new CompleteUploadRequest
+        {
+            MetadataJson = JsonSerializer.Serialize(metadata),
+            HostType = Request.HostContext?.HostType,
+            HostId = Request.HostContext?.HostId,
+            Usage = Request.HostContext?.Usage,
+            MediaSource = Request.MediaSource,
+        };
     }
 
     private Task CancelAsync()
@@ -211,8 +243,12 @@
         _completed ? "完成" :
         _cancelled ? "已取消" : "上传中";
 
-    /// <summary>FileField → UploadProgressDialog 的请求 DTO。</summary>
-    public sealed record UploadRequest(IBrowserFile File);
+    /// <summary>统一上传请求：支持任意 IUploadSource + 宿主上下文。</summary>
+    public sealed record UploadRequest(
+        IUploadSource Source,
+        MediaHostContext? HostContext = null,
+        string? MediaSource = null,
+        IReadOnlyDictionary<string, object?>? Metadata = null);
 
     /// <summary>对话框返回结果：成功时 Meta 有值，失败时 Error 有值，取消时两者均为 null。</summary>
     public sealed record UploadDialogResult(FileMeta? Meta, string? Error);
@@ -220,6 +256,8 @@
     /// <summary>上传完成返回给 FileField 的元数据（纯 C# 对象，方便 DialogResult.Ok/Close 装箱）。</summary>
     public sealed record FileMeta(
         string DocId, string FileName, string ContentType, long Size,
-        string? Sha256, int Version, string Status
+        string? Sha256, int Version, string Status,
+        string? HostType = null, string? HostId = null,
+        string? Usage = null, string? MediaSource = null
     );
 }

@@ -1,15 +1,43 @@
 @* NumberField.razor *@
 @* 数值字段渲染器（文档 6.2），int / decimal（无单位）共用。
    编辑与只读均应用格式：int 固定 F0；decimal 按 ValidationRule.precision 用 F{n}。
-   输入值在提交时按精度实际舍入（AwayFromZero），保证真实值与显示一致、可通过服务端校验。 *@
+   输入值在提交时按精度实际舍入（AwayFromZero），保证真实值与显示一致、可通过服务端校验。
+   右侧可选「核查照片」入口：编辑态拍照/选图，存为该属性（EAV 绑定）的附件；
+   只读态显示查看图标，打开最近一张核查照片。 *@
+@using TreeGraph.Blazor.Shared.Common
+@using TreeGraph.Blazor.Shared.MediaCapture
+@using TreeGraph.Blazor.Shared.FileStorageSky.Services
 @inject TreeGraph.Blazor.Shared.Platform.IPlatformContext Platform
+@inject IEnumerable<IMediaCaptureService> MediaCaptureServices
+@inject IFileStorageClient FileStorage
+@inject IDialogService Dialog
+@inject ISnackbar Snackbar
 
-<NumberInputField T="decimal?" Label="@Attr.DisplayName"
-                  Value="_value" ValueChanged="OnValueChanged"
-                  Required="@Attr.IsRequired"
-                  ReadOnly="@ReadOnly"
-                  Dense="true"
-                  InputMode="@(Platform.IsMobile ? InputMode.numeric : InputMode.none)" />
+<div class="d-flex align-center">
+    <div class="flex-grow-1">
+        <NumberInputField T="decimal?" Label="@Attr.DisplayName"
+                          Value="_value" ValueChanged="OnValueChanged"
+                          Required="@Attr.IsRequired"
+                          ReadOnly="@ReadOnly"
+                          Dense="true"
+                          InputMode="@(Platform.IsMobile ? InputMode.numeric : InputMode.none)" />
+    </div>
+    @if (EvidenceHost is not null)
+    {
+        @if (!ReadOnly)
+        {
+            <MudIconButton Icon="@Icons.Material.Outlined.PhotoCamera"
+                           Size="Size.Small" Color="Color.Secondary" Class="ml-1"
+                           title="拍照或从相册选择（核查照片）"
+                           OnClick="CaptureEvidenceAsync" />
+        }
+        @* 编辑态与只读态都可查看已有核查照片（编辑时点错可先核对再重拍） *@
+        <MudIconButton Icon="@Icons.Material.Outlined.ImageSearch"
+                       Size="Size.Small" Color="Color.Secondary" Class="ml-1"
+                       title="查看核查照片"
+                       OnClick="ViewEvidenceAsync" />
+    }
+</div>
 
 @code {
     [Parameter, EditorRequired] public AttributeSchemaDto Attr { get; set; } = null!;
@@ -17,7 +45,12 @@
     [Parameter] public EventCallback<decimal?> ValueChanged { get; set; }
     [Parameter] public bool ReadOnly { get; set; }
 
+    /// <summary>核查照片的宿主上下文（HostType/HostId 必填，Usage 作为该属性的照片标记）。为 null 时不显示入口。</summary>
+    [Parameter] public MediaHostContext? EvidenceHost { get; set; }
+
     private decimal? _value;
+
+    private IMediaCaptureService? MediaCapture => MediaCaptureServices.FirstOrDefault();
 
     /// <summary>小数精度（ValidationRule.precision）；int 固定 0；未配置的 decimal 为 null。</summary>
     private int? Precision
@@ -47,4 +80,134 @@
         => v is { } d && Precision is { } digits
             ? Math.Round(d, digits, MidpointRounding.AwayFromZero)
             : v;
+
+    // ---------- 核查照片 ----------
+
+    /// <summary>编辑态：先选来源（系统相机窗口无法自带相册入口），拍照/选图后上传为该属性附件。</summary>
+    private async Task CaptureEvidenceAsync()
+    {
+        if (MediaCapture is null || EvidenceHost is null)
+        {
+            Snackbar.Add("当前平台不支持拍摄", Severity.Warning);
+            return;
+        }
+
+        var choice = await Dialog.ShowMessageBoxAsync(
+            "核查照片",
+            "拍摄新照片，或从相册选择已有照片？",
+            yesText: "拍照",
+            noText: "从相册选择",
+            cancelText: "取消");
+        if (choice is null) return;
+
+        try
+        {
+            var options = new MediaCaptureOptions { HostContext = EvidenceHost, Usage = EvidenceHost.Usage };
+            var media = choice.Value
+                ? await MediaCapture.CapturePhotoAsync(options)
+                : await MediaCapture.PickPhotoAsync(options);
+            if (media is null) return;
+
+            var request = new UploadProgressDialog.UploadRequest(
+                new StreamUploadSource(media.FileName, media.ContentType, media.Size, media.OpenReadStream),
+                EvidenceHost,
+                MediaSourceNames.Photo,
+                new Dictionary<string, object?>
+                {
+                    ["capturedAt"] = media.CapturedAt,
+                    ["attribute"] = Attr.AttributeName,
+                });
+
+            var parameters = new DialogParameters
+            {
+                { nameof(UploadProgressDialog.Request), request }
+            };
+            var dialogRef = await Dialog.ShowAsync<UploadProgressDialog>(
+                string.Empty, parameters,
+                new DialogOptions
+                {
+                    FullScreen = false, FullWidth = false, MaxWidth = MaxWidth.Small,
+                    CloseButton = true, BackdropClick = false, CloseOnEscapeKey = true,
+                    Position = DialogPosition.Center,
+                });
+            var result = await dialogRef.Result;
+
+            if (result?.Data is UploadProgressDialog.UploadDialogResult r)
+            {
+                if (r.Meta is not null)
+                {
+                    // 覆盖策略：只保留最新一张，删除该属性其余旧照片
+                    await DeleteOtherEvidenceAsync(r.Meta.DocId);
+                    Snackbar.Add("核查照片已保存", Severity.Success);
+                }
+                else if (r.Error is not null)
+                    Snackbar.Add($"核查照片上传失败：{r.Error}", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"拍照/上传失败：{ex.Message}", Severity.Error);
+        }
+    }
+
+    /// <summary>覆盖策略：删除该属性下除 keepDocId 以外的旧核查照片，避免存储无限增长。</summary>
+    private async Task DeleteOtherEvidenceAsync(string keepDocId)
+    {
+        if (EvidenceHost is null) return;
+
+        try
+        {
+            var files = await FileStorage.ListByHostAsync(EvidenceHost.HostType, EvidenceHost.HostId);
+            foreach (var f in files.Where(f =>
+                         string.Equals(f.Usage, EvidenceHost.Usage, StringComparison.Ordinal)
+                         && !string.Equals(f.DocId, keepDocId, StringComparison.Ordinal)))
+            {
+                await FileStorage.DeleteFileAsync(f.Id);
+            }
+        }
+        catch
+        {
+            // 旧照片清理失败不影响本次拍照结果
+        }
+    }
+
+    /// <summary>只读态：弹窗查看该属性最近一张核查照片（不跳路由，关闭后回到当前表单）。</summary>
+    private async Task ViewEvidenceAsync()
+    {
+        if (EvidenceHost is null) return;
+
+        try
+        {
+            var files = await FileStorage.ListByHostAsync(EvidenceHost.HostType, EvidenceHost.HostId);
+            var photo = files
+                .Where(f => string.Equals(f.Usage, EvidenceHost.Usage, StringComparison.Ordinal))
+                .OrderByDescending(f => f.CreatedAt)
+                .FirstOrDefault();
+
+            if (photo is null)
+            {
+                Snackbar.Add("该属性暂无核查照片", Severity.Info);
+                return;
+            }
+
+            var parameters = new DialogParameters<FilePreviewDialog>
+            {
+                { x => x.DocId, photo.DocId },
+                { x => x.Version, photo.Version },
+                { x => x.AsDialog, true },
+            };
+            await Dialog.ShowAsync<FilePreviewDialog>(
+                string.Empty, parameters,
+                new DialogOptions
+                {
+                    FullScreen = false, FullWidth = true, MaxWidth = MaxWidth.Medium,
+                    CloseButton = true, BackdropClick = false, CloseOnEscapeKey = true,
+                    Position = DialogPosition.Center,
+                });
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"核查照片加载失败：{ex.Message}", Severity.Error);
+        }
+    }
 }

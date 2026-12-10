@@ -38,7 +38,7 @@
             <EmptyStateSky Icon="@Icons.Material.Outlined.Workspaces"
                            Title="暂无空间">
                 <Description>
-                    <text>点击右上角编辑图标维护空间</text>
+                    <text>暂无空间数据，可在「信息维护 → 空间维护」中新建空间</text>
                 </Description>
             </EmptyStateSky>
         }
@@ -49,15 +49,8 @@
                         <HeaderContent>
                             <MudTh>名称</MudTh>
                             <MudTh>描述</MudTh>
-                            <MudTh Style="width: 1%; white-space: nowrap; text-align: right;">
-                                <MudButton Variant="Variant.Text"
-                                           StartIcon="@Icons.Material.Outlined.EditNote"
-                                           Color="Color.Success"
-                                           Size="Size.Small"
-                                           OnClick="@OpenSpaceManage">
-                                    空间维护
-                                </MudButton>
-                            </MudTh>
+                            @* 操作列：仅保留行内展开图标（维护入口已移至「信息维护 → 空间维护」） *@
+                            <MudTh Style="width: 1%; white-space: nowrap;" />
                         </HeaderContent>
                         <RowTemplate>
                             <MudTd>@context.Name</MudTd>
@@ -201,13 +194,6 @@
     {
         Nav.NavigateTo(
             $"/spaces/{Uri.EscapeDataString(space.Id)}/lines?back={Uri.EscapeDataString(CurrentBack)}");
-    }
-
-    /// <summary>进入空间维护工作区路由，返回时回到当前空间列表。</summary>
-    private void OpenSpaceManage()
-    {
-        var back = "/" + Nav.ToBaseRelativePath(Nav.Uri);
-        Nav.NavigateTo($"/spaces/manage?back={Uri.EscapeDataString(back)}");
     }
 
     /// <summary>进入空间树工作区路由（根节点自检由该路由页完成）。</summary>

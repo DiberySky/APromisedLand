@@ -19,6 +19,14 @@ public sealed class FilesController(IFileMetadataService files) : ControllerBase
         CancellationToken ct = default)
         => Ok(await files.ListAsync(skip, take, ct));
 
+    [HttpGet("by-host")]
+    [ProducesResponseType(typeof(IReadOnlyList<FileMetadataDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<FileMetadataDto>>> ListByHost(
+        [FromQuery] string hostType, [FromQuery] string hostId,
+        [FromQuery] int skip = 0, [FromQuery] int take = 50,
+        CancellationToken ct = default)
+        => Ok(await files.ListByHostAsync(hostType, hostId, skip, take, ct));
+
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(FileMetadataDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

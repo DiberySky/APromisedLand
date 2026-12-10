@@ -16,6 +16,9 @@ public interface IFileMetadataService
     Task<IReadOnlyList<FileMetadataDto>> ListAsync(
         int skip, int take, CancellationToken ct);
 
+    Task<IReadOnlyList<FileMetadataDto>> ListByHostAsync(
+        string hostType, string hostId, int skip, int take, CancellationToken ct);
+
     Task<FileMetadataDto?> GetByIdAsync(Guid id, CancellationToken ct);
 
     Task<FileMetadataDto?> GetByDocIdAsync(

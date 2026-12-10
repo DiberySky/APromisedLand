@@ -16,6 +16,12 @@ public sealed record FileMetadataDto
     public string ObjectKey { get; init; } = string.Empty;
     public string? Sha256 { get; init; }
     public string Status { get; init; } = "active";
+    public string? TagsJson { get; init; }
+    public string? MetadataJson { get; init; }
+    public string? HostType { get; init; }
+    public string? HostId { get; init; }
+    public string? Usage { get; init; }
+    public string? MediaSource { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset UpdatedAt { get; init; }
 }

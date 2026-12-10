@@ -5,6 +5,7 @@
    读写走 iNode 绑定端点 /api/inode/{inodeId}/bindings/{bindingId}。 *@
 @namespace TreeGraph.Blazor.Shared.TreeEavSky.Nodes
 
+@using TreeGraph.Blazor.Shared.MediaCapture
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.FieldRenderers
@@ -172,6 +173,7 @@ else
                     <DynamicForm @ref="_form"
                                  EntityType="@Binding.EntityType"
                                  EntityId="@_entity.EntityId"
+                                 BindingId="@Binding.BindingId"
                                  Schema="@_schema"
                                  CompactLayout="true"
                                  ReadOnly="@ReadOnly"
@@ -394,6 +396,12 @@ else
             { nameof(FileManageDialog.DisplayName), Binding.Name },
             { nameof(FileManageDialog.Rule), _entity.ValidationRule ?? Binding.ValidationRule },
             { nameof(FileManageDialog.Value), GetJson("files") },
+            { nameof(FileManageDialog.HostContext), new MediaHostContext
+              {
+                  HostType = "eav-binding",
+                  HostId = Binding.BindingId,
+                  Usage = Binding.Name,
+              } },
             { nameof(FileManageDialog.ReadOnly), ReadOnly },
             { nameof(FileManageDialog.ValueChanged),
               EventCallback.Factory.Create<JsonElement?>(this, SaveFileAsync) }

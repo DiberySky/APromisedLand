@@ -49,7 +49,8 @@
           Loading="@_loading"
           LoadingProgressColor="Color.Primary">
     <HeaderContent>
-        <MudTh Style="width: 1%; white-space: nowrap; text-align: center;">排序</MudTh>
+        @* 排序列图标即可表达，去掉单元格留白与按钮内边距以压缩列宽 *@
+        <MudTh Style="width: 1%; white-space: nowrap; text-align: center;" Class="px-1">排序</MudTh>
         <MudTh>属性名</MudTh>
         <MudTh Style="text-align: center;">类型</MudTh>
         <MudTh Style="width: 1%; white-space: nowrap; text-align: right;">
@@ -62,15 +63,17 @@
         </MudTh>
     </HeaderContent>
     <RowTemplate>
-        <MudTd DataLabel="排序" Style="text-align: right;">
-            <div class="d-flex flex-nowrap justify-end gap-2 align-center">
+        <MudTd DataLabel="排序" Style="text-align: right;" Class="px-1">
+            <div class="d-flex flex-nowrap justify-end gap-0 align-center">
                 <MudIconButton Icon="@Icons.Material.Outlined.KeyboardArrowUp"
                                Size="Size.Small"
+                               Class="pa-0"
                                OnClick="@(async () => await MoveAsync(context, -1))"
                                Disabled="@(_moving || !CanMove(context, -1))"
                                title="上移" />
                 <MudIconButton Icon="@Icons.Material.Outlined.KeyboardArrowDown"
                                Size="Size.Small"
+                               Class="pa-0"
                                OnClick="@(async () => await MoveAsync(context, 1))"
                                Disabled="@(_moving || !CanMove(context, 1))"
                                title="下移" />

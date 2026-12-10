@@ -1,5 +1,6 @@
 @* DynamicForm.razor *@
 @using System.Text.Json
+@using TreeGraph.Blazor.Shared.MediaCapture
 
 @* 按 EAV Schema 动态渲染表单（文档第五章，核心组件）。
    支持 string/int/decimal/bool/date/datetime/time/single_choice；
@@ -24,6 +25,7 @@
                     case EavDataTypes.Decimal:
                         <NumberField Attr="attr"
                                      ReadOnly="@ReadOnly"
+                                     EvidenceHost="@EvidenceHostFor(attr)"
                                      Value="GetDecimal(attr.AttributeName)"
                                      ValueChanged="v => SetValue(attr.AttributeName, v)" />
                         break;
@@ -121,6 +123,9 @@
     /// <summary>只读模式：字段以只读样式呈现（正常配色、不可编辑）并隐藏保存按钮。</summary>
     [Parameter] public bool ReadOnly { get; set; }
 
+    /// <summary>所属属性绑定 ID（用于数值字段核查照片的宿主归属）；为空时不显示拍照入口。</summary>
+    [Parameter] public string? BindingId { get; set; }
+
     /// <summary>隐藏内部保存按钮（外部自行摆放）。</summary>
     [Parameter] public bool HideSubmitButton { get; set; }
 
@@ -133,6 +138,24 @@
 
     private IEnumerable<AttributeSchemaDto> SortedAttributes =>
         Schema.OrderBy(a => a.DisplayOrder);
+
+    /// <summary>
+    /// 数值字段的核查照片宿主：HostType=eav-binding，HostId 由「绑定 ID + 实体 ID」组成。
+    /// BindingId 是绑定定义级的，同一模板下不同节点会重复使用，因此必须并入 EntityId，
+    /// 否则不同节点的同属性照片会互相覆盖。
+    /// Usage 用「绑定 ID + 属性名」而非仅属性名：属性在不同实体里可能同名（如都叫 decimal），
+    /// 只用属性名会导致不同绑定之间无法区分。
+    /// 缺少 BindingId 或 EntityId（如独立表单、未保存记录）时返回 null，不显示拍照入口。
+    /// </summary>
+    private MediaHostContext? EvidenceHostFor(AttributeSchemaDto attr)
+        => string.IsNullOrWhiteSpace(BindingId) || string.IsNullOrWhiteSpace(EntityId)
+            ? null
+            : new MediaHostContext
+            {
+                HostType = "eav-binding",
+                HostId = $"{BindingId}:{EntityId}",
+                Usage = $"evidence:{BindingId}:{attr.AttributeName}",
+            };
 
     /// <summary>从后端返回的属性值加载到表单（按 DataType 逐属性转换）。</summary>
     public void LoadFrom(IReadOnlyDictionary<string, JsonElement> props)

@@ -50,6 +50,30 @@ public sealed class FileMetadataService : IFileMetadataService
         return items.Select(ToDto).ToList();
     }
 
+    public async Task<IReadOnlyList<FileMetadataDto>> ListByHostAsync(
+        string hostType, string hostId, int skip, int take, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(hostType) || string.IsNullOrWhiteSpace(hostId))
+            return Array.Empty<FileMetadataDto>();
+
+        var tenant = _caller.Tenant;
+        var normalizedHostType = hostType.Trim();
+        var normalizedHostId = hostId.Trim();
+
+        var items = await _db.DocumentMetadata
+            .AsNoTracking()
+            .Where(m => m.Tenant == tenant
+                     && m.Status != "deleted"
+                     && m.HostType == normalizedHostType
+                     && m.HostId == normalizedHostId)
+            .OrderByDescending(m => m.CreatedAt)
+            .Skip(Math.Max(0, skip))
+            .Take(Math.Clamp(take, 1, 200))
+            .ToListAsync(ct);
+
+        return items.Select(ToDto).ToList();
+    }
+
     public async Task<FileMetadataDto?> GetByIdAsync(Guid id, CancellationToken ct)
     {
         var tenant = _caller.Tenant;
@@ -189,6 +213,8 @@ public sealed class FileMetadataService : IFileMetadataService
         Id = m.Id, DocId = m.DocId, Version = m.Version, Tenant = m.Tenant,
         FileName = m.FileName, ContentType = m.ContentType, Size = m.Size,
         ObjectKey = m.ObjectKey, Sha256 = m.Sha256, Status = m.Status,
+        TagsJson = m.TagsJson, MetadataJson = m.MetadataJson,
+        HostType = m.HostType, HostId = m.HostId, Usage = m.Usage, MediaSource = m.MediaSource,
         CreatedAt = m.CreatedAt, UpdatedAt = m.UpdatedAt,
     };
 }

@@ -40,6 +40,13 @@
     </MudAppBar>
 }
 
+@if (HeaderToolBarContent is not null)
+{
+    <div class="page-sky-header-toolbar">
+        @HeaderToolBarContent
+    </div>
+}
+
 <MudContainer MaxWidth="@MaxWidth"
               Class="@(BottomBarVisible ? null : "mb-16")"
               Style="@(BottomBarVisible ? "padding-bottom: 180px;" : null)">
@@ -105,6 +112,7 @@
     [Parameter] public bool LogoutButtonVisible { get; set; }
 
     [Parameter] public RenderFragment? TopBarRightContent { get; set; }
+    [Parameter] public RenderFragment? HeaderToolBarContent { get; set; }
     [Parameter] public RenderFragment? PageContent { get; set; }
     [Parameter] public RenderFragment? BottomBarContent { get; set; }
 

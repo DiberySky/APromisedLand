@@ -22,6 +22,22 @@ public sealed class CompleteUploadRequest
     [StringLength(16384)]
     public string? MetadataJson { get; set; }
 
+    /// <summary>宿主类型（如 eav-entity / space-node / line-node）。</summary>
+    [StringLength(128)]
+    public string? HostType { get; set; }
+
+    /// <summary>宿主 Id。</summary>
+    [StringLength(128)]
+    public string? HostId { get; set; }
+
+    /// <summary>用途（如 现场照片 / 操作说明 / 实体文件）。</summary>
+    [StringLength(256)]
+    public string? Usage { get; set; }
+
+    /// <summary>媒体来源：photo / video / file。</summary>
+    [StringLength(32)]
+    public string? MediaSource { get; set; }
+
     [StringLength(64, MinimumLength = 64)]
     [RegularExpression("^[0-9a-fA-F]{64}$",
         ErrorMessage = "Sha256 必须是 64 位十六进制字符串。")]

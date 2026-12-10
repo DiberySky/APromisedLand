@@ -7,15 +7,21 @@ body {
     background: #32333D;
 }
 
-/* MudBlazor 9 的顶部内边距依赖 --mud-appbar-height，运行时未注入导致失效，这里显式兜底 */
-.mud-main-content {
-    padding-top: 80px !important;
-}
+/* 显式定义顶栏高度变量，让 MudBlazor 响应式 padding-top 规则重新生效；
+   其在各断点自动算出与顶栏等高的内边距（竖屏 56 / 横屏 48 / 桌面 64），
+   避免硬编码 80px 与实际顶栏高度不匹配产生间隙。 */
+:root { --mud-appbar-height: 64px; }
 
 .page-padded {
     padding-right: 1rem;
     padding-bottom: 1rem;
     padding-left: 1rem;
+}
+
+/* 页面黑头工具栏：紧贴顶栏下方的纯黑条；左右负 margin 抵消 .page-padded 的 1rem，横跨整个主内容区。 */
+.page-sky-header-toolbar {
+    background: #000;
+    margin: 0 -1rem;
 }
 
 a, .btn-link {

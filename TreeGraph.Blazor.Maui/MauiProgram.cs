@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Components.WebView.Maui;
 #endif
 using TreeGraph.Blazor.Maui;
 using TreeGraph.Blazor.Maui.Infrastructure;
+using TreeGraph.Blazor.Maui.MediaCapture;
 using TreeGraph.Blazor.Maui.Infrastructure.Identity;
 using TreeGraph.Blazor.Shared.NodeEavSky.Services;
 using TreeGraph.Blazor.Shared.LineSky.Services;
@@ -19,6 +20,7 @@ using TreeGraph.Blazor.Shared.Dialogs;
 using TreeGraph.Blazor.Shared.Platform;
 using TreeGraph.Blazor.Shared.FileStorageSky;
 using TreeGraph.Blazor.Shared.FileStorageSky.Services;
+using TreeGraph.Blazor.Shared.MediaCapture;
 using TreeGraph.Blazor.Shared.TreeEavSky.Extensions;
 using TreeGraph.Blazor.Shared.TreeEavSky.Services;
 using TreeGraph.Shared.Identity;
@@ -228,6 +230,11 @@ public static class MauiProgram
                 client.BaseAddress = new Uri("https+http://treegraphfilestorageapi");
             })
             .AddHttpMessageHandler<MauiBearerHandler>();
+
+        // ★ 拍照/录像采集与待上传补传（Android/Windows 启用，iOS 本轮不配置）。
+        builder.Services.AddSingleton<PendingMediaUploadStore>();
+        builder.Services.AddScoped<IMediaCaptureService, MauiMediaCaptureService>();
+        builder.Services.AddScoped<IPendingMediaUploadService, PendingMediaUploadService>();
 
         // ★ 身份管理（IdentityAdmin.Api）：admin 页面注入的 16 个 I*AdminService + actor 访问器 + step-up 守卫。
         //   BaseAddress 走 Aspire 服务发现（treegraphidentityadminapi，端口 5785）；Android 经 adb reverse 可达。

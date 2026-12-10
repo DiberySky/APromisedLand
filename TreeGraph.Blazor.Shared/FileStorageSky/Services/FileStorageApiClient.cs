@@ -124,6 +124,18 @@ public class FileStorageApiClient : IFileStorageClient
         return resp ?? new List<FileMetadataDto>();
     }
 
+    public async Task<List<FileMetadataDto>> ListByHostAsync(
+        string hostType, string hostId,
+        int skip = 0, int take = 50, CancellationToken ct = default)
+    {
+        var url = $"{FilesBase}/by-host" +
+                  $"?hostType={Uri.EscapeDataString(hostType)}" +
+                  $"&hostId={Uri.EscapeDataString(hostId)}" +
+                  $"&skip={skip}&take={take}";
+        var resp = await _http.GetFromJsonAsync<List<FileMetadataDto>>(url, ct);
+        return resp ?? new List<FileMetadataDto>();
+    }
+
     public async Task<FileMetadataDto?> GetFileByIdAsync(Guid id, CancellationToken ct = default)
     {
         var resp = await _http.GetAsync($"{FilesBase}/{id}", ct);

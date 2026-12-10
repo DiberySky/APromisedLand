@@ -7,17 +7,71 @@
 @inject IDialogService Dialog
 @inject NavigationManager Nav
 @inject TreeGraph.Blazor.Shared.Platform.IPlatformContext Platform
+@inject IEnumerable<IMediaCaptureService> MediaCaptureServices
+@inject IEnumerable<IPendingMediaUploadService> PendingUploadServices
+@inject ISnackbar Snackbar
 @using TreeGraph.Blazor.Shared.FileStorageSky.Services
 @using TreeGraph.Blazor.Shared.Common
+@using TreeGraph.Blazor.Shared.MediaCapture
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
 @using TreeGraph.Shared.FileStorageSky.Contracts
 @using Microsoft.AspNetCore.Components.Forms
 
-@* InputFile 始终在 DOM 中（d-none）；可见上传入口由宿主通过 label[for] 触发 *@
-<InputFile id="@InputId" OnChange="OnFilesSelected" accept="@AcceptAttr" multiple class="d-none" />
+@* InputFile 始终在 DOM 中（d-none）；可见上传入口由宿主或本组件通过 label[for] 触发 *@
+<InputFile id="@EffectiveInputId" OnChange="OnFilesSelected" accept="@AcceptAttr" multiple class="d-none" />
+@* 照片 / 视频专用入口：浏览器或未提供原生相册能力时使用 *@
+<InputFile id="@_photoPickInputId" OnChange="OnPhotoPicked" accept="image/*" multiple class="d-none" />
+<InputFile id="@_videoPickInputId" OnChange="OnVideoPicked" accept="video/*" multiple class="d-none" />
 @if (Attr?.IsRequired == true && _items.Count == 0)
 {
     <MudText Typo="Typo.caption" Color="Color.Error" Class="mb-2">必填</MudText>
+}
+
+@if (!ReadOnly && ShowCaptureActions)
+{
+    <MudStack Row="true" Spacing="1" Class="mb-2" AlignItems="AlignItems.Center">
+        <label for="@EffectiveInputId" title="选择文件" style="cursor:pointer;display:inline-flex">
+            <MudIconButton Icon="@Icons.Material.Outlined.UploadFile" Size="Size.Small" Color="Color.Warning" Style="pointer-events:none" />
+        </label>
+        @if (MediaCapture is { IsPhotoSupported: true })
+        {
+            @* 系统相机窗口无法自带「相册选择」，先在本组件里让用户选来源 *@
+            <MudIconButton Icon="@Icons.Material.Outlined.PhotoCamera" Size="Size.Small" Color="Color.Primary"
+                           title="拍照或从相册选择" OnClick="ChoosePhotoSourceAsync" />
+        }
+        @if (MediaCapture is { IsPhotoPickSupported: true })
+        {
+            <MudIconButton Icon="@Icons.Material.Outlined.AddPhotoAlternate" Size="Size.Small" Color="Color.Primary"
+                           title="上传照片" OnClick="@(() => PickAndUploadAsync(MediaSourceNames.Photo))" />
+        }
+        else
+        {
+            <label for="@_photoPickInputId" title="上传照片" style="cursor:pointer;display:inline-flex">
+                <MudIconButton Icon="@Icons.Material.Outlined.AddPhotoAlternate" Size="Size.Small" Color="Color.Primary" Style="pointer-events:none" />
+            </label>
+        }
+        @if (MediaCapture is { IsVideoSupported: true })
+        {
+            <MudIconButton Icon="@Icons.Material.Outlined.Videocam" Size="Size.Small" Color="Color.Secondary"
+                           title="录像并上传" OnClick="@(() => CaptureAndUploadAsync(MediaSourceNames.Video))" />
+        }
+        @if (MediaCapture is { IsVideoPickSupported: true })
+        {
+            <MudIconButton Icon="@Icons.Material.Outlined.VideoLibrary" Size="Size.Small" Color="Color.Secondary"
+                           title="上传视频" OnClick="@(() => PickAndUploadAsync(MediaSourceNames.Video))" />
+        }
+        else
+        {
+            <label for="@_videoPickInputId" title="上传视频" style="cursor:pointer;display:inline-flex">
+                <MudIconButton Icon="@Icons.Material.Outlined.VideoLibrary" Size="Size.Small" Color="Color.Secondary" Style="pointer-events:none" />
+            </label>
+        }
+        @if (PendingUploads is not null)
+        {
+            <MudIconButton Icon="@Icons.Material.Outlined.CloudUpload" Size="Size.Small" Color="Color.Info"
+                           title="待上传媒体" OnClick="@OpenPendingAsync" />
+        }
+    </MudStack>
 }
 
 @* 列表呈现：一级仅 序号 / 文件名 / 操作；类型、大小、版本、SHA256 收进二级明细 *@
@@ -101,6 +155,22 @@
 
     /// <summary>InputFile 的 DOM id；宿主用 label[for] 触发文件选择。</summary>
     [Parameter] public string? InputId { get; set; }
+
+    /// <summary>宿主上下文，用于关联拍照/录像文件。</summary>
+    [Parameter] public MediaHostContext? HostContext { get; set; }
+
+    /// <summary>是否显示本字段内置的选择文件/拍照/录像/待上传入口。</summary>
+    [Parameter] public bool ShowCaptureActions { get; set; }
+
+    private readonly string _fallbackInputId = $"file-upload-{Guid.NewGuid():N}";
+    private string EffectiveInputId => InputId ?? _fallbackInputId;
+
+    private readonly string _photoPickInputId = $"photo-upload-{Guid.NewGuid():N}";
+    private readonly string _videoPickInputId = $"video-upload-{Guid.NewGuid():N}";
+
+    // Web/测试环境可以不注册媒体采集与待上传服务；用 IEnumerable 实现可选注入。
+    private IMediaCaptureService? MediaCapture => MediaCaptureServices.FirstOrDefault();
+    private IPendingMediaUploadService? PendingUploads => PendingUploadServices.FirstOrDefault();
 
     private JsonElement? EffectiveRule => Rule ?? Attr?.ValidationRule;
 
@@ -204,42 +274,233 @@
                 continue;
             }
 
-            var request = new UploadProgressDialog.UploadRequest(file);
-            var parameters = new DialogParameters
+            try
             {
-                { nameof(UploadProgressDialog.Request), request }
-            };
-            var options = new DialogOptions
-            {
-                FullScreen = false, FullWidth = false, MaxWidth = MaxWidth.Small,
-                CloseButton = true, BackdropClick = false, CloseOnEscapeKey = true,
-                Position = DialogPosition.Center,
-            };
-            var dialogRef = await Dialog.ShowAsync<UploadProgressDialog>(
-                string.Empty, parameters, options);
-            var result = await dialogRef.Result;
-
-            if (result?.Data is UploadProgressDialog.UploadDialogResult r)
-            {
-                if (r.Meta is not null)
+                if (await UploadAndAppendAsync(
+                        new BrowserFileUploadSource(file), MediaSourceNames.File, null))
                 {
-                    _items.Add(new FileMeta
-                    {
-                        DocId = r.Meta.DocId, FileName = r.Meta.FileName, ContentType = r.Meta.ContentType,
-                        Size = r.Meta.Size, Sha256 = r.Meta.Sha256, Version = r.Meta.Version, Status = r.Meta.Status,
-                    });
                     added = true;
                 }
-                else if (r.Error is not null)
-                {
-                    errors.Add($"{file.Name}：{r.Error}");
-                }
             }
-            // DialogResult.Cancel（用户取消）→ 不处理
+            catch (Exception ex)
+            {
+                errors.Add($"{file.Name}：{ex.Message}");
+            }
         }
 
         if (added) await EmitAsync();
         if (errors.Count > 0) _errorMessage = string.Join("；", errors);
+    }
+
+    /// <summary>拍照入口：系统相机窗口内无法添加「相册选择」，先让用户选择照片来源。</summary>
+    private async Task ChoosePhotoSourceAsync()
+    {
+        var choice = await Dialog.ShowMessageBoxAsync(
+            "添加照片",
+            "拍摄新照片，或从相册选择已有照片？",
+            yesText: "拍照",
+            noText: "从相册选择",
+            cancelText: "取消");
+
+        if (choice is null) return;
+        await AcquireAndUploadAsync(MediaSourceNames.Photo, capture: choice.Value);
+    }
+
+    private async Task CaptureAndUploadAsync(string mediaSource)
+        => await AcquireAndUploadAsync(mediaSource, capture: true);
+
+    private async Task PickAndUploadAsync(string mediaSource)
+        => await AcquireAndUploadAsync(mediaSource, capture: false);
+
+    /// <summary>统一处理：拍照/录像（capture=true）或从相册选照片/视频（capture=false）。</summary>
+    private async Task AcquireAndUploadAsync(string mediaSource, bool capture)
+    {
+        if (MediaCapture is null)
+        {
+            _errorMessage = capture ? "当前平台不支持拍摄" : "当前平台不支持相册选择";
+            return;
+        }
+
+        _errorMessage = null;
+        CapturedMedia? media = null;
+        var actionText = capture ? "拍摄" : "选择";
+        try
+        {
+            var options = new MediaCaptureOptions
+            {
+                HostContext = HostContext,
+                Usage = HostContext?.Usage,
+            };
+            var isVideo = mediaSource == MediaSourceNames.Video;
+            media = (capture, isVideo) switch
+            {
+                (true, true) => await MediaCapture.CaptureVideoAsync(options),
+                (true, false) => await MediaCapture.CapturePhotoAsync(options),
+                (false, true) => await MediaCapture.PickVideoAsync(options),
+                (false, false) => await MediaCapture.PickPhotoAsync(options),
+            };
+            if (media is null) return;
+
+            var source = new StreamUploadSource(
+                media.FileName, media.ContentType, media.Size, media.OpenReadStream);
+            if (await UploadAndAppendAsync(source, mediaSource, media))
+            {
+                await EmitAsync();
+                Snackbar.Add("上传成功", Severity.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"{actionText}/上传失败：{ex.Message}";
+            if (PendingUploads is not null
+                && media is not null
+                && !string.IsNullOrWhiteSpace(media.LocalPath))
+            {
+                try
+                {
+                    await PendingUploads.SaveAsync(media, new MediaCaptureOptions
+                    {
+                        HostContext = HostContext,
+                        Usage = HostContext?.Usage,
+                    });
+                    _errorMessage = null;
+                    Snackbar.Add("上传失败，已加入待上传队列", Severity.Warning);
+                }
+                catch (Exception saveEx)
+                {
+                    _errorMessage = $"{actionText}/上传失败，且加入待上传失败：{saveEx.Message}";
+                }
+            }
+        }
+    }
+
+    private Task OnPhotoPicked(InputFileChangeEventArgs e)
+        => OnMediaPickedAsync(e, MediaSourceNames.Photo);
+
+    private Task OnVideoPicked(InputFileChangeEventArgs e)
+        => OnMediaPickedAsync(e, MediaSourceNames.Video);
+
+    /// <summary>浏览器选择照片/视频后上传。</summary>
+    private async Task OnMediaPickedAsync(InputFileChangeEventArgs e, string mediaSource)
+    {
+        _errorMessage = null;
+        var errors = new List<string>();
+        var added = false;
+
+        foreach (var file in e.GetMultipleFiles(maximumFileCount: 50))
+        {
+            var errs = FileConstraints.Validate(file.Name, file.Size, EffectiveRule);
+            if (errs.Count > 0)
+            {
+                errors.Add($"{file.Name}：{string.Join("；", errs)}");
+                continue;
+            }
+
+            try
+            {
+                if (await UploadAndAppendAsync(
+                        new BrowserFileUploadSource(file), mediaSource, null))
+                {
+                    added = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"{file.Name}：{ex.Message}");
+            }
+        }
+
+        if (added) await EmitAsync();
+        if (errors.Count > 0) _errorMessage = string.Join("；", errors);
+    }
+
+    private async Task OpenPendingAsync()
+    {
+        if (PendingUploads is null) return;
+
+        _errorMessage = null;
+        var parameters = new DialogParameters
+        {
+            { nameof(PendingMediaUploadDialog.HostContext), HostContext }
+        };
+        var options = new DialogOptions
+        {
+            FullScreen = false, FullWidth = true, MaxWidth = MaxWidth.Medium,
+            CloseButton = true, BackdropClick = false, CloseOnEscapeKey = true,
+            Position = DialogPosition.Center,
+        };
+        var dialogRef = await Dialog.ShowAsync<PendingMediaUploadDialog>(
+            "待上传媒体", parameters, options);
+        var result = await dialogRef.Result;
+
+        if (result?.Data is PendingMediaUploadDialog.PendingUploadDialogResult r && r.Uploaded.Count > 0)
+        {
+            foreach (var meta in r.Uploaded)
+                AppendMeta(new UploadProgressDialog.FileMeta(
+                    meta.DocId, meta.FileName, meta.ContentType, meta.Size,
+                    meta.Sha256, meta.Version, meta.Status,
+                    meta.HostType, meta.HostId, meta.Usage, meta.MediaSource));
+            await EmitAsync();
+        }
+    }
+
+    private async Task<bool> UploadAndAppendAsync(
+        IUploadSource source, string mediaSource, CapturedMedia? media)
+    {
+        IReadOnlyDictionary<string, object?>? metadata = null;
+        if (media is not null)
+        {
+            metadata = new Dictionary<string, object?>
+            {
+                ["capturedAt"] = media.CapturedAt,
+                ["durationSeconds"] = media.DurationSeconds,
+            };
+        }
+
+        var result = await ShowUploadDialogAsync(
+            new UploadProgressDialog.UploadRequest(source, HostContext, mediaSource, metadata));
+        if (result?.Meta is not null)
+        {
+            AppendMeta(result.Meta);
+            return true;
+        }
+        if (result?.Error is not null)
+            throw new InvalidOperationException(result.Error);
+        return false;
+    }
+
+    private async Task<UploadProgressDialog.UploadDialogResult?> ShowUploadDialogAsync(
+        UploadProgressDialog.UploadRequest request)
+    {
+        var parameters = new DialogParameters
+        {
+            { nameof(UploadProgressDialog.Request), request }
+        };
+        var options = new DialogOptions
+        {
+            FullScreen = false, FullWidth = false, MaxWidth = MaxWidth.Small,
+            CloseButton = true, BackdropClick = false, CloseOnEscapeKey = true,
+            Position = DialogPosition.Center,
+        };
+        var dialogRef = await Dialog.ShowAsync<UploadProgressDialog>(
+            string.Empty, parameters, options);
+        var result = await dialogRef.Result;
+        return result?.Data as UploadProgressDialog.UploadDialogResult;
+    }
+
+    private void AppendMeta(UploadProgressDialog.FileMeta meta)
+    {
+        if (_items.Any(x => x.DocId == meta.DocId && x.Version == meta.Version)) return;
+        _items.Add(new FileMeta
+        {
+            DocId = meta.DocId,
+            FileName = meta.FileName,
+            ContentType = meta.ContentType,
+            Size = meta.Size,
+            Sha256 = meta.Sha256,
+            Version = meta.Version,
+            Status = meta.Status,
+        });
     }
 
     // ============================================================

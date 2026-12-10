@@ -1,35 +1,33 @@
 @* EntityTypes.razor — 属性定义管理（对话框已抽取为 DialogService 组件，见 Components/Dialogs/EntityTypeEditDialog.razor）
-   支持对话框模式：IsDialogMode=true 时隐藏 PageHeaderSky，新建按钮移至内容区顶部。 *@
+   支持对话框模式：IsDialogMode=true 时隐藏页头与工具栏，新建按钮置于表头操作列。 *@
 @page "/metadata/entity-types"
 @inject EavApiClient Api
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @inject EntityTypeDisplayService EntityTypeDisplay
+@inject TreeGraph.Blazor.Shared.Platform.IPlatformContext Platform
 @using TreeGraph.Blazor.Shared.Common
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
 @using TreeGraph.Shared.NodeEavSky.Dtos
 
 @if (!IsDialogMode)
 {
-    <PageTitle>实体类型定义管理</PageTitle>
+    <PageTitle>节点属性类型</PageTitle>
 
-    <PageHeaderSky Title="实体类型定义管理">
-        <Actions>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                       Size="Size.Small"
-                       OnClick="LoadAsync" Disabled="@_loading"
-                       StartIcon="@Icons.Material.Outlined.Refresh">
-                刷新
-            </MudButton>
-            <MudButton Variant="Variant.Filled" Color="Color.Success"
+    @* 标题与操作同处顶栏下方紧贴的纯黑工具栏（与空间维护页同一套样式）：标题靠左、动作靠右 *@
+    <div class="page-sky-header-toolbar" style="margin-bottom: 1rem;">
+        <MudToolBar Dense>
+            <MudText Typo="Typo.subtitle1" Class="ml-2">节点属性类型</MudText>
+            <MudSpacer />
+            <MudButton Variant="Variant.Text" Color="Color.Inherit"
                        Size="Size.Small"
                        OnClick="OpenCreateAsync"
                        StartIcon="@Icons.Material.Outlined.Add"
                        Class="ml-2">
-                新建实体类型
+                新建类型
             </MudButton>
-        </Actions>
-    </PageHeaderSky>
+        </MudToolBar>
+    </div>
 }
 else
 {
@@ -43,10 +41,16 @@ else
           Loading="@_loading"
           LoadingProgressColor="Color.Primary">
     <HeaderContent>
-        <MudTh Style="width: 1%; white-space: nowrap; text-align: center;">排序</MudTh>
+        @* 窄屏把排序列压到最小：去掉单元格左右留白（px-1），列宽仅由两个箭头按钮决定 *@
+        <MudTh Style="width: 1%; white-space: nowrap; text-align: center;"
+               Class="@(Platform.IsCompact ? "px-1" : null)">排序</MudTh>
         <MudTh>名称</MudTh>
-        <MudTh Style="width: 1%; white-space: nowrap;">种类</MudTh>
-        <MudTh>说明</MudTh>
+        @* compact（手机/平板，<960dp）隐藏种类、说明列，避免被挤压；两者仍可在编辑对话框中查看 *@
+        @if (!Platform.IsCompact)
+        {
+            <MudTh Style="width: 1%; white-space: nowrap;">种类</MudTh>
+            <MudTh>说明</MudTh>
+        }
         <MudTh Style="width: 1%; white-space: nowrap; text-align: center;">属性</MudTh>
         <MudTh Style="width: 1%; white-space: nowrap; text-align: right;">
             @if (IsDialogMode)
@@ -64,16 +68,19 @@ else
         </MudTh>
     </HeaderContent>
     <RowTemplate>
-        <MudTd DataLabel="排序" Style="text-align: right;">
-            @* 排序：与相邻行交换 DisplayOrder 并持久化 *@
-            <div class="d-flex flex-nowrap justify-end gap-2 align-center">
+        <MudTd DataLabel="排序" Style="text-align: right;"
+               Class="@(Platform.IsCompact ? "px-1" : null)">
+            @* 排序：与相邻行交换 DisplayOrder 并持久化；窄屏去掉按钮内边距与间距以压缩列宽 *@
+            <div class="d-flex flex-nowrap justify-end align-center @(Platform.IsCompact ? "gap-0" : "gap-2")">
                 <MudIconButton Icon="@Icons.Material.Outlined.KeyboardArrowUp"
                                Size="Size.Small"
+                               Class="@(Platform.IsCompact ? "pa-0" : null)"
                                Disabled="@(_moving || !CanMove(context, -1))"
                                OnClick="@(async () => await MoveAsync(context, -1))"
                                title="上移" />
                 <MudIconButton Icon="@Icons.Material.Outlined.KeyboardArrowDown"
                                Size="Size.Small"
+                               Class="@(Platform.IsCompact ? "pa-0" : null)"
                                Disabled="@(_moving || !CanMove(context, 1))"
                                OnClick="@(async () => await MoveAsync(context, 1))"
                                title="下移" />
@@ -83,16 +90,19 @@ else
             @* 只显示 DisplayName（中文），不显示 et_xxx 内部标识 *@
             <MudText Typo="Typo.body1">@context.DisplayName</MudText>
         </MudTd>
-        <MudTd DataLabel="种类">
-            <MudChip T="string" Size="Size.Small" Color="@KindColor(context.Kind)">
-                @KindLabel(context.Kind)
-            </MudChip>
-        </MudTd>
-        <MudTd DataLabel="说明">
-            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                @(string.IsNullOrEmpty(context.Description) ? "—" : context.Description)
-            </MudText>
-        </MudTd>
+        @if (!Platform.IsCompact)
+        {
+            <MudTd DataLabel="种类">
+                <MudChip T="string" Size="Size.Small" Color="@KindColor(context.Kind)">
+                    @KindLabel(context.Kind)
+                </MudChip>
+            </MudTd>
+            <MudTd DataLabel="说明">
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    @(string.IsNullOrEmpty(context.Description) ? "—" : context.Description)
+                </MudText>
+            </MudTd>
+        }
         <MudTd DataLabel="属性" Style="white-space: nowrap; text-align: center;">
             @* 图标入口：点击打开独立属性定义对话框并锁定该类型；
                属性数量以徽标叠加在图标右上角 *@
@@ -127,7 +137,8 @@ else
         @if (IsExpanded(context.EntityTypeId))
         {
             <MudTr>
-                <td colspan="6" style="padding: 0;">
+                @* 列数随 compact 变化：桌面 6 列，窄屏隐藏种类/说明后为 4 列 *@
+                <td colspan="@(Platform.IsCompact ? 4 : 6)" style="padding: 0;">
                     <MudPaper Elevation="0" Class="pa-3"
                               Style="background: var(--mud-palette-background-grey);">
                         @if (_attrsLoading)

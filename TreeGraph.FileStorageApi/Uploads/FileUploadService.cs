@@ -303,6 +303,10 @@ public sealed class FileUploadService : IFileUploadService
                 Status       = "pending_upload",
                 TagsJson     = request.TagsJson,
                 MetadataJson = request.MetadataJson,
+                HostType     = string.IsNullOrWhiteSpace(request.HostType) ? null : request.HostType,
+                HostId       = string.IsNullOrWhiteSpace(request.HostId) ? null : request.HostId,
+                Usage        = string.IsNullOrWhiteSpace(request.Usage) ? null : request.Usage,
+                MediaSource  = string.IsNullOrWhiteSpace(request.MediaSource) ? null : request.MediaSource,
                 CreatedAt    = DateTimeOffset.UtcNow,
                 UpdatedAt    = DateTimeOffset.UtcNow,
             };

@@ -15,6 +15,10 @@ public class DocumentMetadataEntity
     public string Status { get; set; } = "active";
     public string? TagsJson { get; set; }
     public string? MetadataJson { get; set; }
+    public string? HostType { get; set; }
+    public string? HostId { get; set; }
+    public string? Usage { get; set; }
+    public string? MediaSource { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

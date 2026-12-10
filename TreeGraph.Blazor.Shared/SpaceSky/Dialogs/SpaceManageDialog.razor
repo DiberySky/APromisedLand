@@ -1,14 +1,12 @@
 @* SpaceManageDialog.razor — 空间维护工作区路由页（内嵌 SpaceManagePanel 完整功能：CRUD + 关系/线路/同步）。
-   工具栏右侧提供「同步刷新」「节点属性」入口。 *@
+   紧贴顶栏的黑色工具栏右侧提供「图同步」入口。 *@
 @page "/spaces/manage"
 @namespace TreeGraph.Blazor.Shared.SpaceSky.Dialogs
 
 @using TreeGraph.Blazor.Shared.Common
 @using TreeGraph.Blazor.Shared.SpaceSky.Components
-@using TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
 
 @inject IDialogService DialogService
-@inject NavigationManager Nav
 
 <DialogShell Title="空间维护"
              Presentation="DialogPresentation.Route"
@@ -16,22 +14,18 @@
              SubmitButtonVisible="false"
              CancelButtonVisible="true"
              CancelButtonText="关闭">
-    <ToolBarRightContent>
-        <MudButton Variant="Variant.Text"
-                   Color="Color.Info"
-                   Size="Size.Small"
-                   StartIcon="@Icons.Material.Outlined.SwapHoriz"
-                   OnClick="OpenSyncRefreshAsync">
-            图同步
-        </MudButton>
-        <MudButton Variant="Variant.Text"
-                   Color="Color.Primary"
-                   Size="Size.Small"
-                   StartIcon="@Icons.Material.Outlined.Tune"
-                   OnClick="OpenNodeAttributes">
-            节点属性
-        </MudButton>
-    </ToolBarRightContent>
+    <HeaderToolBarContent>
+        <MudToolBar Dense>
+            <MudSpacer />
+            <MudButton Variant="Variant.Text"
+                       Color="Color.Inherit"
+                       Size="Size.Small"
+                       StartIcon="@Icons.Material.Outlined.SwapHoriz"
+                       OnClick="OpenSyncRefreshAsync">
+                图同步
+            </MudButton>
+        </MudToolBar>
+    </HeaderToolBarContent>
     <DialogContent>
         <SpaceManagePanel />
     </DialogContent>
@@ -63,12 +57,5 @@
         };
         await DialogService.ShowAsync<SyncRefreshDialog>(
             "同步刷新", new DialogParameters<SyncRefreshDialog>(), options);
-    }
-
-    /// <summary>进入节点属性工作区，返回时回到当前空间维护页。</summary>
-    private void OpenNodeAttributes()
-    {
-        var back = "/" + Nav.ToBaseRelativePath(Nav.Uri);
-        Nav.NavigateTo($"/metadata/node-attributes?back={Uri.EscapeDataString(back)}");
     }
 }

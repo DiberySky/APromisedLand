@@ -1,0 +1,178 @@
+@* PendingMediaUploadDialog.razor — 本地待上传媒体列表与补传。 *@
+@namespace TreeGraph.Blazor.Shared.Common
+@using TreeGraph.Blazor.Shared.MediaCapture
+@inject IPendingMediaUploadService PendingUploads
+@inject ISnackbar Snackbar
+
+<DialogShell Title="待上传媒体"
+             Presentation="DialogPresentation.Card"
+             ArrowBackVisible="false"
+             CancelButtonVisible="false"
+             SubmitButtonVisible="true"
+             SubmitButtonText="完成"
+             IconsVisible="true"
+             OnSubmitClick="@CloseWithResultAsync">
+    <DialogContent>
+        @if (_loading)
+        {
+            <MudText Typo="Typo.body2">加载中…</MudText>
+        }
+        else if (_items.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Color="Color.Secondary">暂无待上传媒体。</MudText>
+        }
+        else
+        {
+            <MudStack Spacing="2">
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                               Disabled="@_busy" OnClick="@UploadAllAsync">全部上传</MudButton>
+                    <MudButton Variant="Variant.Text" Color="Color.Secondary" Size="Size.Small"
+                               Disabled="@_busy" OnClick="@LoadAsync">刷新</MudButton>
+                </MudStack>
+
+                @foreach (var item in _items)
+                {
+                    <MudPaper Class="pa-3" Outlined="true">
+                        <MudStack Spacing="1">
+                            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                                <MudIcon Icon="@(item.MediaSource == MediaSourceNames.Video
+                                                ? Icons.Material.Outlined.Videocam
+                                                : Icons.Material.Outlined.PhotoCamera)" />
+                                <MudText Typo="Typo.body2">@item.FileName</MudText>
+                                <MudSpacer />
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">@FormatSize(item.Size)</MudText>
+                            </MudStack>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                @(item.CapturedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss"))
+                                @if (!string.IsNullOrWhiteSpace(item.Usage))
+                                {
+                                    <span> · @item.Usage</span>
+                                }
+                                @if (item.FailureCount > 0)
+                                {
+                                    <span> · 失败 @item.FailureCount 次</span>
+                                }
+                            </MudText>
+                            @if (!string.IsNullOrWhiteSpace(item.LastError))
+                            {
+                                <MudText Typo="Typo.caption" Color="Color.Error">@item.LastError</MudText>
+                            }
+                            <MudStack Row="true" Spacing="1">
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                           Disabled="@_busy" OnClick="@(() => UploadOneAsync(item))">上传</MudButton>
+                                <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small"
+                                           Disabled="@_busy" OnClick="@(() => RemoveAsync(item))">删除</MudButton>
+                            </MudStack>
+                        </MudStack>
+                    </MudPaper>
+                }
+            </MudStack>
+        }
+    </DialogContent>
+</DialogShell>
+
+@code {
+    [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
+
+    [Parameter] public MediaHostContext? HostContext { get; set; }
+
+    private readonly List<PendingMediaUploadItem> _items = new();
+    private readonly List<UploadedFileMeta> _uploaded = new();
+    private bool _loading = true;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            var all = await PendingUploads.GetPendingAsync();
+            _items.Clear();
+            _items.AddRange(FilterByHost(all));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"加载待上传媒体失败：{ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private IEnumerable<PendingMediaUploadItem> FilterByHost(IReadOnlyList<PendingMediaUploadItem> all)
+    {
+        if (HostContext is null || !HostContext.IsValid()) return all;
+        return all.Where(x =>
+            string.Equals(x.HostType, HostContext.HostType, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(x.HostId, HostContext.HostId, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task UploadOneAsync(PendingMediaUploadItem item)
+    {
+        _busy = true;
+        try
+        {
+            var meta = await PendingUploads.UploadOneAsync(item.Id);
+            if (meta is not null)
+            {
+                _uploaded.Add(meta);
+                _items.Remove(item);
+                Snackbar.Add($"{item.FileName} 上传成功", Severity.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"{item.FileName} 上传失败：{ex.Message}", Severity.Error);
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task UploadAllAsync()
+    {
+        _busy = true;
+        try
+        {
+            var uploaded = await PendingUploads.UploadAllAsync();
+            _uploaded.AddRange(uploaded);
+            await LoadAsync();
+            if (uploaded.Count > 0)
+                Snackbar.Add($"已上传 {uploaded.Count} 个媒体", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"批量上传失败：{ex.Message}", Severity.Error);
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RemoveAsync(PendingMediaUploadItem item)
+    {
+        if (await PendingUploads.RemoveAsync(item.Id))
+            _items.Remove(item);
+    }
+
+    private Task CloseWithResultAsync()
+    {
+        MudDialog?.Close(DialogResult.Ok(new PendingUploadDialogResult(_uploaded)));
+        return Task.CompletedTask;
+    }
+
+    private static string FormatSize(long bytes) =>
+        bytes >= 1024 * 1024 ? $"{bytes / 1024.0 / 1024.0:F1} MB"
+        : bytes >= 1024 ? $"{bytes / 1024.0:F1} KB"
+        : $"{bytes} B";
+
+    public sealed record PendingUploadDialogResult(IReadOnlyList<UploadedFileMeta> Uploaded);
+}

@@ -26,7 +26,8 @@
         <MudTable Items="_items" Dense="true" Bordered="true" Hover="true"
                   Breakpoint="Breakpoint.None">
             <HeaderContent>
-                <MudTh Style="width: 1%; white-space: nowrap; text-align: center;">排序</MudTh>
+                @* 排序列图标即可表达，去掉单元格留白与按钮内边距以压缩列宽 *@
+                <MudTh Style="width: 1%; white-space: nowrap; text-align: center;" Class="px-1">排序</MudTh>
                 <MudTh>显示名</MudTh>
                 <MudTh>值</MudTh>
                 <MudTh Style="width: 1%; white-space: nowrap; text-align: center;">默认</MudTh>
@@ -45,14 +46,16 @@
                     var canMoveUp = idx > 0;
                     var canMoveDown = idx >= 0 && idx < _items.Count - 1;
                 }
-                <MudTd DataLabel="排序" Style="white-space: nowrap; text-align: center;">
+                <MudTd DataLabel="排序" Style="white-space: nowrap; text-align: center;" Class="px-1">
                     <MudIconButton Icon="@Icons.Material.Outlined.KeyboardArrowUp"
                                    Size="Size.Small"
+                                   Class="pa-0"
                                    Disabled="@(!canMoveUp)"
                                    OnClick="@(async () => await MoveUpAsync(context))"
                                    title="@(canMoveUp ? "上移" : "已在首位")" />
                     <MudIconButton Icon="@Icons.Material.Outlined.KeyboardArrowDown"
                                    Size="Size.Small"
+                                   Class="pa-0"
                                    Disabled="@(!canMoveDown)"
                                    OnClick="@(async () => await MoveDownAsync(context))"
                                    title="@(canMoveDown ? "下移" : "已在末位")" />

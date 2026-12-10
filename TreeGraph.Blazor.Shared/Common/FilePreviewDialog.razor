@@ -11,7 +11,7 @@
 @implements IAsyncDisposable
 
 <DialogShell Title="@Title"
-             Presentation="DialogPresentation.Route"
+             Presentation="@(AsDialog ? null : DialogPresentation.Route)"
              BackPage="@(SafeBackUrl ?? "/inodes")"
              ArrowBackVisible="true"
              CancelButtonVisible="true" CancelButtonText="关闭"
@@ -20,10 +20,10 @@
     <ToolBarRightContent>
         @if (_file is not null)
         {
-            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mr-4">
+            <MudText Typo="Typo.caption" Color="Color.Inherit" Class="mr-4">
                 类型: @_file.ContentType | 大小: @FormatSize(_file.Size) | 版本: v@_file.Version
             </MudText>
-            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Inherit"
                        StartIcon="@Icons.Material.Outlined.Download"
                        OnClick="@OnDownloadAsync">下载</MudButton>
         }
@@ -73,6 +73,9 @@
     /// <summary>返回地址（仅接受站内相对路径）。</summary>
     [SupplyParameterFromQuery(Name = "back")]
     public string? BackUrl { get; set; }
+
+    /// <summary>true：以弹窗对话框呈现（由调用方通过 DialogService 打开）；false：按路由页呈现。</summary>
+    [Parameter] public bool AsDialog { get; set; }
 
     private string Title => _file is null ? "预览" : $"预览 · {_file.FileName}";
 

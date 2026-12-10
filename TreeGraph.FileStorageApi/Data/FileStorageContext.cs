@@ -35,6 +35,9 @@ public class FileStorageContext(DbContextOptions<FileStorageContext> options)
             entity.HasIndex(e => new { e.DocId, e.Version, e.Tenant }).IsUnique();
             entity.HasIndex(e => new { e.Tenant, e.DocId });
             entity.HasIndex(e => new { e.Status, e.CreatedAt });    // ★ 补偿扫描用
+            entity.HasIndex(e => new { e.Tenant, e.HostType, e.HostId, e.CreatedAt })
+                  .HasDatabaseName("IX_DocumentMetadata_Tenant_Host_CreatedAt")
+                  .HasFilter("\"HostType\" IS NOT NULL AND \"HostId\" IS NOT NULL");
             entity.Property(e => e.Status).HasDefaultValue("active").HasMaxLength(32);
             entity.Property(e => e.FileName).HasMaxLength(512);
             entity.Property(e => e.ContentType).HasMaxLength(256);
@@ -42,6 +45,10 @@ public class FileStorageContext(DbContextOptions<FileStorageContext> options)
             entity.Property(e => e.Sha256).HasMaxLength(64);
             entity.Property(e => e.Tenant).HasMaxLength(128);
             entity.Property(e => e.DocId).HasMaxLength(128);
+            entity.Property(e => e.HostType).HasMaxLength(128);
+            entity.Property(e => e.HostId).HasMaxLength(128);
+            entity.Property(e => e.Usage).HasMaxLength(256);
+            entity.Property(e => e.MediaSource).HasMaxLength(32);
         });
 
         modelBuilder.Entity<DocumentAuditEntity>(entity =>

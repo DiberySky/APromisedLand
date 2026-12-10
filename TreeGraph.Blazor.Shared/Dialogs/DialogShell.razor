@@ -23,6 +23,9 @@
         <TopBarRightContent>
             @ToolBarRightContent
         </TopBarRightContent>
+        <HeaderToolBarContent>
+            @HeaderToolBarContent
+        </HeaderToolBarContent>
         <PageContent>
             @if (ToolBarContent is not null)
             {
@@ -171,6 +174,8 @@ else
 
     [Parameter] public RenderFragment? ToolBarContent { get; set; }
     [Parameter] public RenderFragment? ToolBarRightContent { get; set; }
+    /// <summary>紧贴顶栏的全宽黑色工具栏内容；未设置时不渲染（初始隐藏）。仅路由形态生效。</summary>
+    [Parameter] public RenderFragment? HeaderToolBarContent { get; set; }
     [Parameter] public RenderFragment? DialogContent { get; set; }
     [Parameter] public RenderFragment? DialogLeftActions { get; set; }
     [Parameter] public RenderFragment? DialogRightActions { get; set; }

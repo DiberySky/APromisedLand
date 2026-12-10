@@ -3,6 +3,7 @@
    上传入口与约束提示由 FileField 提供，文件变化即时回写绑定 payload。 *@
 @namespace TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
 @using System.Text.Json
+@using TreeGraph.Blazor.Shared.MediaCapture
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.FieldRenderers
 
 <DialogShell Title="@DisplayName"
@@ -14,23 +15,12 @@
             文件 · @Count 个
         </MudText>
     </ToolBarContent>
-    <ToolBarRightContent>
-        @if (!ReadOnly)
-        {
-            @* 图标按钮仅作视觉外壳；点击穿透到 label，由其 for 触发 FileField 内隐藏的 InputFile *@
-            <label for="@_uploadInputId" title="上传" style="cursor:pointer;display:inline-flex">
-                <MudIconButton Icon="@Icons.Material.Outlined.Upload"
-                               Variant="Variant.Text"
-                               Color="Color.Warning"
-                               Size="Size.Medium"
-                               Style="pointer-events:none" />
-            </label>
-        }
-    </ToolBarRightContent>
     <DialogContent>
         <FileField DisplayName="@DisplayName"
                    Rule="@Rule"
                    InputId="@_uploadInputId"
+                   HostContext="@HostContext"
+                   ShowCaptureActions="true"
                    Value="@_value"
                    ValueChanged="OnValueChanged"
                    ReadOnly="@ReadOnly" />
@@ -58,6 +48,9 @@
     [Parameter] public EventCallback<JsonElement?> ValueChanged { get; set; }
 
     [Parameter] public bool ReadOnly { get; set; }
+
+    /// <summary>宿主上下文，用于关联拍照/录像文件。</summary>
+    [Parameter] public MediaHostContext? HostContext { get; set; }
 
     private JsonElement? _value;
 

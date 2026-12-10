@@ -12,14 +12,22 @@
 
     <MudNavLink Href="/spaces" Icon="@Icons.Material.Outlined.Workspaces" Match="NavLinkMatch.All">空间</MudNavLink>
 
-    <MudNavGroup Title="信息树" Icon="@Icons.Material.Outlined.AccountTree">
-        <MudNavLink Href="/unit-tree" Icon="@Icons.Material.Outlined.Straighten" Match="NavLinkMatch.All">单位</MudNavLink>
-        <MudNavLink Href="/category-tree" Icon="@Icons.Material.Outlined.Category" Match="NavLinkMatch.All">分类</MudNavLink>
+    <MudNavGroup Title="信息维护" Icon="@Icons.Material.Outlined.Dns">
+        <AuthorizeView Policy="@IdentityConstants.SuperuserOnlyPolicy">
+            <Authorized>
+                <MudNavLink Href="/metadata/entity-types" Icon="@Icons.Material.Outlined.Category" Match="NavLinkMatch.Prefix">节点属性</MudNavLink>
+            </Authorized>
+        </AuthorizeView>
+        <MudNavLink Href="/spaces/manage" Icon="@Icons.Material.Outlined.MeetingRoom" Match="NavLinkMatch.Prefix">空间维护</MudNavLink>
+        <AuthorizeView Policy="@IdentityConstants.SuperuserOnlyPolicy">
+            <Authorized>
+                <MudDivider Class="my-1" />
+            </Authorized>
+        </AuthorizeView>
         <MudNavLink Href="/knowledge-tree" Icon="@Icons.Material.Outlined.MenuBook" Match="NavLinkMatch.All">知识</MudNavLink>
-        <MudNavLink Href="/space-tree" Icon="@Icons.Material.Outlined.MeetingRoom" Match="NavLinkMatch.All">空间</MudNavLink>
-        <MudNavLink Href="/eav-tree" Icon="@Icons.Material.Outlined.AccountTree" Match="NavLinkMatch.All">EAV</MudNavLink>
         <MudNavLink Href="/dept-tree" Icon="@Icons.Material.Outlined.Groups" Match="NavLinkMatch.All">部门</MudNavLink>
         <MudNavLink Href="/spec-model-tree" Icon="@Icons.Material.Outlined.Build" Match="NavLinkMatch.All">规格型号</MudNavLink>
+        <MudNavLink Href="/category-tree" Icon="@Icons.Material.Outlined.Category" Match="NavLinkMatch.All">分类</MudNavLink>
     </MudNavGroup>
 
     <AuthorizeView Policy="@IdentityConstants.AdminOnlyPolicy">

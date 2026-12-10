@@ -53,6 +53,11 @@ public interface IFileStorageClient
     Task<List<FileMetadataDto>> ListFilesAsync(
         int skip = 0, int take = 50, CancellationToken ct = default);
 
+    /// <summary>按宿主列出文件元数据（分页）。</summary>
+    Task<List<FileMetadataDto>> ListByHostAsync(
+        string hostType, string hostId,
+        int skip = 0, int take = 50, CancellationToken ct = default);
+
     /// <summary>按主键 Id 查询文件元数据。不存在返回 null。</summary>
     Task<FileMetadataDto?> GetFileByIdAsync(Guid id, CancellationToken ct = default);
 
