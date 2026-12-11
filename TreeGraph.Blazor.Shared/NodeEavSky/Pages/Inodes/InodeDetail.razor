@@ -40,7 +40,7 @@
 
 <MudPaper Class="@(Platform.IsCompact ? "pa-2 mb-3" : "pa-3 mb-4")">
     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-        <MudText Typo="Typo.caption" Color="Color.Secondary">iNode ID</MudText>
+        <MudText Class="mud-text-secondary" Typo="Typo.caption">iNode ID</MudText>
         <code>@InodeId</code>
         <MudIconButton Icon="@Icons.Material.Outlined.ContentCopy"
                        Size="Size.Small" OnClick="CopyId" title="复制" />
@@ -127,7 +127,7 @@ else
                             }
                         </div>
 
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                        <MudText Class="mud-text-secondary" Typo="Typo.caption">
                             <code>@captured.EntityType</code>
                         </MudText>
 
@@ -140,7 +140,7 @@ else
 
                         @if (captured.EntityUpdatedAt is not null)
                         {
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-1">
                                 最近更新：@captured.EntityUpdatedAt.Value.LocalDateTime.ToString("yyyy-MM-dd HH:mm")
                             </MudText>
                         }
@@ -198,7 +198,7 @@ else
 
         @* 选项开关 *@
         <MudPaper Class="pa-3 mb-3" Outlined="true" Elevation="0">
-            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-2">
+            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-2">
                 选项（切换后自动刷新）
             </MudText>
             <div class="d-flex flex-wrap" style="gap: 12px;">
@@ -234,7 +234,7 @@ else
             <MudSpacer />
             @if (!string.IsNullOrEmpty(_jsonText))
             {
-                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                <MudText Class="mud-text-secondary" Typo="Typo.caption">
                     @(_jsonText.Length) 字符
                 </MudText>
             }

@@ -92,22 +92,27 @@
     </MudPaper>
 }
 
-@* ======== 绑定属性：expand 包裹的表格维护（对齐 EntityTypes 属性定义管理）。
+@* ======== 绑定属性：卡片标题 + 展开按钮包裹的表格维护（对齐 EntityTypes 属性定义管理）。
      仅管理模式显示；「节点操作」等只读查看页不显示该维护部件。 ======== *@
 @if (!ReadOnly)
 {
-    <MudExpansionPanel Class="mb-3"
-                       Expanded="true">
-        <TitleContent>
-            <MudStack Row AlignItems="AlignItems.Center">
-                <MudIcon Icon="@Icons.Material.Outlined.Link" Size="Size.Small" />
-                <MudText Typo="Typo.subtitle2">绑定属性</MudText>
-                <MudChip T="string" Size="Size.Small" Color="Color.Default">
-                    @_manageBindings.Count 条绑定
-                </MudChip>
-            </MudStack>
-        </TitleContent>
-        <ChildContent>
+    <MudPaper Elevation="0" Outlined="true" Class="mb-1">
+        <MudStack Row AlignItems="AlignItems.Center" Class="pa-3">
+            <MudIcon Icon="@Icons.Material.Outlined.Link" Size="Size.Small" />
+            <MudText Typo="Typo.subtitle2">绑定属性</MudText>
+            <MudChip T="string" Size="Size.Small" Color="Color.Default">
+                @_manageBindings.Count 条绑定
+            </MudChip>
+            <MudSpacer />
+            <MudIconButton Icon="@(_bindingsExpanded
+                                    ? Icons.Material.Outlined.ExpandLess
+                                    : Icons.Material.Outlined.ExpandMore)"
+                           Size="Size.Small"
+                           Color="Color.Info"
+                           OnClick="ToggleBindingsExpanded"
+                           title="@(_bindingsExpanded ? "收起" : "展开")" />
+        </MudStack>
+        <div class="px-1 pb-1" style="@(_bindingsExpanded ? null : "display: none;")">
             <MudTable T="InodeBindingDto" Items="_manageBindings" Hover="true" Bordered="true"
                       Dense="true"
                       Breakpoint="Breakpoint.None"
@@ -270,8 +275,8 @@
                     }
                 </ChildRowContent>
             </MudTable>
-        </ChildContent>
-    </MudExpansionPanel>
+        </div>
+    </MudPaper>
 }
 
 @code {
@@ -283,6 +288,9 @@
 
     /// <summary>是否允许管理绑定（新建/重命名/删除）；仅属性管理对话框开启。</summary>
     [Parameter] public bool AllowManage { get; set; }
+
+    /// <summary>「绑定属性」卡片是否展开（默认展开）。</summary>
+    private bool _bindingsExpanded = true;
 
     private IReadOnlyList<InodeTypeCardDto> _cards = [];
 
@@ -323,6 +331,9 @@
 
     /// <summary>与 _bindings 同序的属性区块引用槽位（Razor @ref 索引器赋值）。</summary>
     private List<NodeBindingSection?> _sections = [];
+
+    /// <summary>切换「绑定属性」卡片展开状态。</summary>
+    private void ToggleBindingsExpanded() => _bindingsExpanded = !_bindingsExpanded;
 
     protected override async Task OnInitializedAsync()
         => await ReloadAsync();

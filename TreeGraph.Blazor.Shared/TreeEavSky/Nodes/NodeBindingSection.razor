@@ -1,6 +1,6 @@
 @* NodeBindingSection.razor
-   单条命名绑定的属性区块（独立折叠面板，每条绑定一个面板）。
-   标题 = 绑定名 + 类型展示名；展开后懒加载 Schema 与绑定数据并渲染属性表单。
+   单条命名绑定的属性区块（卡片标题 + 展开按钮，每条绑定一个卡片）。
+   标题 = 绑定名；展开后懒加载 Schema 与绑定数据并渲染属性表单。
    重命名/删除由父组件处理（OnRenameRequested / OnDeleteRequested 事件上抛）。
    读写走 iNode 绑定端点 /api/inode/{inodeId}/bindings/{bindingId}。 *@
 @namespace TreeGraph.Blazor.Shared.TreeEavSky.Nodes
@@ -20,15 +20,10 @@
 @inject IDialogService DialogService
 
 <style>
-    /* 属性绑定折叠面板：内容区及内部表单组件底色均设为纯黑 */
-    .nbs-expansion .mud-expand-panel-content {
-        padding-top: 4px;
-    }
-    .nbs-expansion .mud-collapse-container,
-    .nbs-expansion .mud-expand-panel-content,
-    .nbs-expansion .mud-input-control,
-    .nbs-expansion .mud-input,
-    .nbs-expansion .mud-field {
+    /* 属性绑定区块：卡片标题 + 展开按钮；内容区表单控件底色设为纯黑 */
+    .nbs-card .mud-input-control,
+    .nbs-card .mud-input,
+    .nbs-card .mud-field {
         background-color: #000;
     }
 </style>
@@ -139,51 +134,53 @@ else if (Binding.Kind == EntityTypeKinds.SpecModel)
 }
 else
 {
-    <MudExpansionPanel Class="nbs-expansion mb-1"
-                       Expanded="false"
-                       ExpandedChanged="OnExpandedChanged">
-        <TitleContent>
-            <MudStack Row AlignItems="AlignItems.Center">
-                <MudIcon Icon="@Icons.Material.Outlined.Link"
-                         Color="@(_entity is not null ? Color.Success : Color.Default)"
-                         Size="Size.Small" />
-                <MudText Typo="Typo.subtitle2">@Binding.Name</MudText>
-            </MudStack>
-        </TitleContent>
-        <ChildContent>
+    <MudPaper Elevation="0" Outlined="true" Class="mb-1 nbs-card">
+        <MudStack Row AlignItems="AlignItems.Center" Class="pa-3">
+            <MudIcon Icon="@Icons.Material.Outlined.Link"
+                     Color="@(_entity is not null ? Color.Success : Color.Default)"
+                     Size="Size.Small" />
+            <MudText Typo="Typo.subtitle2">@Binding.Name</MudText>
+            <MudSpacer />
+            <MudIconButton Icon="@(_expanded
+                                    ? Icons.Material.Outlined.ExpandLess
+                                    : Icons.Material.Outlined.ExpandMore)"
+                           Size="Size.Small"
+                           Color="Color.Info"
+                           OnClick="ToggleExpandedAsync"
+                           title="@(_expanded ? "收起" : "展开")" />
+        </MudStack>
+        <div class="px-3 pb-3" style="@(_expanded ? null : "display: none;")">
             @if (_loading)
             {
                 <MudProgressLinear Indeterminate="true" />
             }
             else if (_schema is null || _schema.Count == 0)
             {
-                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="pb-3">
+                <MudText Class="mud-text-secondary" Typo="Typo.caption">
                     该属性定义暂无属性，可通过「管理属性定义」创建。
                 </MudText>
             }
             else if (_entity is null)
             {
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
+                <MudAlert Severity="Severity.Warning" Dense="true">
                     绑定数据加载失败或已被删除。
                 </MudAlert>
             }
             else
             {
-                <div class="pb-3">
-                    <DynamicForm @ref="_form"
-                                 EntityType="@Binding.EntityType"
-                                 EntityId="@_entity.EntityId"
-                                 BindingId="@Binding.BindingId"
-                                 Schema="@_schema"
-                                 CompactLayout="true"
-                                 ReadOnly="@ReadOnly"
-                                 HideSubmitButton="true"
-                                 OnSubmit="HandleSubmitAsync"
-                                 OnValueChanged="OnFormValueChanged" />
-                </div>
+                <DynamicForm @ref="_form"
+                             EntityType="@Binding.EntityType"
+                             EntityId="@_entity.EntityId"
+                             BindingId="@Binding.BindingId"
+                             Schema="@_schema"
+                             CompactLayout="true"
+                             ReadOnly="@ReadOnly"
+                             HideSubmitButton="true"
+                             OnSubmit="HandleSubmitAsync"
+                             OnValueChanged="OnFormValueChanged" />
             }
-        </ChildContent>
-    </MudExpansionPanel>
+        </div>
+    </MudPaper>
 }
 
 @code {
@@ -213,6 +210,9 @@ else
     private bool _loading;
     private bool _loaded;
 
+    /// <summary>卡片内容是否展开（初始折叠，首次展开才加载）。</summary>
+    private bool _expanded;
+
     /// <summary>已加载过的 BindingId；变化说明绑定被删除重建，需重置状态。</summary>
     private string? _trackedBindingId;
 
@@ -227,7 +227,7 @@ else
 
     protected override Task OnInitializedAsync()
     {
-        // 初始折叠，首次展开才加载（见 OnExpandedChanged）
+        // 初始折叠，首次展开才加载（见 ToggleExpandedAsync）
         return Task.CompletedTask;
     }
 
@@ -247,9 +247,11 @@ else
             await ReloadAsync();
     }
 
-    private async Task OnExpandedChanged(bool expanded)
+    /// <summary>切换卡片展开状态；首次展开时加载 Schema 与绑定数据。</summary>
+    private async Task ToggleExpandedAsync()
     {
-        if (expanded && !_loaded)
+        _expanded = !_expanded;
+        if (_expanded && !_loaded)
             await ReloadAsync();
     }
 

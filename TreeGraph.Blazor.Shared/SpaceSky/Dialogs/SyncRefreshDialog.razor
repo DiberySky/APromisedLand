@@ -16,7 +16,7 @@
            OnSubmitClick="@RunAllAsync">
     @* 状态文字放在正文而不是 ToolBarContent：内容区随运行状态持续刷新，标题栏保持稳定 *@
     <DialogContent>
-        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-2">@SummaryText</MudText>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary mb-2">@SummaryText</MudText>
         <MudSimpleTable Hover="false" Dense="true" Bordered="true">
             <thead>
                 <tr>
@@ -54,7 +54,7 @@
                             @if (row.Feed.Count == 0)
                             {
                                 <MudListItem T="FeedItem" Class="py-0">
-                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                    <MudText Class="mud-text-secondary" Typo="Typo.caption">
                                         @(_running && _currentVectorKey == row.Key ? "准备中…" : "本轮无同步项")
                                     </MudText>
                                 </MudListItem>

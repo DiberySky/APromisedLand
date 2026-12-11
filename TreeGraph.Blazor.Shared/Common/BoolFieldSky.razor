@@ -1,16 +1,17 @@
-@* BoolFieldSky.razor *@
+@* BoolFieldSky.razor — 布尔字段：左侧标签 + 右侧「允许/禁止」单选，横向设置行样式。 *@
 @namespace TreeGraph.Blazor.Shared.Common
 
-<MudField Label="@Label"
-          Variant="Variant.Outlined" InnerPadding="false">
+<MudStack Row AlignItems="AlignItems.Center" Class="py-1">
+    <MudText Typo="Typo.body1" Color="Color.Warning">@Label</MudText>
+    <MudSpacer />
     <MudRadioGroup T="bool" Value="@Value"
-                   Class="d-flex align-end pr-4"
+                   Class="d-flex align-center me-1"
                    ReadOnly="@ReadOnly"
                    ValueChanged="@OnValueChanged">
-        <MudRadio Value="true" Label="@TrueLabel" Color="@_trueColor"/>
-        <MudRadio Value="false" Label="@FalseLabel" Color="@_falseColor"/>
+        <MudRadio Value="true" Label="@TrueLabel" Color="@_trueColor" />
+        <MudRadio Value="false" Label="@FalseLabel" Color="@_falseColor" />
     </MudRadioGroup>
-</MudField>
+</MudStack>
 
 @code {
     [Parameter] public string Label { get; set; } = string.Empty;
@@ -25,18 +26,19 @@
     Color _trueColor = Color.Default;
     Color _falseColor = Color.Default;
 
-    protected override void OnInitialized()
-    {
-        _trueColor = Value ? Color.Success : Color.Default;
-        _falseColor = Value ? Color.Default : Color.Warning;
-    }
+    protected override void OnInitialized() => UpdateColors();
 
     private void OnValueChanged(bool value)
     {
-        _trueColor = value ? Color.Success : Color.Default;
-        _falseColor = value ? Color.Default : Color.Error;
-
         Value = value;
+        UpdateColors();
         _ = ValueChanged.InvokeAsync(value);
+    }
+
+    /// <summary>按当前值统一「允许/禁止」的选中色：true=绿、false=红。</summary>
+    private void UpdateColors()
+    {
+        _trueColor = Value ? Color.Success : Color.Default;
+        _falseColor = Value ? Color.Default : Color.Error;
     }
 }

@@ -16,7 +16,7 @@
     @* 状态文字放在正文而不是 ToolBarContent：内容区随对账状态持续刷新，标题栏保持稳定 *@
     <DialogContent>
         <MudPaper Class="pa-4" Elevation="0" Outlined="true">
-            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-2">@StatusText</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-2">@StatusText</MudText>
             @if (_running)
             {
                 <MudText Typo="Typo.body2" Class="mb-2">@RunningText</MudText>
@@ -61,7 +61,7 @@
                             @if (_feed.Count == 0)
                             {
                                 <MudListItem T="FeedItem" Class="py-0">
-                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                    <MudText Class="mud-text-secondary" Typo="Typo.caption">
                                         @(_running ? "准备中…" : "本轮无同步项")
                                     </MudText>
                                 </MudListItem>

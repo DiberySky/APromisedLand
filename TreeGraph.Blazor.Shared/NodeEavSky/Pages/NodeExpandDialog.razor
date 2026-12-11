@@ -25,7 +25,7 @@
             {
                 <MudStack AlignItems="AlignItems.Center" Spacing="3" Class="pa-6">
                     <MudProgressCircular Indeterminate="true" Color="Color.Secondary"/>
-                    <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    <MudText Class="mud-text-secondary" Typo="Typo.body2">
                         @(_depth == 0
                             ? "正在加载节点属性与关系并综合，本地模型可能需要几分钟…"
                             : "正在加载子树并综合，本地模型可能需要几分钟…")

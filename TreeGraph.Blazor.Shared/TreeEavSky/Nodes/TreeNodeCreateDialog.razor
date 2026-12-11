@@ -17,12 +17,12 @@
         </MudText>
     </ToolBarContent>
     <DialogContent>
-        <MudContainer Class="py-4">
+        <MudContainer>
             <MudForm @ref="_form" Model="@_node">
                 @if (NodeTemplate.EditTemplate is null)
                 {
                     <MudStack Spacing="3">
-                        <MudText Color="Color.Secondary">未提供编辑模板（EditTemplate）。</MudText>
+                        <MudText Class="mud-text-secondary">未提供编辑模板（EditTemplate）。</MudText>
                     </MudStack>
                 }
                 else

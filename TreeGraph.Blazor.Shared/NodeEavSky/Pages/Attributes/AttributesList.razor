@@ -33,19 +33,19 @@
 <MudGrid Class="mb-4">
     <MudItem xs="6" md="3">
         <MudPaper Class="pa-3" Outlined="true">
-            <MudText Typo="Typo.caption" Color="Color.Secondary">属性定义</MudText>
+            <MudText Class="mud-text-secondary" Typo="Typo.caption">属性定义</MudText>
             <MudText Typo="Typo.h5">@_entityTypeCount</MudText>
         </MudPaper>
     </MudItem>
     <MudItem xs="6" md="3">
         <MudPaper Class="pa-3" Outlined="true">
-            <MudText Typo="Typo.caption" Color="Color.Secondary">属性总数</MudText>
+            <MudText Class="mud-text-secondary" Typo="Typo.caption">属性总数</MudText>
             <MudText Typo="Typo.h5">@_filteredAll.Count</MudText>
         </MudPaper>
     </MudItem>
     <MudItem xs="6" md="3">
         <MudPaper Class="pa-3" Outlined="true">
-            <MudText Typo="Typo.caption" Color="Color.Secondary">可搜索</MudText>
+            <MudText Class="mud-text-secondary" Typo="Typo.caption">可搜索</MudText>
             <MudText Typo="Typo.h5" Color="Color.Info">
                 @_filteredAll.Count(a => a.IsSearchable)
             </MudText>
@@ -53,7 +53,7 @@
     </MudItem>
     <MudItem xs="6" md="3">
         <MudPaper Class="pa-3" Outlined="true">
-            <MudText Typo="Typo.caption" Color="Color.Secondary">可排序</MudText>
+            <MudText Class="mud-text-secondary" Typo="Typo.caption">可排序</MudText>
             <MudText Typo="Typo.h5" Color="Color.Warning">
                 @_filteredAll.Count(a => a.IsSortable)
             </MudText>
@@ -107,7 +107,7 @@ else if (_filteredAll.Count == 0)
         <MudIcon Icon="@Icons.Material.Outlined.ListAlt"
                  Size="Size.Large" Color="Color.Default" />
         <MudText Typo="Typo.h6" Class="mt-2">无匹配属性</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary">
+        <MudText Class="mud-text-secondary" Typo="Typo.body2">
             试试清空过滤条件，或打开「属性定义管理」新建属性
         </MudText>
     </MudPaper>
@@ -115,7 +115,7 @@ else if (_filteredAll.Count == 0)
 else
 {
     <MudPaper Class="pa-4">
-        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
             共 <b>@_filteredAll.Count</b> 个属性，第 @_page / @TotalPages 页
         </MudText>
 

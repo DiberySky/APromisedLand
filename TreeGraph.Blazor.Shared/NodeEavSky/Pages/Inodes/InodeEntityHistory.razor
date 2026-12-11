@@ -17,9 +17,9 @@
 
 <MudPaper Class="pa-3 mb-4">
     <div class="d-flex align-center" style="gap: 8px; flex-wrap: wrap;">
-        <MudText Typo="Typo.caption" Color="Color.Secondary">iNode</MudText>
+        <MudText Class="mud-text-secondary" Typo="Typo.caption">iNode</MudText>
         <code>@InodeId</code>
-        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="ml-4">绑定</MudText>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary ml-4">绑定</MudText>
         <code>@(_binding?.Name ?? BindingId)</code>
         @if (_binding is not null)
         {

@@ -32,7 +32,7 @@
         <div class="tg-preview-body">
         @if (_isLoading)
         {
-            <MudText Typo="Typo.caption" Color="Color.Secondary">加载中…</MudText>
+            <MudText Class="mud-text-secondary" Typo="Typo.caption">加载中…</MudText>
         }
         else if (_error is not null)
         {
@@ -55,7 +55,7 @@
         }
         else
         {
-            <MudText Typo="Typo.caption" Color="Color.Secondary">
+            <MudText Class="mud-text-secondary" Typo="Typo.caption">
                 不支持内嵌预览（@_file?.ContentType），请使用下载按钮。
             </MudText>
         }

@@ -47,7 +47,7 @@
                             @if (NodeTemplate.EditTemplate is null)
                             {
                                 <MudStack Spacing="3">
-                                    <MudText Color="Color.Secondary">未提供编辑模板（EditTemplate）。</MudText>
+                                    <MudText Class="mud-text-secondary">未提供编辑模板（EditTemplate）。</MudText>
                                 </MudStack>
                             }
                             else
@@ -83,7 +83,7 @@
                         @* 编辑阶段必有 nodeId：节点所属图空间由后端按宿主类型解析，组件自行拉取出/入边 *@
                         @if (string.IsNullOrEmpty(_node.Id))
                         {
-                            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            <MudText Class="mud-text-secondary" Typo="Typo.body2">
                                 新建节点保存后方可维护关系。
                             </MudText>
                         }

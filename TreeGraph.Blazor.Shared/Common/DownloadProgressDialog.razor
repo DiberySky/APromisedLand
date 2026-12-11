@@ -17,13 +17,13 @@
            OnCanceledClick="@CancelAsync">
     <DialogContent>
         <MudPaper Class="pa-4" Elevation="0" Outlined="true">
-            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1">@StatusText</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-1">@StatusText</MudText>
             <MudText Typo="Typo.body2" Class="mb-2">文件: @_fileName (@FormatSize(_totalBytes))</MudText>
-            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-3">已下载 @_downloadedBytes / @_totalBytes</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary mb-3">已下载 @_downloadedBytes / @_totalBytes</MudText>
             <MudProgressLinear Value="_progress" Max="100" Color="@_progressColor" Class="my-2" />
             @if (OperatingSystem.IsBrowser() && !_downloading && !_completed && _error is null)
             {
-                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">
                     点击“保存文件”选择位置后开始下载；支持 File System Access API 的浏览器将分块写入，不缓冲整个文件；其他浏览器仅在 256 MiB 以内使用 Blob 兼容下载。
                 </MudText>
             }

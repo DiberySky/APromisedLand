@@ -46,7 +46,7 @@
 
             <MudStack Spacing="0">
                 <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">相似度下限</MudText>
+                    <MudText Class="mud-text-secondary" Typo="Typo.caption">相似度下限</MudText>
                     <MudText Typo="Typo.caption">@_minScore.ToString("F2")</MudText>
                 </MudStack>
                 <MudSlider T="double"
@@ -86,13 +86,13 @@
 
             @if (_searched && !_searching && VisibleResults.Count == 0 && string.IsNullOrEmpty(_error))
             {
-                <MudText Align="Align.Center" Color="Color.Secondary" Class="my-4">
+                <MudText Align="Align.Center" Class="mud-text-secondary my-4">
                     未找到匹配的节点
                 </MudText>
             }
             @if (!_searched && !_searching)
             {
-                <MudText Align="Align.Center" Color="Color.Secondary" Class="my-4">
+                <MudText Align="Align.Center" Class="mud-text-secondary my-4">
                     输入关键词搜索，点结果行选中节点
                 </MudText>
             }

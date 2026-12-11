@@ -1,5 +1,5 @@
 @* SpaceNodeEditDialog.razor — 空间节点创建/设置修改。
-   新建：仅名称与描述；编辑：基本信息 + 属性绑定 + 关系绑定三个页签。
+   新建：仅名称与描述；编辑：基本信息 + 属性绑定 + 关系绑定三个折叠面板。
    SpaceId 创建后不可改；跨空间移动 = 删除后重建。 *@
 @using TreeGraph.Blazor.Shared.EdgeSky.Components
 @using TreeGraph.Blazor.Shared.SpaceNodeSky.Services
@@ -9,6 +9,8 @@
 @inject ISnackbar Snackbar
 
 <style>
+    /* 折叠面板：内容区及内部 Table 组件底色均设为纯黑 */
+    .sne-root .mud-expand-panel-content,
     .sne-root .mud-table-container,
     .sne-root .mud-table-root,
     .sne-root .mud-table-row,
@@ -60,64 +62,73 @@
         }
         else
         {
-            <MudContainer Class="pt-0 pb-4 sne-root">
-                <MudTabs Elevation="0" Rounded="true" KeepPanelsAlive="true">
-                    <MudTabPanel>
-                        <TabContent>
-                            <span class="d-inline-flex align-items-center gap-1">
-                                <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" />基本信息
-                            </span>
-                        </TabContent>
-                        <ChildContent>
-                            <MudStack Spacing="2">
-                                <MudTextField T="string"
-                                              @bind-Value="_name"
-                                              Label="名称"
-                                              Variant="Variant.Outlined"
-                                              Margin="Margin.Dense"
-                                              Required="true"
-                                              RequiredError="名称不能为空"
-                                              MaxLength="100"
-                                              Counter="100"
-                                              Immediate="true" />
-                                <MudTextField T="string"
-                                              @bind-Value="_description"
-                                              Label="描述"
-                                              Variant="Variant.Outlined"
-                                              Lines="3"
-                                              Margin="Margin.Dense"
-                                              MaxLength="500"
-                                              Counter="500"
-                                              Immediate="true" />
+            <MudContainer Class="pt-0 sne-root">
+                <MudExpansionPanels Elevation="0">
+                    <MudExpansionPanel Expanded="true" Gutters="false" HeaderClass="px-4">
+                        <TitleContent>
+                            <MudStack Row="true" AlignItems="AlignItems.Center">
+                                <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" />
+                                <MudText Typo="Typo.subtitle2">基本信息</MudText>
                             </MudStack>
-                        </ChildContent>
-                    </MudTabPanel>
-
-                    <MudTabPanel>
-                        <TabContent>
-                            <span class="d-inline-flex align-items-center gap-1">
-                                <MudIcon Icon="@Icons.Material.Outlined.Link" Size="Size.Small" />属性绑定
-                            </span>
-                        </TabContent>
+                        </TitleContent>
                         <ChildContent>
-                            <NodeAttributeItemsSky @ref="_attrItems"
-                                                   NodeId="@Node!.Id"
-                                                   ReadOnly="false"
-                                                   AllowManage="true" />
+                            <div class="pa-4">
+                                <MudStack Spacing="2">
+                                    <MudTextField T="string"
+                                                  @bind-Value="_name"
+                                                  Label="名称"
+                                                  Variant="Variant.Outlined"
+                                                  Margin="Margin.Dense"
+                                                  Required="true"
+                                                  RequiredError="名称不能为空"
+                                                  MaxLength="100"
+                                                  Counter="100"
+                                                  Immediate="true" />
+                                    <MudTextField T="string"
+                                                  @bind-Value="_description"
+                                                  Label="描述"
+                                                  Variant="Variant.Outlined"
+                                                  Lines="3"
+                                                  Margin="Margin.Dense"
+                                                  MaxLength="500"
+                                                  Counter="500"
+                                                  Immediate="true" />
+                                </MudStack>
+                            </div>
                         </ChildContent>
-                    </MudTabPanel>
+                    </MudExpansionPanel>
 
-                    <MudTabPanel>
-                        <TabContent>
-                            <span class="d-inline-flex align-items-center gap-1">
-                                <MudIcon Icon="@Icons.Material.Outlined.Share" Size="Size.Small" />关系绑定
-                            </span>
-                        </TabContent>
+                    <MudExpansionPanel Gutters="false" HeaderClass="px-4">
+                        <TitleContent>
+                            <MudStack Row="true" AlignItems="AlignItems.Center">
+                                <MudIcon Icon="@Icons.Material.Outlined.Link" Size="Size.Small" />
+                                <MudText Typo="Typo.subtitle2">属性绑定</MudText>
+                            </MudStack>
+                        </TitleContent>
                         <ChildContent>
-                            <NodeRelationBindingsSky NodeId="@Node!.Id" NodeName="@Node!.Name" />
+                            <div class="pa-4">
+                                <NodeAttributeItemsSky @ref="_attrItems"
+                                                       NodeId="@Node!.Id"
+                                                       ReadOnly="false"
+                                                       AllowManage="true" />
+                            </div>
                         </ChildContent>
-                    </MudTabPanel>
-                </MudTabs>
+                    </MudExpansionPanel>
+
+                    <MudExpansionPanel Gutters="false" HeaderClass="px-4">
+                        <TitleContent>
+                            <MudStack Row="true" AlignItems="AlignItems.Center">
+                                <MudIcon Icon="@Icons.Material.Outlined.Share" Size="Size.Small" />
+                                <MudText Typo="Typo.subtitle2">关系绑定</MudText>
+                            </MudStack>
+                        </TitleContent>
+                        <ChildContent>
+                            <div class="pa-4">
+                                <NodeRelationBindingsSky NodeId="@Node!.Id" NodeName="@Node!.Name" />
+                            </div>
+                        </ChildContent>
+                    </MudExpansionPanel>
+                </MudExpansionPanels>
             </MudContainer>
         }
     </DialogContent>

@@ -30,14 +30,14 @@
         <MudPaper Elevation="1" Class="pa-3 mb-3" Style="flex:1; overflow-y:auto;">
             @if (_messages.Count == 0)
             {
-                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                <MudText Class="mud-text-secondary" Typo="Typo.body2">
                     向 Graph Agent 提问，例如「列出所有图」。
                 </MudText>
             }
             @foreach (var m in _messages)
             {
                 <MudStack Spacing="1" Class="mb-3">
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    <MudText Class="mud-text-secondary" Typo="Typo.caption">
                         @(m.IsUser ? "我" : m.AgentName ?? "Assistant")
                         @if (m.ToolCallDetails is { Count: > 0 } tools)
                         {
@@ -52,7 +52,7 @@
             @if (_streaming)
             {
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-3">
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">Assistant</MudText>
+                    <MudText Class="mud-text-secondary" Typo="Typo.caption">Assistant</MudText>
                 </MudStack>
                 <MudText Typo="Typo.body1" Style="white-space: pre-wrap;">@_streamBuffer</MudText>
             }

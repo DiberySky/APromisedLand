@@ -44,7 +44,7 @@
 @* ============================================================ *@
 @if (_selectedEntityType is null)
 {
-    <MudText Typo="Typo.subtitle1" Color="Color.Secondary" Class="mb-3">
+    <MudText Typo="Typo.subtitle1" Class="mud-text-secondary mb-3">
         第 1 步 · 选择一个属性定义
     </MudText>
 
@@ -97,7 +97,7 @@
 
                             @if (!string.IsNullOrEmpty(captured.FirstDisplayName))
                             {
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                <MudText Class="mud-text-secondary" Typo="Typo.caption">
                                     示例：@captured.FirstDisplayName
                                 </MudText>
                             }
@@ -138,7 +138,7 @@ else
         </ItemTemplate>
     </MudBreadcrumbs>
 
-    <MudText Typo="Typo.subtitle1" Color="Color.Secondary" Class="mb-3">
+    <MudText Typo="Typo.subtitle1" Class="mud-text-secondary mb-3">
         第 2 步 · 选择 @EntityTypeDisplay.GetDisplayName(_selectedEntityType) 下的一个属性数据
     </MudText>
 
@@ -170,7 +170,7 @@ else
     else
     {
         <MudPaper Class="pa-4">
-            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
                 共 <b>@_entities.Total</b> 个属性数据，第 @_page / @TotalPages 页
             </MudText>
 
@@ -198,7 +198,7 @@ else
                         }
                         @if (context.Properties.Count > 3)
                         {
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            <MudText Class="mud-text-secondary" Typo="Typo.caption">
                                 +@(context.Properties.Count - 3) 更多
                             </MudText>
                         }

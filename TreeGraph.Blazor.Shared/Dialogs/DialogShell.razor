@@ -12,6 +12,20 @@
 @inject DialogBackRegistry BackRegistry
 @inject NavigationManager Nav
 
+<style>
+    /* 对话框内容区留白统一为左右 24px（px-6）、上下 8px：
+       MudContainer 默认 Gutters 会再叠加 16/24px 左右内边距，
+       容器上的 pb-* 会再叠加底部内边距，这里在全局统一去掉。 */
+    .mud-dialog-content .mud-container--gutters {
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    .mud-dialog-content > .mud-container {
+        padding-bottom: 0 !important;
+    }
+</style>
+
 @if (IsRoute)
 {
     <PageSky Title="@Title"
@@ -168,7 +182,7 @@ else
 
     [Parameter] public MaxWidth ActionsMaxWidth { get; set; } = MudBlazor.MaxWidth.False;
     [Parameter] public string TitleClass { get; set; } = "mud-theme-success px-0 pa-0";
-    [Parameter] public string ContentClass { get; set; } = "mud-theme-dark";
+    [Parameter] public string ContentClass { get; set; } = "mud-theme-dark px-6";
     [Parameter] public string ActionsClass { get; set; } = "mud-theme-default";
     [Parameter] public string ActionsContentClass { get; set; } = "";
 
@@ -222,7 +236,7 @@ else
 
         @if (SubmitButtonVisible)
         {
-            <MudButton Variant="Variant.Filled"
+            <MudButton Variant="Variant.Text"
                        Color="@SubmitButtonColor"
                        Disabled="@(SubmitButtonDisabled || _busy)"
                        StartIcon="@(IconsVisible ? Icons.Material.Outlined.SaveAs : null)"

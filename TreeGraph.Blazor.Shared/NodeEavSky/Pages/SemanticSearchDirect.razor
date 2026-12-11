@@ -39,7 +39,7 @@
                                       Disabled="_searching"/>
 
                     <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">最低相似度</MudText>
+                        <MudText Class="mud-text-secondary" Typo="Typo.caption">最低相似度</MudText>
                         <div style="width: 160px;">
                             <MudSlider @bind-Value="_minScore"
                                        Min="0" Max="1" Step="0.05"
@@ -47,7 +47,7 @@
                                        Size="Size.Small"
                                        Disabled="_searching"/>
                         </div>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                        <MudText Class="mud-text-secondary" Typo="Typo.caption">
                             @_minScore.ToString("0.00")
                         </MudText>
                     </MudStack>
