@@ -19,21 +19,24 @@
              Presentation="DialogPresentation.Route"
              BackPage="@(SafeBackUrl ?? "/spaces")"
              SubmitButtonVisible="false"
-             CancelButtonVisible="true"
-             CancelButtonText="关闭">
-    <ToolBarRightContent>
-        @* 名称模糊搜索（客户端过滤） *@
-        <MudTextField T="string"
-                      @bind-Value="_query"
-                      Placeholder="搜索节点名称"
-                      Variant="Variant.Outlined"
-                      Margin="Margin.Dense"
-                      Adornment="Adornment.Start"
-                      AdornmentIcon="@Icons.Material.Outlined.Search"
-                      Style="width: 230px;"
-                      Immediate="true" />
-    </ToolBarRightContent>
+             CancelButtonVisible="false">
+    <HeaderToolBarContent>
+        @* 紧贴顶栏的全宽工具栏：名称模糊搜索（客户端过滤），margin-left:auto 靠右 *@
+        <MudToolBar Dense>
+            <MudTextField T="string"
+                          @bind-Value="_query"
+                          Placeholder="搜索节点名称"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Outlined.Search"
+                          Style="width: 260px; margin-left: auto;"
+                          Immediate="true" />
+        </MudToolBar>
+    </HeaderToolBarContent>
     <DialogContent>
+        @* 内容区背景纯黑：黑底 div 标记 .sn-nodes-black，供样式命中页面容器 *@
+        <div class="sn-nodes-black">
         @* 表格始终渲染：空态走 NoRecordsContent（EmptyStateSky），
            表头操作列的新建 + 按钮在空态时同样可用 *@
         <MudTable Items="FilteredNodes" Hover="true" Bordered="true" Dense="true"
@@ -42,35 +45,22 @@
                 <MudTh>名称</MudTh>
                 <MudTh>描述</MudTh>
                 <MudTh Style="width: 1%; white-space: nowrap;">创建时间</MudTh>
-                <MudTh Style="width: 1%; white-space: nowrap; text-align: right;">
+                <MudTh Style="width: 1%; white-space: nowrap; text-align: center;">
                     <MudIconButton Icon="@Icons.Material.Outlined.Add"
                                    Color="Color.Success"
                                    Size="Size.Small"
                                    OnClick="OpenCreateAsync"
                                    title="新建节点" />
                 </MudTh>
-                <MudTh Style="width: 1%; white-space: nowrap; text-align: center;">详情</MudTh>
             </HeaderContent>
             <RowTemplate>
                 <MudTd>@context.Name</MudTd>
                 <MudTd>@context.Description</MudTd>
                 <MudTd Style="white-space: nowrap;">@context.CreatedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</MudTd>
-                <MudTd Style="white-space: nowrap; text-align: right;">
-                    <MudIconButton Icon="@Icons.Material.Outlined.Delete"
-                                   Color="Color.Error"
-                                   Size="Size.Small"
-                                   OnClick="@(async () => await OpenDeleteAsync(context))"
-                                   title="删除节点" />
-                    <MudIconButton Icon="@Icons.Material.Outlined.Edit"
-                                   Color="Color.Primary"
-                                   Size="Size.Small"
-                                   OnClick="@(async () => await OpenEditAsync(context))"
-                                   title="设置修改" />
-                </MudTd>
                 <MudTd Style="white-space: nowrap; text-align: center;">
                     @* 节点内容：只读基本信息、属性绑定与关系绑定 *@
                     <MudIconButton Icon="@Icons.Material.Outlined.MoreHoriz"
-                                   Color="Color.Info"
+                                   Color="Color.Warning"
                                    Size="Size.Small"
                                    OnClick="@(async () => await OpenDetailAsync(context))"
                                    title="节点内容" />
@@ -85,8 +75,36 @@
                 </EmptyStateSky>
             </NoRecordsContent>
         </MudTable>
+        </div>
     </DialogContent>
 </DialogShell>
+
+<style>
+    /* 内容区背景纯黑：黑底区块及其所在页面容器 */
+    .sn-nodes-black {
+        background-color: #000;
+        min-height: calc(100vh - 160px);
+    }
+
+    .mud-main-content:has(.sn-nodes-black) {
+        background-color: #000;
+    }
+
+    /* 表格整体与行背景纯黑；悬停时保留轻微高亮以便定位 */
+    .sn-nodes-black .mud-table-root,
+    .sn-nodes-black .mud-table-container,
+    .sn-nodes-black .mud-table-head,
+    .sn-nodes-black .mud-table-head th,
+    .sn-nodes-black .mud-table-body,
+    .sn-nodes-black .mud-table-body tr,
+    .sn-nodes-black .mud-table-body td {
+        background-color: #000;
+    }
+
+    .sn-nodes-black .mud-table-hover tbody tr:hover {
+        background-color: rgba(255, 255, 255, 0.06);
+    }
+</style>
 
 @code {
     /// <summary>路由参数：目标图空间 Id（整个维护作用于该空间）。</summary>

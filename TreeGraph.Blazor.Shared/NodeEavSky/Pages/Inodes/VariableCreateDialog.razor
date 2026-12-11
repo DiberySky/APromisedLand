@@ -1,0 +1,114 @@
+@* VariableCreateDialog.razor — 为节点新建「变量」（属性级引用）。
+   一屏完成：变量名 + 数据类型 + 初值，提交后服务端一次建好定义、引用与首值。
+   打开参数：NodeId（宿主节点）。成功关闭并返回新引用的 BindingId。 *@
+@using TreeGraph.Blazor.Shared.Dialogs
+@using TreeGraph.Blazor.Shared.NodeEavSky
+@using TreeGraph.Blazor.Shared.NodeEavSky.Services
+@using TreeGraph.Shared.NodeEavSky
+@namespace TreeGraph.Blazor.Shared.NodeEavSky.Pages.Inodes
+
+<DialogShell Title="新建属性"
+           SubmitButtonVisible="true"
+           SubmitButtonText="创建"
+           SubmitButtonDisabled="@_submitting"
+           OnSubmitClick="Submit">
+    <DialogContent>
+        <MudTextField T="string"
+                      @bind-Value="_name"
+                      Label="属性名"
+                      Variant="Variant.Outlined"
+                      Immediate="true"
+                      MaxLength="200"
+                      Class="mb-3"
+                      HelperText="同一节点内属性名唯一；如「距离」" />
+
+        <MudSelect T="string"
+                   @bind-Value="_dataType"
+                   Label="数据类型"
+                   Variant="Variant.Outlined"
+                   Class="mb-3">
+            @foreach (var option in DataTypeOptions)
+            {
+                <MudSelectItem T="string" Value="@option.Value">
+                    @option.Label
+                </MudSelectItem>
+            }
+        </MudSelect>
+
+        <MudTextField T="string"
+                      @bind-Value="_initialValue"
+                      Label="初值（可选）"
+                      Variant="Variant.Outlined"
+                      Immediate="true"
+                      HelperText="@InitialValueHint" />
+    </DialogContent>
+</DialogShell>
+
+@code {
+    [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
+
+    [Inject] public EavApiClient EavApi { get; set; } = default!;
+    [Inject] public MessageService Message { get; set; } = default!;
+
+    /// <summary>宿主节点 ID（iNode Id）。</summary>
+    [Parameter, EditorRequired] public string NodeId { get; set; } = default!;
+
+    /// <summary>可引用的数据类型（仅标量与单选）。</summary>
+    private static readonly IReadOnlyList<(string Value, string Label)> DataTypeOptions =
+        EavDataTypes.Catalog.Values
+            .Where(t => EavDataTypes.IsStandaloneReferencable(t.Value))
+            .Select(t => (t.Value, EavDataTypeLabels.GetLabel(t.Value)))
+            .ToArray();
+
+    private string? _name;
+    private string? _dataType = EavDataTypes.String;
+    private string? _initialValue;
+    private bool _submitting;
+
+    private string InitialValueHint => _dataType switch
+    {
+        EavDataTypes.Int => "整数，如 12",
+        EavDataTypes.Decimal => "小数，如 1.5",
+        EavDataTypes.Bool => "true 或 false",
+        EavDataTypes.Date => "如 2026-01-01",
+        EavDataTypes.Datetime => "如 2026-01-01T08:00:00+08:00",
+        EavDataTypes.Time => "如 08:00",
+        EavDataTypes.Json => "JSON 文本，如 {\"k\":1}",
+        EavDataTypes.SingleChoice => "选项值（可留空）",
+        _ => "直接输入文本（可留空）"
+    };
+
+    private async Task Submit()
+    {
+        if (_submitting) return;
+        if (string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(_dataType))
+            return;
+
+        _submitting = true;
+        try
+        {
+            var (bindingId, error) = await EavApi.CreateInodeAttributeAsync(
+                NodeId,
+                _name.Trim(),
+                _dataType,
+                string.IsNullOrWhiteSpace(_initialValue) ? null : _initialValue.Trim());
+
+            if (bindingId is null)
+            {
+                Message.Details("新建属性失败", error ?? "服务端未返回 bindingId");
+                return;
+            }
+
+            Message.Success("属性已创建");
+            MudDialog?.Close(DialogResult.Ok(bindingId));
+        }
+        catch (Exception ex)
+        {
+            Message.Details("新建属性失败", ex.Message);
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+}

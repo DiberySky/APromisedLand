@@ -21,10 +21,14 @@
              SubmitButtonVisible="false"
              CancelButtonVisible="true"
              CancelButtonText="关闭">
-    <ToolBarRightContent>
-        @* 仅当前线路的名称模糊搜索；触发后回到第一页并刷新下方列表 *@
-        <LineNodeSearchBar Placeholder="搜索节点名称" Width="230px" @bind-Value="_query" OnSearch="OnSearchAsync" />
-    </ToolBarRightContent>
+    <HeaderToolBarContent>
+        @* 紧贴顶栏的全宽工具栏：仅当前线路的名称模糊搜索（触发后回到第一页），margin-left:auto 靠右 *@
+        <MudToolBar Dense>
+            <div style="margin-left: auto;">
+                <LineNodeSearchBar Placeholder="搜索节点名称" Width="230px" @bind-Value="_query" OnSearch="OnSearchAsync" />
+            </div>
+        </MudToolBar>
+    </HeaderToolBarContent>
     <DialogContent>
         <MudTable T="LineNodeDto"
                   @ref="_table"
@@ -53,7 +57,7 @@
                     @* 宿主操作模式：点击打开 LineNodeActionsDialog（基本信息内嵌 + 编辑/删除，连续操作循环） *@
                     <MudIconButton Icon="@Icons.Material.Outlined.MoreHoriz"
                                    Size="Size.Small"
-                                   Color="Color.Info"
+                                   Color="Color.Warning"
                                    title="节点操作"
                                    OnClick="@(() => OpenActionsAsync(context))" />
                 </MudTd>

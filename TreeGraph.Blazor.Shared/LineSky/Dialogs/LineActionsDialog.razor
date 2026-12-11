@@ -62,8 +62,11 @@
                     <MudStack Spacing="2">
                         <MudTextField T="string" Value="Line.Name"
                                       Label="名称" Variant="Variant.Outlined" ReadOnly="true" />
-                        <MudTextField T="string" Value="Line.Description"
-                                      Label="描述" Variant="Variant.Outlined" ReadOnly="true" Lines="3" />
+                        @if (!string.IsNullOrWhiteSpace(Line.Description))
+                        {
+                            <MudTextField T="string" Value="Line.Description"
+                                          Label="描述" Variant="Variant.Outlined" ReadOnly="true" Lines="3" />
+                        }
                         <MudTextField T="string" Value="@SpaceDisplay"
                                       Label="所属空间" Variant="Variant.Outlined" ReadOnly="true" />
 

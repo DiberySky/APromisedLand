@@ -6,6 +6,7 @@
 @namespace TreeGraph.Blazor.Shared.TreeEavSky.Nodes
 
 @using TreeGraph.Blazor.Shared.MediaCapture
+@using TreeGraph.Blazor.Shared.NodeEavSky
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.FieldRenderers
@@ -26,6 +27,24 @@
     .nbs-card .mud-field {
         background-color: #000;
     }
+
+    /* 属性级引用：数字框与普通录入框统一高度（MudNumericField 输入槽/装饰区更高） */
+    .nbs-attr-inline .mud-input-control {
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+
+    .nbs-attr-inline .mud-input.mud-input-outlined,
+    .nbs-attr-inline .mud-input-slot.mud-input-root {
+        height: 40px;
+    }
+
+    /* 输入框内 adornment 图标沿用 Small 尺寸（MudNumericField 默认 Medium） */
+    .nbs-attr-inline .mud-input-adornment .mud-icon-root {
+        font-size: 1.25rem;
+        width: 1.25rem;
+        height: 1.25rem;
+    }
 </style>
 
 @if (Binding.Kind == EntityTypeKinds.File)
@@ -44,13 +63,11 @@
                 @($"{fileCount} 个")
             </MudChip>
             <MudSpacer />
-            <MudButton Variant="Variant.Text"
-                       Size="Size.Small"
-                       Color="Color.Primary"
-                       StartIcon="@Icons.Material.Outlined.FolderOpen"
-                       OnClick="OpenFileManageAsync">
-                @(ReadOnly ? "查看文件" : "管理文件")
-            </MudButton>
+            <MudIconButton Icon="@ManageIcon"
+                           Size="Size.Small"
+                           Color="@ManageIconColor"
+                           OnClick="OpenFileManageAsync"
+                           title="@(ReadOnly ? "查看文件" : "管理文件")" />
         </MudStack>
     </MudPaper>
 }
@@ -70,13 +87,11 @@ else if (Binding.Kind == EntityTypeKinds.Location)
                 @(hasLocation ? "已设置" : "未设置")
             </MudChip>
             <MudSpacer />
-            <MudButton Variant="Variant.Text"
-                       Size="Size.Small"
-                       Color="Color.Primary"
-                       StartIcon="@Icons.Material.Outlined.Navigation"
-                       OnClick="OpenLocationManageAsync">
-                @(ReadOnly ? "查看导航" : "管理导航")
-            </MudButton>
+            <MudIconButton Icon="@ManageIcon"
+                           Size="Size.Small"
+                           Color="@ManageIconColor"
+                           OnClick="OpenLocationManageAsync"
+                           title="@(ReadOnly ? "查看导航" : "管理导航")" />
         </MudStack>
     </MudPaper>
 }
@@ -96,13 +111,11 @@ else if (Binding.Kind == EntityTypeKinds.OrgArchitecture)
                 @(hasDepartment ? "已设置" : "未设置")
             </MudChip>
             <MudSpacer />
-            <MudButton Variant="Variant.Text"
-                       Size="Size.Small"
-                       Color="Color.Primary"
-                       StartIcon="@Icons.Material.Outlined.AccountTree"
-                       OnClick="OpenOrgArchitectureManageAsync">
-                @(ReadOnly ? "查看组织架构" : "管理组织架构")
-            </MudButton>
+            <MudIconButton Icon="@ManageIcon"
+                           Size="Size.Small"
+                           Color="@ManageIconColor"
+                           OnClick="OpenOrgArchitectureManageAsync"
+                           title="@(ReadOnly ? "查看组织架构" : "管理组织架构")" />
         </MudStack>
     </MudPaper>
 }
@@ -122,15 +135,50 @@ else if (Binding.Kind == EntityTypeKinds.SpecModel)
                 @(hasSpecModel ? "已设置" : "未设置")
             </MudChip>
             <MudSpacer />
-            <MudButton Variant="Variant.Text"
-                       Size="Size.Small"
-                       Color="Color.Primary"
-                       StartIcon="@Icons.Material.Outlined.Build"
-                       OnClick="OpenSpecModelManageAsync">
-                @(ReadOnly ? "查看规格型号" : "管理规格型号")
-            </MudButton>
+            <MudIconButton Icon="@ManageIcon"
+                           Size="Size.Small"
+                           Color="@ManageIconColor"
+                           OnClick="OpenSpecModelManageAsync"
+                           title="@(ReadOnly ? "查看规格型号" : "管理规格型号")" />
         </MudStack>
     </MudPaper>
+}
+else if (Binding.Kind == "attribute")
+{
+    @* 属性（属性级引用）：不套卡片、不显示标题行，直接平铺单字段，自动保存沿用。 *@
+    <div class="nbs-attr-inline">
+        @if (_loading)
+        {
+            <MudProgressLinear Indeterminate="true" />
+        }
+        else if (_schema is null || _schema.Count == 0)
+        {
+            <MudText Class="mud-text-secondary" Typo="Typo.caption">
+                该属性对应的定义已不存在。
+            </MudText>
+        }
+        else if (_entity is null)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true">
+                属性数据加载失败或已被删除。
+            </MudAlert>
+        }
+        else
+        {
+            <DynamicForm @ref="_form"
+                         EntityType="@StandaloneAttributes.EntityType"
+                         EntityId="@_entity.EntityId"
+                         BindingId="@Binding.BindingId"
+                         Schema="@_schema"
+                         CompactLayout="true"
+                         UseMudNumericField="true"
+                         PlainLayout="true"
+                         ReadOnly="@ReadOnly"
+                         HideSubmitButton="true"
+                         OnSubmit="HandleSubmitAsync"
+                         OnValueChanged="OnFormValueChanged" />
+        }
+    </div>
 }
 else
 {
@@ -205,6 +253,18 @@ else
 
     /// <summary>文件 / 定位 / 组织架构 / 规格型号实体：不走 DynamicForm，直接渲染专用编辑器。</summary>
     private bool IsPayloadKind => EntityTypeKinds.IsPayload(Binding.Kind);
+
+    /// <summary>变量（属性级引用）：单字段渲染，读写走 attributes 端点。</summary>
+    private bool IsAttributeBinding => Binding.Kind == "attribute";
+
+    /// <summary>payload 管理入口图标：编辑态用设置图标，只读态用详情图标。</summary>
+    private string ManageIcon
+        => ReadOnly ? Icons.Material.Outlined.MoreHoriz : Icons.Material.Outlined.Settings;
+
+    /// <summary>payload 管理入口颜色：编辑态主色，只读态警示色。</summary>
+    private Color ManageIconColor
+        => ReadOnly ? Color.Warning : Color.Primary;
+
     private DateTimeOffset? _updatedAt;
 
     private bool _loading;
@@ -245,6 +305,10 @@ else
         // 文件 / 定位 / 组织架构实体不走折叠面板，无展开事件可触发，需在此直接加载（汇总行依赖数量/坐标/部门）
         if (IsPayloadKind && !_loaded)
             await ReloadAsync();
+
+        // 变量为单字段卡片（无折叠），同样在此直接加载
+        if (IsAttributeBinding && !_loaded)
+            await ReloadAsync();
     }
 
     /// <summary>切换卡片展开状态；首次展开时加载 Schema 与绑定数据。</summary>
@@ -280,6 +344,19 @@ else
                 _schema = [];
                 _entity = await EavApi.GetInodeBindingAsync(InodeId, Binding.BindingId);
                 _pendingLoad = false;
+            }
+            else if (IsAttributeBinding)
+            {
+                // 变量：从独立属性伪类型取 Schema，仅保留本引用对应的属性
+                var schemaTask = EavApi.GetSchemaAsync(StandaloneAttributes.EntityType);
+                var entityTask = EavApi.GetInodeAttributeAsync(InodeId, Binding.BindingId);
+                await Task.WhenAll(schemaTask, entityTask);
+
+                _schema = (schemaTask.Result ?? [])
+                    .Where(a => a.AttributeName == Binding.AttributeName)
+                    .ToList();
+                _entity = entityTask.Result;
+                _pendingLoad = true;
             }
             else
             {
@@ -594,8 +671,11 @@ else
 
         try
         {
-            var (ok, error, current) = await EavApi.PatchInodeBindingAsync(
-                InodeId, Binding.BindingId, values, _updatedAt);
+            var (ok, error, current) = IsAttributeBinding
+                ? await EavApi.PatchInodeAttributeAsync(
+                    InodeId, Binding.BindingId, values, _updatedAt)
+                : await EavApi.PatchInodeBindingAsync(
+                    InodeId, Binding.BindingId, values, _updatedAt);
 
             if (ok)
             {

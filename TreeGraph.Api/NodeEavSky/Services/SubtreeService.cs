@@ -325,14 +325,20 @@ public sealed class SubtreeService
         var result = new Dictionary<string, string>();
         if (nodeIds.Count == 0) return result;
 
-        // 1. 批量查 inode_entity
+        // 1. 批量查 inode_entity（类型绑定）与 inode_attribute（变量引用）
         var mappings = await _db.InodeEntities
             .Where(m => nodeIds.Contains(m.InodeId))
             .OrderBy(m => m.InodeId).ThenBy(m => m.EntityType)
             .AsNoTracking()
             .ToListAsync(ct);
 
-        if (mappings.Count == 0) return result;
+        var attributeMappings = await _db.InodeAttributes
+            .Where(m => nodeIds.Contains(m.InodeId))
+            .OrderBy(m => m.InodeId).ThenBy(m => m.DisplayOrder)
+            .AsNoTracking()
+            .ToListAsync(ct);
+
+        if (mappings.Count == 0 && attributeMappings.Count == 0) return result;
 
         // 2. 按 inodeId 分组
         var byInode = mappings.GroupBy(m => m.InodeId).ToDictionary(g => g.Key, g => g.ToList());
@@ -366,6 +372,51 @@ public sealed class SubtreeService
 
             if (sb.Length > 0)
                 result[inodeId] = sb.ToString().TrimEnd();
+        }
+
+        // 4. 变量引用：按节点追加单属性文本（显示名优先取引用覆盖名）
+        if (attributeMappings.Count > 0)
+        {
+            var attributeIds = attributeMappings
+                .Select(m => m.AttributeId).Distinct().ToList();
+            var attributeDefs = await _db.AttributeCatalog
+                .Where(a => attributeIds.Contains(a.AttributeId))
+                .AsNoTracking()
+                .ToDictionaryAsync(a => a.AttributeId, ct);
+
+            foreach (var group in attributeMappings.GroupBy(m => m.InodeId))
+            {
+                var sb = new StringBuilder();
+
+                foreach (var m in group.OrderBy(x => x.DisplayOrder))
+                {
+                    if (!attributeDefs.TryGetValue(m.AttributeId, out var def)) continue;
+
+                    var lines = await RenderEntityAsync(
+                        m.EntityId, StandaloneAttributes.EntityType, ct);
+                    if (lines.Count == 0) continue;
+
+                    var label = string.IsNullOrWhiteSpace(m.NameOverride)
+                        ? def.DisplayName : m.NameOverride!;
+
+                    sb.Append("  【").Append(label).AppendLine("】");
+                    foreach (var line in lines)
+                        sb.Append("    ").AppendLine(line);
+                }
+
+                if (sb.Length == 0) continue;
+
+                var text = sb.ToString().TrimEnd();
+                if (result.TryGetValue(group.Key, out var existing)
+                    && !string.IsNullOrEmpty(existing))
+                {
+                    result[group.Key] = existing + Environment.NewLine + text;
+                }
+                else
+                {
+                    result[group.Key] = text;
+                }
+            }
         }
 
         return result;

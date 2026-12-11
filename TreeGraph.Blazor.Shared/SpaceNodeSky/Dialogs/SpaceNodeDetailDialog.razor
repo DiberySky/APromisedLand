@@ -56,8 +56,11 @@
                     <MudStack Spacing="2">
                         <MudTextField T="string" Value="Node.Name"
                                       Label="名称" Variant="Variant.Outlined" ReadOnly="true" />
-                        <MudTextField T="string" Value="Node.Description"
-                                      Label="描述" Variant="Variant.Outlined" ReadOnly="true" Lines="3" />
+                        @if (!string.IsNullOrWhiteSpace(Node.Description))
+                        {
+                            <MudTextField T="string" Value="Node.Description"
+                                          Label="描述" Variant="Variant.Outlined" ReadOnly="true" Lines="3" />
+                        }
                         <NodeAttributeItemsSky NodeId="@Node.Id" ReadOnly="true" />
                     </MudStack>
                 </ChildContent>

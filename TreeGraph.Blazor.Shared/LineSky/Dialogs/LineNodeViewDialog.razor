@@ -45,9 +45,12 @@
                             <MudTextField T="string" Value="_node.Name"
                                           Label="名称" Variant="Variant.Outlined" ReadOnly="true"
                                           Margin="Margin.Dense" />
-                            <MudTextField T="string" Value="_node.Description"
-                                          Label="描述" Variant="Variant.Outlined" ReadOnly="true" Lines="3"
-                                          Margin="Margin.Dense" />
+                            @if (!string.IsNullOrWhiteSpace(_node.Description))
+                            {
+                                <MudTextField T="string" Value="_node.Description"
+                                              Label="描述" Variant="Variant.Outlined" ReadOnly="true" Lines="3"
+                                              Margin="Margin.Dense" />
+                            }
                             <MudTextField T="string" Value="@LineDisplay"
                                           Label="所属线路" Variant="Variant.Outlined" ReadOnly="true"
                                           Margin="Margin.Dense" />

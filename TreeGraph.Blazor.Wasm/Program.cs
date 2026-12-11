@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using MudBlazor;
 using MudBlazor.Services;
 using TreeGraph.Blazor.Components;
 using TreeGraph.Blazor.Configuration;
@@ -49,7 +50,11 @@ builder.Services.AddAuthorizationCore(options =>
 });
 builder.Services.AddTransient<BearerAuthenticationHandler>();
 
-builder.Services.AddMudServices();
+builder.Services.AddMudServices(config =>
+{
+    // 信息提示统一显示在左上角
+    config.SnackbarConfiguration.PositionClass = Defaults.Classes.Position.TopLeft;
+});
 builder.Services.AddTreeGraphPlatform();
 builder.Services.AddTreeGraphDialogs();
 builder.Services.AddResponsive();

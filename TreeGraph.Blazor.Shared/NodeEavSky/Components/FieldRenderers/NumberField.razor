@@ -2,8 +2,8 @@
 @* 数值字段渲染器（文档 6.2），int / decimal（无单位）共用。
    编辑与只读均应用格式：int 固定 F0；decimal 按 ValidationRule.precision 用 F{n}。
    输入值在提交时按精度实际舍入（AwayFromZero），保证真实值与显示一致、可通过服务端校验。
-   右侧可选「核查照片」入口：编辑态拍照/选图，存为该属性（EAV 绑定）的附件；
-   只读态显示查看图标，打开最近一张核查照片。 *@
+   右侧可选「核查照片」入口：编辑态框外拍照/选图，存为该属性（EAV 绑定）的附件；
+   输入框内 adornment 提供查看入口（编辑态与只读态均可打开最近一张核查照片）。 *@
 @using TreeGraph.Blazor.Shared.Common
 @using TreeGraph.Blazor.Shared.MediaCapture
 @using TreeGraph.Blazor.Shared.FileStorageSky.Services
@@ -14,28 +14,41 @@
 @inject ISnackbar Snackbar
 
 <div class="d-flex align-center">
-    <div class="flex-grow-1">
-        <NumberInputField T="decimal?" Label="@Attr.DisplayName"
-                          Value="_value" ValueChanged="OnValueChanged"
-                          Required="@Attr.IsRequired"
-                          ReadOnly="@ReadOnly"
-                          Dense="true"
-                          InputMode="@(Platform.IsMobile ? InputMode.numeric : InputMode.none)" />
-    </div>
-    @if (EvidenceHost is not null)
+    @if (UseMudInput)
     {
-        @if (!ReadOnly)
-        {
-            <MudIconButton Icon="@Icons.Material.Outlined.PhotoCamera"
-                           Size="Size.Small" Color="Color.Secondary" Class="ml-1"
-                           title="拍照或从相册选择（核查照片）"
-                           OnClick="CaptureEvidenceAsync" />
-        }
-        @* 编辑态与只读态都可查看已有核查照片（编辑时点错可先核对再重拍） *@
-        <MudIconButton Icon="@Icons.Material.Outlined.ImageSearch"
-                       Size="Size.Small" Color="Color.Secondary" Class="ml-1"
-                       title="查看核查照片"
-                       OnClick="ViewEvidenceAsync" />
+        <MudNumericField T="decimal?" Label="@Attr.DisplayName"
+                         Value="_value" ValueChanged="OnValueChanged"
+                         Required="@Attr.IsRequired"
+                         ReadOnly="@ReadOnly"
+                         Variant="Variant.Outlined"
+                         Margin="Margin.Dense"
+                         HideSpinButtons="true"
+                         Format="@MudFormat"
+                         Class="flex-grow-1"
+                         Adornment="@(EvidenceHost is not null ? Adornment.End : Adornment.None)"
+                         AdornmentIcon="@Icons.Material.Outlined.ImageSearch"
+                         AdornmentColor="Color.Primary"
+                         AdornmentAriaLabel="查看核查照片"
+                         OnAdornmentClick="ViewEvidenceAsync" />
+    }
+    else
+    {
+        <div class="flex-grow-1">
+            <NumberInputField T="decimal?" Label="@Attr.DisplayName"
+                              Value="_value" ValueChanged="OnValueChanged"
+                              Required="@Attr.IsRequired"
+                              ReadOnly="@ReadOnly"
+                              Dense="true"
+                              InputMode="@(Platform.IsMobile ? InputMode.numeric : InputMode.none)" />
+        </div>
+    }
+    @if (!ReadOnly && EvidenceHost is not null)
+    {
+        @* 查看核查照片已作为输入框内 adornment；编辑态保留框外拍照/选图入口 *@
+        <MudIconButton Icon="@Icons.Material.Outlined.PhotoCamera"
+                       Size="Size.Small" Color="Color.Success" Class="ml-1"
+                       title="拍照或从相册选择（核查照片）"
+                       OnClick="CaptureEvidenceAsync" />
     }
 </div>
 
@@ -44,6 +57,9 @@
     [Parameter] public decimal? Value { get; set; }
     [Parameter] public EventCallback<decimal?> ValueChanged { get; set; }
     [Parameter] public bool ReadOnly { get; set; }
+
+    /// <summary>使用 MudBlazor 原生 MudNumericField（属性级引用等紧凑场景）。</summary>
+    [Parameter] public bool UseMudInput { get; set; }
 
     /// <summary>核查照片的宿主上下文（HostType/HostId 必填，Usage 作为该属性的照片标记）。为 null 时不显示入口。</summary>
     [Parameter] public MediaHostContext? EvidenceHost { get; set; }
@@ -61,6 +77,14 @@
             && p.TryGetInt32(out var n)
             && n is >= 0 and <= 10
             ? n : null;
+
+    /// <summary>MudNumericField 显示格式：int 固定 F0，decimal 按 precision。</summary>
+    private string? MudFormat => Precision switch
+    {
+        0 => "F0",
+        { } n => $"F{n}",
+        _ => null
+    };
 
     protected override void OnParametersSet()
     {

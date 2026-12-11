@@ -17,6 +17,13 @@ public record InodeTypeCardDto(
 
 /// <summary>
 /// iNode 下的命名绑定概要（列表项 / 下拉切换用）。
+///
+/// Kind：
+///   - manual / table / composite / file / location / ...：实体类型绑定
+///   - attribute：属性级引用（变量），只渲染单个属性
+///
+/// 变量绑定额外携带 AttributeId / AttributeName / DataType / NameOverride，
+/// EntityType 固定为 <c>__standalone__</c>，Name 为生效显示名（NameOverride ?? 属性显示名）。
 /// </summary>
 public record InodeBindingDto(
     string BindingId,
@@ -27,7 +34,12 @@ public record InodeBindingDto(
     DateTimeOffset? UpdatedAt,
     string Kind = "manual",
     int? RowCount = null,
-    JsonElement? ValidationRule = null);
+    JsonElement? ValidationRule = null,
+    string? AttributeId = null,
+    string? AttributeName = null,
+    string? NameOverride = null,
+    string? DataType = null,
+    string? DisplayName = null);
 
 /// <summary>
 /// 表格行（table_row + 行实体的属性值）。
@@ -51,7 +63,28 @@ public record InodeBindingDetailDto(
     Dictionary<string, JsonElement> Properties,
     DateTimeOffset? UpdatedAt,
     string Kind = "manual",
-    JsonElement? ValidationRule = null);
+    JsonElement? ValidationRule = null,
+    string? AttributeId = null,
+    string? AttributeName = null,
+    string? NameOverride = null,
+    string? DataType = null,
+    string? DisplayName = null);
+
+/// <summary>
+/// 新建「属性级引用（变量）」请求：一次完成「建定义 + 建引用 + 写初值」。
+/// 同名同类型的属性定义已存在时直接复用，不重复建定义。
+/// </summary>
+public class CreateAttributeBindingRequest
+{
+    /// <summary>必填：变量显示名（同一宿主内不可与现有绑定重名）。</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>必填：数据类型（仅标量与 single_choice）。</summary>
+    public string DataType { get; set; } = "";
+
+    /// <summary>可选：初值文本（按数据类型解析；留空则不写值）。</summary>
+    public string? InitialValue { get; set; }
+}
 
 /// <summary>
 /// 新建命名绑定请求。
@@ -92,8 +125,14 @@ public class InodeQueryRequest
     /// <summary>可选：限定 iNode。null = 跨所有 iNode 查询。</summary>
     public string? InodeId { get; set; }
 
-    /// <summary>必填：实体类型名（如 "UnitTree"）。</summary>
+    /// <summary>必填：实体类型名（如 "UnitTree"）。查询变量时填 <c>__standalone__</c>。</summary>
     public string EntityType { get; set; } = "";
+
+    /// <summary>
+    /// 可选：按属性名限定（查询变量时用于选中某个独立属性）。
+    /// 仅对属性级引用（EntityType = __standalone__）生效。
+    /// </summary>
+    public string? AttributeName { get; set; }
 
     public List<AttributeFilter> Filters { get; set; } = new();
 

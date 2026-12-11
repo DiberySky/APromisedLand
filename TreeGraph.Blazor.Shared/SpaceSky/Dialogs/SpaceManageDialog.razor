@@ -16,10 +16,11 @@
              CancelButtonText="关闭">
     <HeaderToolBarContent>
         <MudToolBar Dense>
-            <MudSpacer />
+            @* margin-left:auto 靠右（MudSpacer 在该链路不可靠） *@
             <MudButton Variant="Variant.Text"
                        Color="Color.Inherit"
                        Size="Size.Small"
+                       Style="margin-left: auto;"
                        StartIcon="@Icons.Material.Outlined.SwapHoriz"
                        OnClick="OpenSyncRefreshAsync">
                 图同步

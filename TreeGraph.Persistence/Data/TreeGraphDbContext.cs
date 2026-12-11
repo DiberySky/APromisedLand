@@ -22,6 +22,8 @@ public class TreeGraphDbContext : DbContext
 
     // iNode 关联（外挂表，不改动现有 EAV 表）
     public DbSet<InodeEntity> InodeEntities => Set<InodeEntity>();
+    /// <summary>iNode 对单个属性定义的「变量引用」（属性级引用）。</summary>
+    public DbSet<InodeAttribute> InodeAttributes => Set<InodeAttribute>();
     /// <summary>表格行（挂在表实例 entity_id 下）。</summary>
     public DbSet<TableRow> TableRows => Set<TableRow>();
 

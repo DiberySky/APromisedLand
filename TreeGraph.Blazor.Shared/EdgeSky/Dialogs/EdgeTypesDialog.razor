@@ -20,13 +20,16 @@
              SubmitButtonVisible="false"
              CancelButtonVisible="true"
              CancelButtonText="关闭">
-    <ToolBarRightContent>
-        @* 创建预置关系：从预置种子目录多选批量创建 *@
-        <MudIconButton Icon="@Icons.Material.Outlined.PlaylistAdd"
-                       Size="Size.Small" Color="Color.Inherit"
-                       OnClick="OpenSeedDialogAsync"
-                       title="创建预置关系" />
-    </ToolBarRightContent>
+    <HeaderToolBarContent>
+        @* 紧贴顶栏的全宽工具栏：创建预置关系（从预置种子目录多选批量创建），margin-left:auto 靠右 *@
+        <MudToolBar Dense>
+            <MudIconButton Icon="@Icons.Material.Outlined.PlaylistAdd"
+                           Size="Size.Small" Color="Color.Inherit"
+                           Style="margin-left: auto;"
+                           OnClick="OpenSeedDialogAsync"
+                           title="创建预置关系" />
+        </MudToolBar>
+    </HeaderToolBarContent>
     <DialogContent>
         @* MudSimpleTable 手动渲染行：支持展开时插入 colspan=4 的通栏属性详情行 *@
         <MudSimpleTable Hover="true" Bordered="true" Dense="true">

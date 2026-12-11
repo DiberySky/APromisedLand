@@ -112,4 +112,27 @@ public static class EavDataTypes
         => Catalog.TryGetValue(dataType, out var info)
            && info.Layer == EavTypeLayer.SpecialLeaf
            && dataType == PropertyTree;
+
+    /// <summary>
+    /// 是否可被「属性级引用（变量）」直接引用：
+    /// 仅标量与引用叶子（single_choice）；property_tree 等特殊叶子不允许。
+    /// </summary>
+    public static bool IsStandaloneReferencable(string dataType)
+        => Catalog.TryGetValue(dataType, out var info)
+           && info.Layer is EavTypeLayer.Scalar or EavTypeLayer.RefLeaf;
+}
+
+/// <summary>
+/// 属性级引用（变量）使用的伪实体类型。
+///
+/// 独立属性不属于任何业务实体类型，统一登记在 attribute_catalog 的这个伪类型下；
+/// 宿主通过 inode_attribute 直接引用单个属性定义，无需先创建实体类型。
+/// 该名称以下划线开头，用户无法通过「实体类型管理」创建同名类型。
+/// </summary>
+public static class StandaloneAttributes
+{
+    public const string EntityType = "__standalone__";
+
+    /// <summary>UI 展示用语。</summary>
+    public const string DisplayLabel = "属性";
 }

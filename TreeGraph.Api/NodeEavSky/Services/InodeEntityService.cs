@@ -49,6 +49,18 @@ public interface IInodeEntityService
     /// </summary>
     Task<bool> ExistsBindingsByHostAsync(
         string hostId, CancellationToken ct = default);
+
+    /// <summary>宿主内是否存在同名类型绑定（不含变量引用）。</summary>
+    Task<bool> IsNameUsedByTypeBindingAsync(
+        string inodeId, string name, CancellationToken ct = default);
+
+    /// <summary>
+    /// 宿主内是否存在同名变量引用（生效名 = NameOverride ?? 属性显示名）。
+    /// excludeBindingId 用于重命名时排除自身。
+    /// </summary>
+    Task<bool> IsNameUsedByAttributeBindingAsync(
+        string inodeId, string name, string? excludeBindingId = null,
+        CancellationToken ct = default);
 }
 
 /// <summary>
@@ -143,14 +155,23 @@ public class InodeEntityService : IInodeEntityService
             trimmed = name.Trim();
         }
 
+        // 宿主内绑定名全局唯一：类型绑定不得与变量引用重名（反之亦然）
+        if (await IsNameUsedByAttributeBindingAsync(inodeId, trimmed, null, ct))
+            throw new InvalidOperationException(
+                $"节点上已存在名为「{trimmed}」的属性，请换一个绑定名");
+
         var now = DateTimeOffset.UtcNow;
         var bindingId = Guid.NewGuid().ToString("D");
         var entityId = Guid.NewGuid().ToString("D");
 
-        // 显示顺序：现有条目数 + 1（与属性定义新建规则一致）
-        var displayOrder = await _db.InodeEntities
+        // 显示顺序：类型绑定与变量引用共用宿主级序列（现有最大值 + 1）
+        var maxTypeOrder = await _db.InodeEntities
             .Where(x => x.InodeId == inodeId)
-            .MaxAsync(x => (int?)x.DisplayOrder, ct) + 1 ?? 1;
+            .MaxAsync(x => (int?)x.DisplayOrder, ct) ?? 0;
+        var maxAttributeOrder = await _db.InodeAttributes
+            .Where(x => x.InodeId == inodeId)
+            .MaxAsync(x => (int?)x.DisplayOrder, ct) ?? 0;
+        var displayOrder = Math.Max(maxTypeOrder, maxAttributeOrder) + 1;
 
         _db.InodeEntities.Add(new InodeEntity
         {
@@ -197,6 +218,11 @@ public class InodeEntityService : IInodeEntityService
         if (duplicated)
             throw new InvalidOperationException(
                 $"类型「{binding.EntityType}」下已存在名为「{trimmed}」的绑定，请换一个名称");
+
+        // 宿主内绑定名全局唯一：不得与变量引用重名
+        if (await IsNameUsedByAttributeBindingAsync(inodeId, trimmed, null, ct))
+            throw new InvalidOperationException(
+                $"节点上已存在名为「{trimmed}」的属性，请换一个名称");
 
         binding.Name = trimmed;
         await _db.SaveChangesAsync(ct);
@@ -250,7 +276,28 @@ public class InodeEntityService : IInodeEntityService
             .ToListAsync(ct);
     }
 
-    public Task<bool> ExistsBindingsByHostAsync(
+    public async Task<bool> ExistsBindingsByHostAsync(
         string hostId, CancellationToken ct = default)
-        => _db.InodeEntities.AnyAsync(x => x.InodeId == hostId, ct);
+    {
+        var hasTypeBindings = await _db.InodeEntities
+            .AnyAsync(x => x.InodeId == hostId, ct);
+        if (hasTypeBindings) return true;
+
+        return await _db.InodeAttributes.AnyAsync(x => x.InodeId == hostId, ct);
+    }
+
+    public Task<bool> IsNameUsedByTypeBindingAsync(
+        string inodeId, string name, CancellationToken ct = default)
+        => _db.InodeEntities.AnyAsync(
+            x => x.InodeId == inodeId && x.Name == name, ct);
+
+    public Task<bool> IsNameUsedByAttributeBindingAsync(
+        string inodeId, string name, string? excludeBindingId = null,
+        CancellationToken ct = default)
+        => (from a in _db.InodeAttributes
+            join d in _db.AttributeCatalog on a.AttributeId equals d.AttributeId
+            where a.InodeId == inodeId
+                  && (a.NameOverride == null ? d.DisplayName : a.NameOverride) == name
+                  && (excludeBindingId == null || a.BindingId != excludeBindingId)
+            select a.BindingId).AnyAsync(ct);
 }

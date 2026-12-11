@@ -7,87 +7,104 @@
    json/file/composite/table 等复杂类型暂不编辑，提交时跳过以避免误清空。
    值存于内部字典 _values，保存时由 BuildSubmitValues 转换为 PUT 提交格式。 *@
 
+@{
+    RenderFragment<AttributeSchemaDto> RenderField = attr => @<text>
+        @switch (attr.DataType)
+        {
+            case EavDataTypes.String:
+                <StringField Attr="attr"
+                             ReadOnly="@ReadOnly"
+                             Value="@GetString(attr.AttributeName)"
+                             ValueChanged="v => SetValue(attr.AttributeName, v)" />
+                break;
+
+            case EavDataTypes.Int:
+            case EavDataTypes.Decimal:
+                <NumberField Attr="attr"
+                             ReadOnly="@ReadOnly"
+                             UseMudInput="@UseMudNumericField"
+                             EvidenceHost="@EvidenceHostFor(attr)"
+                             Value="GetDecimal(attr.AttributeName)"
+                             ValueChanged="v => SetValue(attr.AttributeName, v)" />
+                break;
+
+            case EavDataTypes.Bool:
+                <BoolField Attr="attr"
+                           ReadOnly="@ReadOnly"
+                           Value="GetBool(attr.AttributeName)"
+                           ValueChanged="v => SetValue(attr.AttributeName, v)" />
+                break;
+
+            case EavDataTypes.Date:
+                <DateField Attr="attr"
+                           ReadOnly="@ReadOnly"
+                           Value="GetDateTime(attr.AttributeName)"
+                           ValueChanged="v => SetValue(attr.AttributeName, v)" />
+                break;
+
+            case EavDataTypes.Datetime:
+                <DateTimeField Attr="attr"
+                               ReadOnly="@ReadOnly"
+                               Value="GetDateTime(attr.AttributeName)"
+                               ValueChanged="v => SetValue(attr.AttributeName, v)" />
+                break;
+
+            case EavDataTypes.Time:
+                <TimeField Attr="attr"
+                           ReadOnly="@ReadOnly"
+                           Value="GetTime(attr.AttributeName)"
+                           ValueChanged="v => SetValue(attr.AttributeName, v)" />
+                break;
+
+            case EavDataTypes.SingleChoice:
+                <SingleChoiceField Attr="attr"
+                                   ReadOnly="@ReadOnly"
+                                   Value="@GetString(attr.AttributeName)"
+                                   ValueChanged="v => SetValue(attr.AttributeName, v)" />
+                break;
+
+            case EavDataTypes.PropertyTree:
+                <PropertyTreeField Attr="attr"
+                                   ReadOnly="@ReadOnly"
+                                   Value="GetPropertyTree(attr.AttributeName)"
+                                   ValueChanged="v => SetValue(attr.AttributeName, v)" />
+                break;
+
+            case EavDataTypes.Json:
+                <JsonField Attr="attr"
+                           ReadOnly="@ReadOnly"
+                           Value="@GetJsonText(attr.AttributeName)"
+                           ValueChanged="v => SetValue(attr.AttributeName, v)" />
+                break;
+
+            default:
+                <MudAlert Severity="Severity.Info">
+                    @attr.DisplayName：类型 @EavDataTypeLabels.GetLabel(attr.DataType) 暂不支持在表单中编辑（保存时不会提交此字段）
+                </MudAlert>
+                break;
+        }
+    </text>;
+}
+
 <MudForm @ref="_form">
-    <MudGrid Spacing="2">
+    @if (PlainLayout)
+    {
         @foreach (var attr in SortedAttributes)
         {
-            <MudItem xs="12" sm="@(CompactLayout ? 12 : 6)" md="@(CompactLayout ? 12 : 4)">
-                @switch (attr.DataType)
-                {
-                    case EavDataTypes.String:
-                        <StringField Attr="attr"
-                                     ReadOnly="@ReadOnly"
-                                     Value="@GetString(attr.AttributeName)"
-                                     ValueChanged="v => SetValue(attr.AttributeName, v)" />
-                        break;
-
-                    case EavDataTypes.Int:
-                    case EavDataTypes.Decimal:
-                        <NumberField Attr="attr"
-                                     ReadOnly="@ReadOnly"
-                                     EvidenceHost="@EvidenceHostFor(attr)"
-                                     Value="GetDecimal(attr.AttributeName)"
-                                     ValueChanged="v => SetValue(attr.AttributeName, v)" />
-                        break;
-
-                    case EavDataTypes.Bool:
-                        <BoolField Attr="attr"
-                                   ReadOnly="@ReadOnly"
-                                   Value="GetBool(attr.AttributeName)"
-                                   ValueChanged="v => SetValue(attr.AttributeName, v)" />
-                        break;
-
-                    case EavDataTypes.Date:
-                        <DateField Attr="attr"
-                                   ReadOnly="@ReadOnly"
-                                   Value="GetDateTime(attr.AttributeName)"
-                                   ValueChanged="v => SetValue(attr.AttributeName, v)" />
-                        break;
-
-                    case EavDataTypes.Datetime:
-                        <DateTimeField Attr="attr"
-                                       ReadOnly="@ReadOnly"
-                                       Value="GetDateTime(attr.AttributeName)"
-                                       ValueChanged="v => SetValue(attr.AttributeName, v)" />
-                        break;
-
-                    case EavDataTypes.Time:
-                        <TimeField Attr="attr"
-                                   ReadOnly="@ReadOnly"
-                                   Value="GetTime(attr.AttributeName)"
-                                   ValueChanged="v => SetValue(attr.AttributeName, v)" />
-                        break;
-
-                    case EavDataTypes.SingleChoice:
-                        <SingleChoiceField Attr="attr"
-                                           ReadOnly="@ReadOnly"
-                                           Value="@GetString(attr.AttributeName)"
-                                           ValueChanged="v => SetValue(attr.AttributeName, v)" />
-                        break;
-
-                    case EavDataTypes.PropertyTree:
-                        <PropertyTreeField Attr="attr"
-                                           ReadOnly="@ReadOnly"
-                                           Value="GetPropertyTree(attr.AttributeName)"
-                                           ValueChanged="v => SetValue(attr.AttributeName, v)" />
-                        break;
-
-                    case EavDataTypes.Json:
-                        <JsonField Attr="attr"
-                                   ReadOnly="@ReadOnly"
-                                   Value="@GetJsonText(attr.AttributeName)"
-                                   ValueChanged="v => SetValue(attr.AttributeName, v)" />
-                        break;
-
-                    default:
-                        <MudAlert Severity="Severity.Info">
-                            @attr.DisplayName：类型 @EavDataTypeLabels.GetLabel(attr.DataType) 暂不支持在表单中编辑（保存时不会提交此字段）
-                        </MudAlert>
-                        break;
-                }
-            </MudItem>
+            <div class="mb-2">@RenderField(attr)</div>
         }
-    </MudGrid>
+    }
+    else
+    {
+        <MudGrid Spacing="@GridSpacing">
+            @foreach (var attr in SortedAttributes)
+            {
+                <MudItem xs="12" sm="@(CompactLayout ? 12 : 6)" md="@(CompactLayout ? 12 : 4)">
+                    @RenderField(attr)
+                </MudItem>
+            }
+        </MudGrid>
+    }
 
     @if (!ReadOnly && !HideSubmitButton)
     {
@@ -128,6 +145,15 @@
 
     /// <summary>隐藏内部保存按钮（外部自行摆放）。</summary>
     [Parameter] public bool HideSubmitButton { get; set; }
+
+    /// <summary>数值字段改用 MudBlazor 原生 MudNumericField（属性级引用等紧凑场景）。</summary>
+    [Parameter] public bool UseMudNumericField { get; set; }
+
+    /// <summary>字段网格间距（MudGrid Spacing）；0 表示去掉负 margin 与 item 内边距。</summary>
+    [Parameter] public int GridSpacing { get; set; } = 2;
+
+    /// <summary>无网格布局：不渲染 MudGrid / MudItem 包裹，字段直接纵排（属性级引用等单字段场景）。</summary>
+    [Parameter] public bool PlainLayout { get; set; }
 
     /// <summary>任一字段值变化时触发（供外部实现自动保存等）。</summary>
     [Parameter] public EventCallback OnValueChanged { get; set; }

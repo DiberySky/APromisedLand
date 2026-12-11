@@ -178,6 +178,9 @@ public class EavMetadataController : ControllerBase
 
         if (!string.IsNullOrEmpty(entityType))
             query = query.Where(a => a.EntityType == entityType);
+        else
+            // 独立属性（变量）不属于业务实体类型，默认不进入全局属性列表
+            query = query.Where(a => !a.IsStandalone);
 
         var list = await query
             .OrderBy(a => a.EntityType).ThenBy(a => a.DisplayOrder).ThenBy(a => a.AttributeId)
@@ -247,6 +250,12 @@ public class EavMetadataController : ControllerBase
     {
         var def = await _db.AttributeCatalog.FindAsync(new object[] { id }, ct);
         if (def is null) return NotFound();
+
+        // 独立属性（变量）仍被宿主引用时拒绝删除（逻辑 RESTRICT）
+        var referenced = await _db.InodeAttributes
+            .AnyAsync(x => x.AttributeId == id, ct);
+        if (referenced)
+            return BadRequest(new { error = "该属性仍被节点引用，无法删除。请先移除引用。" });
 
         // 子项为空方可删除本项（不采用级联删除）：该属性已产生实例数据时拒绝
         var hasValues = await _db.AttributeValues.AnyAsync(v => v.AttributeId == id, ct);

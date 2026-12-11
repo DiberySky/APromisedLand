@@ -1,13 +1,11 @@
-@* NodeAttributeItemsSky.razor
+@*
    节点属性宿主适配器：维护宿主（iNode = 树节点 / 线路 / 线路节点 Id）的命名绑定。
-   结构（对齐 spaces「节点属性 → 属性定义」EntityTypes.razor 的表格维护方式）：
+   结构：
      1. 每条绑定一个独立区块（NodeBindingSection）或表格实例汇总卡片，用于日常编辑；
-     2. 末尾「绑定属性」expand 包裹的 MudTable（仅管理模式显示）：
-        排序 | 绑定名 | 属性定义 | 操作（删除/重命名/展开二级列表）；
-        表头操作列「+」= 新建绑定；行内二级列表 = 该绑定属性定义的属性明细。
+     2. 末尾「绑定属性」入口卡片（仅管理模式显示）：
+        汇总绑定数量，点击打开 NodeBindingsManageDialog 集中管理
+        （排序 / 重命名 / 删除 / 新建类型绑定 / 新建变量 / 属性明细）。
    命名绑定模型：同一宿主同一类型可建多条绑定；每条绑定拥有独立属性数据。
-   排序列遵循项目记忆「排序列生成模式」：行首第一列、上下箭头、
-   相邻行 DisplayOrder 互换逐条提交、同值按展示位置 1..N 兜底重排。
    读写走 iNode 绑定端点 /api/inode/{nodeId}/bindings。
    非泛型：仅依赖 NodeId，可用于树节点与线路/线路节点等任意 iNode 宿主。 *@
 @namespace TreeGraph.Blazor.Shared.TreeEavSky.Nodes
@@ -15,33 +13,12 @@
 @using TreeGraph.Blazor.Shared.NodeEavSky
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
 @using TreeGraph.Blazor.Shared.NodeEavSky.Components.Dialogs
-@using TreeGraph.Blazor.Shared.NodeEavSky.Pages.Inodes
 @using TreeGraph.Blazor.Shared.NodeEavSky.Services
 @using TreeGraph.Shared.NodeEavSky.Dtos
 
 @inject EavApiClient EavApi
 @inject MessageService Message
 @inject IDialogService DialogService
-
-<style>
-    /* 绑定属性一级列表：纯黑底 */
-    .nai-bind-table .mud-table-container,
-    .nai-bind-table .mud-table-root,
-    .nai-bind-table .mud-table-row,
-    .nai-bind-table .mud-table-cell {
-        background-color: #000;
-    }
-
-    /* 二级属性明细：主题灰表格，展开框（纯黑 paper）保持纯黑 */
-    .nai-attr-detail-table table,
-    .nai-attr-detail-table thead,
-    .nai-attr-detail-table tbody,
-    .nai-attr-detail-table tr,
-    .nai-attr-detail-table th,
-    .nai-attr-detail-table td {
-        background-color: var(--mud-palette-surface) !important;
-    }
-</style>
 
 @* ======== 普通 / 组合绑定：每条绑定一个独立属性区块（折叠面板） ======== *@
 @for (var i = 0; i < _panelBindings.Count; i++)
@@ -77,7 +54,7 @@
             {
                 <MudIconButton Icon="@Icons.Material.Outlined.Delete"
                                Size="Size.Small"
-                               Color="Color.Error"
+                               Color="Color.Secondary"
                                OnClick="@(async () => await DeleteTableInstanceAsync(instance))"
                                title="删除空表" />
             }
@@ -92,190 +69,25 @@
     </MudPaper>
 }
 
-@* ======== 绑定属性：卡片标题 + 展开按钮包裹的表格维护（对齐 EntityTypes 属性定义管理）。
-     仅管理模式显示；「节点操作」等只读查看页不显示该维护部件。 ======== *@
-@if (!ReadOnly)
+@* ======== 绑定属性入口：汇总 + 打开管理对话框（仅管理模式显示） ======== *@
+@if (!ReadOnly && ShowManageEntry)
 {
     <MudPaper Elevation="0" Outlined="true" Class="mb-1">
         <MudStack Row AlignItems="AlignItems.Center" Class="pa-3">
             <MudIcon Icon="@Icons.Material.Outlined.Link" Size="Size.Small" />
-            <MudText Typo="Typo.subtitle2">绑定属性</MudText>
+            <MudText Typo="Typo.subtitle2">属性绑定</MudText>
             <MudChip T="string" Size="Size.Small" Color="Color.Default">
-                @_manageBindings.Count 条绑定
+                @_bindings.Count 条绑定
             </MudChip>
             <MudSpacer />
-            <MudIconButton Icon="@(_bindingsExpanded
-                                    ? Icons.Material.Outlined.ExpandLess
-                                    : Icons.Material.Outlined.ExpandMore)"
-                           Size="Size.Small"
-                           Color="Color.Info"
-                           OnClick="ToggleBindingsExpanded"
-                           title="@(_bindingsExpanded ? "收起" : "展开")" />
+            <MudButton Variant="Variant.Text"
+                       Size="Size.Small"
+                       Color="Color.Primary"
+                       StartIcon="@Icons.Material.Outlined.Settings"
+                       OnClick="OpenBindingsManageAsync">
+                管理绑定
+            </MudButton>
         </MudStack>
-        <div class="px-1 pb-1" style="@(_bindingsExpanded ? null : "display: none;")">
-            <MudTable T="InodeBindingDto" Items="_manageBindings" Hover="true" Bordered="true"
-                      Dense="true"
-                      Breakpoint="Breakpoint.None"
-                      Loading="@_loading"
-                      LoadingProgressColor="Color.Primary"
-                      Class="pb-2 nai-bind-table">
-                <HeaderContent>
-                    @* 排序列图标即可表达，去掉单元格留白与按钮内边距以压缩列宽 *@
-                    <MudTh Style="width: 1%; white-space: nowrap; text-align: center;" Class="px-1">排序</MudTh>
-                    <MudTh>绑定名</MudTh>
-                    <MudTh>属性定义</MudTh>
-                    <MudTh Style="width: 1%; white-space: nowrap; text-align: right;">
-                        <MudIconButton Icon="@Icons.Material.Outlined.Add"
-                                       Color="Color.Success"
-                                       Size="Size.Small"
-                                       OnClick="OpenCreateBindingAsync"
-                                       title="新建绑定" />
-                    </MudTh>
-                </HeaderContent>
-                <RowTemplate>
-                    <MudTd DataLabel="排序" Style="text-align: right;" Class="px-1">
-                        <div class="d-flex flex-nowrap justify-end gap-0 align-center">
-                            <MudIconButton Icon="@Icons.Material.Outlined.KeyboardArrowUp"
-                                           Size="Size.Small"
-                                           Class="pa-0"
-                                           Disabled="@(_moving || !CanMove(context, -1))"
-                                           OnClick="@(async () => await MoveAsync(context, -1))"
-                                           title="上移" />
-                            <MudIconButton Icon="@Icons.Material.Outlined.KeyboardArrowDown"
-                                           Size="Size.Small"
-                                           Class="pa-0"
-                                           Disabled="@(_moving || !CanMove(context, 1))"
-                                           OnClick="@(async () => await MoveAsync(context, 1))"
-                                           title="下移" />
-                        </div>
-                    </MudTd>
-                    <MudTd DataLabel="绑定名">
-                        <MudText Typo="Typo.body2">@context.Name</MudText>
-                    </MudTd>
-                    <MudTd DataLabel="属性定义">
-                        @if (IsTableType(context.EntityType))
-                        {
-                            <MudStack Row AlignItems="AlignItems.Center" Spacing="1">
-                                <MudChip T="string" Size="Size.Small" Color="Color.Info">表格</MudChip>
-                                <MudText Typo="Typo.body2">
-                                    @(context.RowCount ?? 0) 行
-                                </MudText>
-                            </MudStack>
-                        }
-                        else
-                        {
-                            <MudText Typo="Typo.body2">
-                                @TypeDisplayOf(context.EntityType)
-                            </MudText>
-                        }
-                    </MudTd>
-                    <MudTd DataLabel="操作" Style="white-space: nowrap; text-align: right;">
-                        @if (IsTableType(context.EntityType))
-                        {
-                            <MudIconButton Icon="@Icons.Material.Outlined.TableChart"
-                                           Size="Size.Small"
-                                           Color="Color.Tertiary"
-                                           OnClick="@(async () => await OpenTableRowsAsync(context.EntityType))"
-                                           title="管理表格行" />
-                            @if ((context.RowCount ?? 0) == 0)
-                            {
-                                <MudIconButton Icon="@Icons.Material.Outlined.Delete"
-                                               Size="Size.Small"
-                                               Color="Color.Error"
-                                               OnClick="@(async () => await DeleteTableInstanceAsync(context))"
-                                               title="删除空表" />
-                            }
-                        }
-                        else
-                        {
-                            <MudIconButton Icon="@Icons.Material.Outlined.Delete"
-                                           Size="Size.Small"
-                                           Color="Color.Error"
-                                           OnClick="@(async () => await DeleteBindingAsync(context))"
-                                           title="删除绑定及其属性数据" />
-                            <MudIconButton Icon="@Icons.Material.Outlined.Edit"
-                                           Size="Size.Small"
-                                           Color="Color.Primary"
-                                           OnClick="@(async () => await RenameBindingAsync(context))"
-                                           title="重命名绑定" />
-                        }
-                        <MudIconButton Icon="@(_expandedIds.Contains(context.BindingId)
-                                                ? Icons.Material.Outlined.ExpandLess
-                                                : Icons.Material.Outlined.ExpandMore)"
-                                       Size="Size.Small"
-                                       Color="Color.Info"
-                                       OnClick="@(async () => await ToggleExpandAsync(context))"
-                                       title="查看属性明细" />
-                    </MudTd>
-                </RowTemplate>
-                <ChildRowContent>
-                    @if (IsExpanded(context.BindingId))
-                    {
-                        <MudTr>
-                            <td colspan="4" style="padding: 0;">
-                                @* 二级明细：纯黑 paper 作展开框，内层灰色表格留 8px 边距 *@
-                                <MudPaper Elevation="0" Class="pa-2"
-                                          Style="background: #000;">
-                                    @if (_attrsLoading)
-                                    {
-                                        <MudProgressLinear Indeterminate="true" Color="Color.Info" />
-                                    }
-                                    else
-                                    {
-                                        var attrs = GetAttrs(context.EntityType);
-                                        if (attrs.Count == 0)
-                                        {
-                                            <MudAlert Severity="Severity.Info" Dense="true">
-                                                该属性定义暂无属性
-                                            </MudAlert>
-                                        }
-                                        else
-                                        {
-                                            <MudSimpleTable Dense="true" Bordered="true" Hover="true"
-                                                            Class="nai-attr-detail-table"
-                                                            Style="overflow-x: auto;">
-                                                <thead>
-                                                    <tr>
-                                                        <th>显示名</th>
-                                                        <th>类型</th>
-                                                        <th>引用</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    @foreach (var a in attrs)
-                                                    {
-                                                        <tr>
-                                                            <td>@a.DisplayName</td>
-                                                            <td>
-                                                                <MudChip T="string" Size="Size.Small"
-                                                                         Color="@GetDataTypeColor(a.DataType)">
-                                                                    @EavDataTypeLabels.GetLabel(a.DataType)
-                                                                </MudChip>
-                                                            </td>
-                                                            <td>
-                                                                @if (a.RefOptionSetId is null)
-                                                                {
-                                                                    @* 标量 / 特殊叶子 / 属性树（实例容器）在类型层无引用 *@
-                                                                    <span style="opacity: .5;">—</span>
-                                                                }
-                                                                else
-                                                                {
-                                                                    <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Class="mr-1">选项: @(a.OptionSetDisplayName ?? a.OptionSetName)</MudChip>
-                                                                }
-                                                            </td>
-                                                        </tr>
-                                                    }
-                                                </tbody>
-                                            </MudSimpleTable>
-                                        }
-                                    }
-                                </MudPaper>
-                            </td>
-                        </MudTr>
-                    }
-                </ChildRowContent>
-            </MudTable>
-        </div>
     </MudPaper>
 }
 
@@ -289,16 +101,16 @@
     /// <summary>是否允许管理绑定（新建/重命名/删除）；仅属性管理对话框开启。</summary>
     [Parameter] public bool AllowManage { get; set; }
 
-    /// <summary>「绑定属性」卡片是否展开（默认展开）。</summary>
-    private bool _bindingsExpanded = true;
+    /// <summary>
+    /// 是否在内容区底部渲染「管理绑定」入口。
+    /// 宿主已在折叠面板标题栏提供入口时传 false，避免重复。
+    /// </summary>
+    [Parameter] public bool ShowManageEntry { get; set; } = true;
 
     private IReadOnlyList<InodeTypeCardDto> _cards = [];
 
     /// <summary>该节点全部命名绑定（表格实例与面板数据源，按 DisplayOrder 升序）。</summary>
     private IReadOnlyList<InodeBindingDto> _bindings = [];
-
-    /// <summary>维护表格中的绑定（全部绑定；表格实例在行内提供「管理表格」）。</summary>
-    private IReadOnlyList<InodeBindingDto> _manageBindings = [];
 
     /// <summary>需要以折叠面板逐条渲染的绑定（普通 / 组合；表格类型走行管理对话框）。</summary>
     private IReadOnlyList<InodeBindingDto> _panelBindings = [];
@@ -315,30 +127,13 @@
         => _kindByType.TryGetValue(entityType, out var kind)
            && string.Equals(kind, "table", StringComparison.Ordinal);
 
-    private bool _loading;
-
-    /// <summary>排序提交中：期间禁用全部箭头，避免并发交换。</summary>
-    private bool _moving;
-
-    /// <summary>已展开行的绑定 ID（key 用持久 BindingId）。</summary>
-    private readonly HashSet<string> _expandedIds = new();
-
-    /// <summary>EntityType → 该类型的属性明细列表（惰性加载缓存）。</summary>
-    private readonly Dictionary<string, IReadOnlyList<AttributeDetailDto>> _attrsCache = new();
-
-    /// <summary>属性明细拉取中（展开行显示 loading）。</summary>
-    private bool _attrsLoading;
-
     /// <summary>与 _bindings 同序的属性区块引用槽位（Razor @ref 索引器赋值）。</summary>
     private List<NodeBindingSection?> _sections = [];
-
-    /// <summary>切换「绑定属性」卡片展开状态。</summary>
-    private void ToggleBindingsExpanded() => _bindingsExpanded = !_bindingsExpanded;
 
     protected override async Task OnInitializedAsync()
         => await ReloadAsync();
 
-    /// <summary>重新加载节点全部命名绑定（表格与属性区块）。</summary>
+    /// <summary>重新加载节点全部命名绑定（数据区块与表格实例汇总）。</summary>
     public async Task ReloadAsync(bool showLoading = true)
     {
         if (string.IsNullOrEmpty(NodeId))
@@ -346,9 +141,6 @@
 
         try
         {
-            if (showLoading)
-                _loading = true;
-
             var cardsTask = EavApi.ListInodeTypeCardsAsync(NodeId);
             var bindingsTask = EavApi.ListInodeBindingsAsync(NodeId);
             await Task.WhenAll(cardsTask, bindingsTask);
@@ -361,23 +153,14 @@
 
             _bindings = bindingsTask.Result ?? [];
 
-            // 维护表格列出全部绑定：普通/组合可在下方逐条编辑，表格实例提供「管理表格」入口
             _panelBindings = _bindings
                 .Where(b => !IsTableType(b.EntityType))
                 .ToList();
-            _manageBindings = _bindings;
             _sections = _panelBindings.Select(_ => (NodeBindingSection?)null).ToList();
-
-            // 清理已消失绑定的展开状态
-            _expandedIds.RemoveWhere(id => _bindings.All(b => b.BindingId != id));
         }
         catch (Exception ex)
         {
             Message.Details("加载节点属性绑定失败", ex.Message);
-        }
-        finally
-        {
-            _loading = false;
         }
     }
 
@@ -396,150 +179,29 @@
         return true;
     }
 
-    // ---------- 排序（遵循项目记忆「排序列生成模式」） ----------
-
-    /// <summary>当前展示位置能否向 delta 方向移动（首行不能上移、末行不能下移）。</summary>
-    private bool CanMove(InodeBindingDto dto, int delta)
-    {
-        var list = _manageBindings;
-        var index = IndexOf(list, dto);
-        var target = index + delta;
-        return index >= 0 && target >= 0 && target < list.Count;
-    }
-
-    private static int IndexOf(IReadOnlyList<InodeBindingDto> list, InodeBindingDto dto)
-    {
-        for (var i = 0; i < list.Count; i++)
-        {
-            if (list[i].BindingId == dto.BindingId) return i;
-        }
-        return -1;
-    }
-
-    /// <summary>
-    /// 与相邻行互换 DisplayOrder 并持久化（逐条 PATCH bindings/{id}/order）。
-    /// 两行顺序值相同（历史数据重复）时，按当前展示位置 1..N 兜底重排。
-    /// </summary>
-    private async Task MoveAsync(InodeBindingDto dto, int delta)
-    {
-        var list = _manageBindings;
-        if (_moving || list is null) return;
-
-        var index = IndexOf(list, dto);
-        var target = index + delta;
-        if (index < 0 || target < 0 || target >= list.Count) return;
-
-        var other = list[target];
-        var sameOrder = dto.DisplayOrder == other.DisplayOrder;
-
-        _moving = true;
-        try
-        {
-            var (ok, error) = await EavApi.ReorderInodeBindingAsync(
-                NodeId, dto.BindingId,
-                sameOrder ? target + 1 : other.DisplayOrder);
-            if (!ok)
-            {
-                Message.Details("调整顺序失败", error ?? "未知错误");
-                return;
-            }
-
-            var (okOther, errorOther) = await EavApi.ReorderInodeBindingAsync(
-                NodeId, other.BindingId,
-                sameOrder ? index + 1 : dto.DisplayOrder);
-            if (!okOther)
-            {
-                Message.Details("调整顺序失败", errorOther ?? "未知错误");
-                return;
-            }
-        }
-        finally
-        {
-            _moving = false;
-        }
-
-        await ReloadAsync(showLoading: false);
-    }
-
-    // ---------- 行内展开：属性定义二级列表 ----------
-
-    private bool IsExpanded(string bindingId) => _expandedIds.Contains(bindingId);
-
-    private IReadOnlyList<AttributeDetailDto> GetAttrs(string entityType)
-        => _attrsCache.TryGetValue(entityType, out var list)
-            ? list
-            : Array.Empty<AttributeDetailDto>();
-
-    /// <summary>切换展开；首次展开时按 EntityType 拉取该类型的属性明细。</summary>
-    private async Task ToggleExpandAsync(InodeBindingDto binding)
-    {
-        if (!_expandedIds.Add(binding.BindingId))
-        {
-            _expandedIds.Remove(binding.BindingId);
-            return;
-        }
-
-        if (_attrsCache.ContainsKey(binding.EntityType)) return;
-
-        _attrsLoading = true;
-        try
-        {
-            var list = await EavApi.ListAttributesAsync(binding.EntityType);
-            _attrsCache[binding.EntityType] =
-                (list ?? Array.Empty<AttributeDetailDto>())
-                .OrderBy(a => a.DisplayOrder).ToList();
-        }
-        catch
-        {
-            Message.Warning("属性明细加载失败");
-            _attrsCache[binding.EntityType] = Array.Empty<AttributeDetailDto>();
-        }
-        finally
-        {
-            _attrsLoading = false;
-        }
-    }
-
-    private static Color GetDataTypeColor(string dataType) => dataType switch
-    {
-        "string" => Color.Info,
-        "int" or "decimal" => Color.Primary,
-        "bool" => Color.Success,
-        "datetime" or "date" or "time" => Color.Warning,
-        "single_choice" => Color.Tertiary,
-        "composite" => Color.Dark,
-        _ => Color.Default
-    };
-
-    // ---------- 新建 / 重命名 / 删除 ----------
-
-    /// <summary>「新建绑定」入口：选实体类型 + 输入绑定名，一步完成绑定创建。</summary>
-    private async Task OpenCreateBindingAsync()
+    /// <summary>打开「属性绑定」管理对话框（列表 / 排序 / 新建 / 重命名 / 删除）。</summary>
+    public async Task OpenBindingsManageAsync()
     {
         var parameters = new DialogParameters
         {
-            { nameof(BindingCreateDialog.NodeId), NodeId },
-            {
-                nameof(BindingCreateDialog.BoundEntityTypes),
-                _bindings.Select(b => b.EntityType).ToList()
-            }
+            { nameof(NodeBindingsManageDialog.NodeId), NodeId }
         };
 
-        var dialog = await DialogService.ShowAsync<BindingCreateDialog>(
-            "新建绑定", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
-        var result = await dialog.Result;
+        var dialog = await DialogService.ShowAsync<NodeBindingsManageDialog>(
+            "属性绑定", parameters,
+            new DialogOptions
+            {
+                Position = DialogPosition.TopCenter,
+                MaxWidth = MaxWidth.Small,
+                FullWidth = true,
+                BackdropClick = false
+            });
 
-        if (result?.Canceled != false
-            || result.Data is not BindingCreateDialog.CreatedBinding)
-        {
-            return;
-        }
-
+        await dialog.Result;
         await ReloadAsync(showLoading: false);
     }
 
-    /// <summary>绑定类型的展示名（表格「属性定义」列）。</summary>
+    /// <summary>绑定类型的展示名（卡片标题 / 汇总行）。</summary>
     private string TypeDisplayOf(string entityType)
         => _cards.FirstOrDefault(c => c.EntityType == entityType) is { } card
             && !string.IsNullOrWhiteSpace(card.DisplayName)
@@ -567,60 +229,6 @@
             });
 
         await dialog.Result;
-        await ReloadAsync(showLoading: false);
-    }
-
-    /// <summary>重命名绑定（表格行触发）。</summary>
-    private async Task RenameBindingAsync(InodeBindingDto binding)
-    {
-        var parameters = new DialogParameters
-        {
-            { nameof(BindingNameDialog.Title), "重命名绑定" },
-            { nameof(BindingNameDialog.SubmitText), "保存" },
-            { nameof(BindingNameDialog.InitialName), binding.Name },
-            { nameof(BindingNameDialog.HelperText),
-              $"同一节点「{TypeDisplayOf(binding.EntityType)}」下绑定名不可重复" }
-        };
-
-        var dialog = await DialogService.ShowAsync<BindingNameDialog>(
-            "重命名绑定", parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
-        var result = await dialog.Result;
-
-        if (result?.Canceled != false || result.Data is not string name)
-            return;
-        if (string.IsNullOrWhiteSpace(name) || name.Trim() == binding.Name)
-            return;
-
-        var (ok, error) = await EavApi.RenameInodeBindingAsync(
-            NodeId, binding.BindingId, name.Trim());
-        if (!ok)
-        {
-            Message.Details("重命名失败", error ?? "未知错误");
-            return;
-        }
-
-        Message.Success("已重命名");
-        await ReloadAsync(showLoading: false);
-    }
-
-    /// <summary>删除绑定及其属性数据（表格行触发）。</summary>
-    private async Task DeleteBindingAsync(InodeBindingDto binding)
-    {
-        var confirmed = await Message.BoolBoxAsync(
-            $"确定删除绑定「{binding.Name}」及其属性数据？此操作不可恢复。",
-            "删除绑定");
-        if (!confirmed) return;
-
-        var (ok, error) = await EavApi.DeleteInodeBindingAsync(
-            NodeId, binding.BindingId);
-        if (!ok)
-        {
-            Message.Details("删除失败", error ?? "未知错误");
-            return;
-        }
-
-        Message.Success("绑定已删除");
         await ReloadAsync(showLoading: false);
     }
 

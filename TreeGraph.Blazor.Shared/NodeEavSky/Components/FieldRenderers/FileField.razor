@@ -52,18 +52,18 @@
         }
         @if (MediaCapture is { IsVideoSupported: true })
         {
-            <MudIconButton Icon="@Icons.Material.Outlined.Videocam" Size="Size.Small" Color="Color.Secondary"
+            <MudIconButton Icon="@Icons.Material.Outlined.Videocam" Size="Size.Small" Color="Color.Info"
                            title="录像并上传" OnClick="@(() => CaptureAndUploadAsync(MediaSourceNames.Video))" />
         }
         @if (MediaCapture is { IsVideoPickSupported: true })
         {
-            <MudIconButton Icon="@Icons.Material.Outlined.VideoLibrary" Size="Size.Small" Color="Color.Secondary"
+            <MudIconButton Icon="@Icons.Material.Outlined.VideoLibrary" Size="Size.Small" Color="Color.Info"
                            title="上传视频" OnClick="@(() => PickAndUploadAsync(MediaSourceNames.Video))" />
         }
         else
         {
             <label for="@_videoPickInputId" title="上传视频" style="cursor:pointer;display:inline-flex">
-                <MudIconButton Icon="@Icons.Material.Outlined.VideoLibrary" Size="Size.Small" Color="Color.Secondary" Style="pointer-events:none" />
+                <MudIconButton Icon="@Icons.Material.Outlined.VideoLibrary" Size="Size.Small" Color="Color.Info" Style="pointer-events:none" />
             </label>
         }
         @if (PendingUploads is not null)

@@ -18,9 +18,10 @@
     <div class="page-sky-header-toolbar" style="margin-bottom: 1rem;">
         <MudToolBar Dense>
             <MudText Typo="Typo.subtitle1" Class="ml-2">节点属性类型</MudText>
-            <MudSpacer />
+            @* margin-left:auto 靠右（MudSpacer 在该链路不可靠） *@
             <MudButton Variant="Variant.Text" Color="Color.Inherit"
                        Size="Size.Small"
+                       Style="margin-left: auto;"
                        OnClick="OpenCreateAsync"
                        StartIcon="@Icons.Material.Outlined.Add"
                        Class="ml-2">

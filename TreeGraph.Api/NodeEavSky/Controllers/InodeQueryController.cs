@@ -56,27 +56,65 @@ public class InodeQueryController : ControllerBase
         // 1. 确定候选 entity_id 集合
         IReadOnlyCollection<string>? allowedEntityIds = null;
 
+        var isStandalone = string.Equals(
+            request.EntityType, StandaloneAttributes.EntityType, StringComparison.Ordinal);
+
         var kind = await _db.EntityTypes
             .Where(t => t.EntityType == request.EntityType)
             .Select(t => t.Kind)
             .FirstOrDefaultAsync(ct) ?? EntityTypeKinds.Manual;
 
-        if (!string.IsNullOrEmpty(request.InodeId))
+        // 变量查询：按属性内部名限定到单个独立属性
+        string? standaloneAttributeId = null;
+        if (isStandalone && !string.IsNullOrWhiteSpace(request.AttributeName))
         {
-            var bindings = await _inodeEntities.ListBindingsAsync(
-                request.InodeId, request.EntityType, ct);
-            var ids = bindings
-                .Select(m => m.EntityId)
-                .ToList();
+            standaloneAttributeId = await _db.AttributeCatalog
+                .Where(a => a.EntityType == StandaloneAttributes.EntityType
+                            && a.AttributeName == request.AttributeName)
+                .Select(a => a.AttributeId)
+                .FirstOrDefaultAsync(ct);
 
-            // 表格：候选 = 表实例 + 其下全部行实体
-            if (kind == EntityTypeKinds.Table && ids.Count > 0)
+            if (standaloneAttributeId is null)
             {
-                var rowIds = await _db.TableRows
-                    .Where(r => ids.Contains(r.TableEntityId))
-                    .Select(r => r.RowEntityId)
-                    .ToListAsync(ct);
-                ids.AddRange(rowIds);
+                return Ok(new PagedResult<InodeEntityDto>
+                {
+                    Items = new List<InodeEntityDto>(),
+                    Total = 0,
+                    Page = request.Page,
+                    PageSize = request.PageSize
+                });
+            }
+        }
+
+        if (!string.IsNullOrEmpty(request.InodeId) || standaloneAttributeId is not null)
+        {
+            var ids = new List<string>();
+
+            if (isStandalone)
+            {
+                var attrQuery = _db.InodeAttributes.AsQueryable();
+                if (!string.IsNullOrEmpty(request.InodeId))
+                    attrQuery = attrQuery.Where(a => a.InodeId == request.InodeId);
+                if (standaloneAttributeId is not null)
+                    attrQuery = attrQuery.Where(a => a.AttributeId == standaloneAttributeId);
+
+                ids.AddRange(await attrQuery.Select(a => a.EntityId).ToListAsync(ct));
+            }
+            else if (!string.IsNullOrEmpty(request.InodeId))
+            {
+                var bindings = await _inodeEntities.ListBindingsAsync(
+                    request.InodeId, request.EntityType, ct);
+                ids.AddRange(bindings.Select(m => m.EntityId));
+
+                // 表格：候选 = 表实例 + 其下全部行实体
+                if (kind == EntityTypeKinds.Table && ids.Count > 0)
+                {
+                    var rowIds = await _db.TableRows
+                        .Where(r => ids.Contains(r.TableEntityId))
+                        .Select(r => r.RowEntityId)
+                        .ToListAsync(ct);
+                    ids.AddRange(rowIds);
+                }
             }
 
             allowedEntityIds = ids;
@@ -155,6 +193,21 @@ public class InodeQueryController : ControllerBase
         {
             foreach (var id in wanted)
                 map[id] = inodeId;
+            return map;
+        }
+
+        // 变量引用：entityId → 唯一宿主
+        if (string.Equals(entityType, StandaloneAttributes.EntityType, StringComparison.Ordinal))
+        {
+            var attrRows = await _db.InodeAttributes
+                .Where(a => wanted.Contains(a.EntityId))
+                .Select(a => new { a.EntityId, a.InodeId })
+                .AsNoTracking()
+                .ToListAsync(ct);
+
+            foreach (var row in attrRows)
+                map[row.EntityId] = row.InodeId;
+
             return map;
         }
 

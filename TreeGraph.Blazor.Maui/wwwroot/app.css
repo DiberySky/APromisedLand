@@ -18,10 +18,14 @@ body {
     padding-left: 1rem;
 }
 
-/* 页面黑头工具栏：紧贴顶栏下方的纯黑条；左右负 margin 抵消 .page-padded 的 1rem，横跨整个主内容区。 */
+/* 页面头工具栏：紧贴顶栏下方，使用 MudBlazor 默认灰色背景；
+   宽度补足左右各 1rem（抵消 .page-padded 内边距），横跨整个主内容区。 */
 .page-sky-header-toolbar {
-    background: #000;
+    display: block;
+    background: var(--mud-palette-surface);
     margin: 0 -1rem;
+    width: calc(100% + 2rem);
+    box-sizing: border-box;
 }
 
 a, .btn-link {

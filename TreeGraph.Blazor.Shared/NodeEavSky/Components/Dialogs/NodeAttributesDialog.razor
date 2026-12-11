@@ -15,16 +15,19 @@
              SubmitButtonVisible="false"
              CancelButtonVisible="true"
              CancelButtonText="关闭">
-    <ToolBarRightContent>
-        <MudButton Variant="Variant.Text"
-                   Color="Color.Inherit"
-                   Size="Size.Small"
-                   StartIcon="@Icons.Material.Outlined.FormatListBulleted"
-                   Class="ml-2"
-                   OnClick="OpenOptionSetsAsync">
-            选项集
-        </MudButton>
-    </ToolBarRightContent>
+    <HeaderToolBarContent>
+        @* 紧贴顶栏的全宽工具栏：选项集入口，margin-left:auto 靠右 *@
+        <MudToolBar Dense>
+            <MudButton Variant="Variant.Text"
+                       Color="Color.Inherit"
+                       Size="Size.Small"
+                       Style="margin-left: auto;"
+                       StartIcon="@Icons.Material.Outlined.FormatListBulleted"
+                       OnClick="OpenOptionSetsAsync">
+                选项集
+            </MudButton>
+        </MudToolBar>
+    </HeaderToolBarContent>
     <DialogContent>
         <EntityTypes IsDialogMode="true" />
     </DialogContent>

@@ -98,7 +98,8 @@ public class TableRowService : ITableRowService
         if (row is null) return false;
 
         // 行作为宿主仍有绑定时拒绝删除（逻辑 RESTRICT，不级联）
-        var isHost = await _db.InodeEntities.AnyAsync(x => x.InodeId == rowEntityId, ct);
+        var isHost = await _db.InodeEntities.AnyAsync(x => x.InodeId == rowEntityId, ct)
+                     || await _db.InodeAttributes.AnyAsync(x => x.InodeId == rowEntityId, ct);
         if (isHost)
             throw new InvalidOperationException(
                 "该行仍作为宿主挂载了属性绑定，无法删除。请先删除其绑定。");

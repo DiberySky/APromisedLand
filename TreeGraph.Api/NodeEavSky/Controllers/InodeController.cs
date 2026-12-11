@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using TreeGraph.Persistence.Data;
+using TreeGraph.Persistence.NodeEavSky.Entities;
 using TreeGraph.Api.NodeEavSky.Infrastructure;
 using TreeGraph.Api.NodeEavSky.Services;
 using TreeGraph.Shared.NodeEavSky;
@@ -27,6 +28,7 @@ namespace TreeGraph.Api.NodeEavSky.Controllers;
 public class InodeController : ControllerBase
 {
     private readonly IInodeEntityService _inodeEntities;
+    private readonly IInodeAttributeService _inodeAttributes;
     private readonly InodeEavFacade _facade;
     private readonly IAttributeCache _attrCache;
     private readonly TreeGraphDbContext _db;
@@ -34,12 +36,14 @@ public class InodeController : ControllerBase
 
     public InodeController(
         IInodeEntityService inodeEntities,
+        IInodeAttributeService inodeAttributes,
         InodeEavFacade facade,
         IAttributeCache attrCache,
         TreeGraphDbContext db,
         IOptions<JsonOptions> jsonOptions)
     {
         _inodeEntities = inodeEntities;
+        _inodeAttributes = inodeAttributes;
         _facade = facade;
         _attrCache = attrCache;
         _db = db;
@@ -117,7 +121,9 @@ public class InodeController : ControllerBase
         string inodeId, CancellationToken ct)
     {
         var bindings = await _inodeEntities.ListBindingsAsync(inodeId, ct);
-        if (bindings.Count == 0) return Ok(Array.Empty<InodeBindingDto>());
+        var attributeRows = await _inodeAttributes.ListAsync(inodeId, ct);
+        if (bindings.Count == 0 && attributeRows.Count == 0)
+            return Ok(Array.Empty<InodeBindingDto>());
 
         var typeNames = bindings.Select(b => b.EntityType).Distinct().ToList();
         var defs = await _db.EntityTypes
@@ -137,7 +143,7 @@ public class InodeController : ControllerBase
                 .Select(g => new { g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
 
-        var result = new List<InodeBindingDto>(bindings.Count);
+        var result = new List<InodeBindingDto>(bindings.Count + attributeRows.Count);
         foreach (var b in bindings)
         {
             var entity = await _facade.LoadAsync(inodeId, b.BindingId, ct);
@@ -152,7 +158,34 @@ public class InodeController : ControllerBase
                     : null,
                 ToElement(def?.ValidationRule)));
         }
-        return Ok(result);
+
+        // 变量引用与类型绑定合并返回，按宿主级 DisplayOrder 统一排序
+        if (attributeRows.Count > 0)
+        {
+            var attrIds = attributeRows.Select(a => a.AttributeId).Distinct().ToList();
+            var attrDefs = await _db.AttributeCatalog
+                .Where(a => attrIds.Contains(a.AttributeId))
+                .AsNoTracking()
+                .ToDictionaryAsync(a => a.AttributeId, ct);
+
+            foreach (var a in attributeRows)
+            {
+                if (!attrDefs.TryGetValue(a.AttributeId, out var def)) continue;
+
+                var entity = await _facade.LoadAttributeAsync(inodeId, a.BindingId, ct);
+                var display = string.IsNullOrWhiteSpace(a.NameOverride)
+                    ? def.DisplayName : a.NameOverride!;
+
+                result.Add(new InodeBindingDto(
+                    a.BindingId, display, StandaloneAttributes.EntityType, a.EntityId,
+                    a.DisplayOrder, entity?.UpdatedAt,
+                    "attribute", null, null,
+                    def.AttributeId, def.AttributeName, a.NameOverride,
+                    def.DataType, def.DisplayName));
+            }
+        }
+
+        return Ok(result.OrderBy(x => x.DisplayOrder).ToList());
     }
 
     /// <summary>
@@ -318,6 +351,187 @@ public class InodeController : ControllerBase
             a.ClientIp)).ToList();
 
         return Ok(result);
+    }
+
+    // ============================================================
+    // 属性级引用（变量）CRUD
+    //
+    // 定位方式：/api/inode/{inodeId}/attributes/{bindingId}
+    // 一条引用只承载一个属性定义，卡片单字段渲染。
+    // ============================================================
+
+    /// <summary>
+    /// 新建变量：一次完成「建定义 + 建引用 + 写初值」。
+    /// 同名同类型的独立属性定义已存在时复用，不重复建定义。
+    /// </summary>
+    [HttpPost("attributes")]
+    public async Task<IActionResult> CreateAttributeBinding(
+        string inodeId,
+        [FromBody] CreateAttributeBindingRequest request,
+        CancellationToken ct)
+    {
+        try
+        {
+            var (row, def) = await _facade.CreateAttributeBindingAsync(
+                inodeId, request.Name, request.DataType, request.InitialValue,
+                User.Identity?.Name ?? "system",
+                HttpContext.TraceIdentifier, ct);
+
+            return Created(
+                $"/api/inode/{inodeId}/attributes/{row.BindingId}",
+                new
+                {
+                    bindingId = row.BindingId,
+                    entityId = row.EntityId,
+                    attributeId = def.AttributeId,
+                    attributeName = def.AttributeName
+                });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (DbUpdateException)
+        {
+            return Conflict(new { error = "属性创建冲突，请重试" });
+        }
+    }
+
+    /// <summary>读单条变量引用（含属性值）。</summary>
+    [HttpGet("attributes/{bindingId}")]
+    public async Task<IActionResult> GetAttributeBinding(
+        string inodeId, string bindingId,
+        CancellationToken ct)
+    {
+        var row = await _inodeAttributes.GetAsync(inodeId, bindingId, ct);
+        if (row is null) return NotFound();
+
+        var def = await _db.AttributeCatalog
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a => a.AttributeId == row.AttributeId, ct);
+        if (def is null) return NotFound();
+
+        var entity = await _facade.LoadAttributeAsync(inodeId, bindingId, ct);
+        var display = string.IsNullOrWhiteSpace(row.NameOverride)
+            ? def.DisplayName : row.NameOverride!;
+
+        return Ok(new InodeBindingDetailDto(
+            row.BindingId, display, StandaloneAttributes.EntityType, row.EntityId,
+            entity is null ? new Dictionary<string, JsonElement>() : ToJsonDict(entity),
+            entity?.UpdatedAt,
+            "attribute", null,
+            def.AttributeId, def.AttributeName, row.NameOverride,
+            def.DataType, def.DisplayName));
+    }
+
+    /// <summary>PATCH 变量引用的属性值（键为属性内部名）。</summary>
+    [HttpPatch("attributes/{bindingId}")]
+    [IdempotentWrite]
+    public async Task<IActionResult> PatchAttribute(
+        string inodeId, string bindingId,
+        [FromBody] Dictionary<string, JsonElement> values,
+        CancellationToken ct)
+    {
+        var row = await _inodeAttributes.GetAsync(inodeId, bindingId, ct);
+        if (row is null) return NotFound();
+
+        var def = await _db.AttributeCatalog
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a => a.AttributeId == row.AttributeId, ct);
+        if (def is null) return NotFound();
+
+        var expected = ParseExpectedHeader();
+
+        try
+        {
+            var defs = new Dictionary<string, AttributeDefinition>
+            {
+                [def.AttributeName] = def
+            };
+            var typed = EavRequestBodyConverter.Convert(values, defs);
+
+            await _facade.PatchAttributeAsync(
+                inodeId, bindingId, typed,
+                User.Identity?.Name ?? "system",
+                HttpContext.TraceIdentifier,
+                ct, expected);
+
+            return NoContent();
+        }
+        catch (EavConcurrencyException ex)
+        {
+            return Conflict(new
+            {
+                error = "并发冲突：属性已被其他用户修改，请刷新后重试",
+                currentUpdatedAt = ex.CurrentUpdatedAt,
+                expectedUpdatedAt = ex.ExpectedUpdatedAt
+            });
+        }
+        catch (EavValidationException ex)
+        {
+            return BadRequest(new { errors = ex.Errors });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    /// <summary>重命名变量（仅改显示名覆盖）。</summary>
+    [HttpPatch("attributes/{bindingId}/name")]
+    [IdempotentWrite]
+    public async Task<IActionResult> RenameAttributeBinding(
+        string inodeId, string bindingId,
+        [FromBody] RenameBindingRequest request,
+        CancellationToken ct)
+    {
+        try
+        {
+            var ok = await _facade.RenameAttributeAsync(
+                inodeId, bindingId, request.Name, ct);
+            return ok ? NoContent() : NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    /// <summary>更新变量显示顺序。</summary>
+    [HttpPatch("attributes/{bindingId}/order")]
+    [IdempotentWrite]
+    public async Task<IActionResult> ReorderAttributeBinding(
+        string inodeId, string bindingId,
+        [FromBody] ReorderBindingRequest request,
+        CancellationToken ct)
+    {
+        var ok = await _facade.ReorderAttributeAsync(
+            inodeId, bindingId, request.DisplayOrder, ct);
+        return ok ? NoContent() : NotFound();
+    }
+
+    /// <summary>删除变量引用（删值 + 删引用，不删属性定义）。</summary>
+    [HttpDelete("attributes/{bindingId}")]
+    [IdempotentWrite]
+    public async Task<IActionResult> DeleteAttributeBinding(
+        string inodeId, string bindingId,
+        CancellationToken ct)
+    {
+        var ok = await _facade.DeleteAttributeAsync(
+            inodeId, bindingId,
+            User.Identity?.Name ?? "system",
+            HttpContext.TraceIdentifier,
+            ct);
+
+        return ok ? Ok(new { action = "deleted" }) : NotFound();
     }
 
     // ============================================================

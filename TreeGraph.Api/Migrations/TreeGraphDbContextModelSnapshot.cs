@@ -17,7 +17,7 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209175528_RemoveSpaceTypeAndSeedSpaces";
+    public override string LastMigrationId => "20261211051204_AddInodeAttributeReferences";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -426,6 +426,12 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("is_sortable");
 
+                b.Property<bool>("IsStandalone")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("is_standalone");
+
                 b.Property<string>("RefOptionSetId")
                     .HasMaxLength(36)
                     .HasColumnType("character varying(36)")
@@ -703,6 +709,62 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("uq_entity_type");
 
                 b.ToTable("entity_type_catalog");
+            });
+
+        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.InodeAttribute", b =>
+            {
+                b.Property<string>("BindingId")
+                    .HasMaxLength(36)
+                    .HasColumnType("character varying(36)")
+                    .HasColumnName("binding_id");
+
+                b.Property<DateTimeOffset>("AttachedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("attached_at");
+
+                b.Property<string>("AttributeId")
+                    .IsRequired()
+                    .HasMaxLength(36)
+                    .HasColumnType("character varying(36)")
+                    .HasColumnName("attribute_id");
+
+                b.Property<int>("DisplayOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("display_order");
+
+                b.Property<string>("EntityId")
+                    .IsRequired()
+                    .HasMaxLength(36)
+                    .HasColumnType("character varying(36)")
+                    .HasColumnName("entity_id");
+
+                b.Property<string>("InodeId")
+                    .IsRequired()
+                    .HasMaxLength(36)
+                    .HasColumnType("character varying(36)")
+                    .HasColumnName("inode_id");
+
+                b.Property<string>("NameOverride")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name_override");
+
+                b.HasKey("BindingId");
+
+                b.HasIndex("AttributeId");
+
+                b.HasIndex("EntityId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_inode_attribute_entity");
+
+                b.HasIndex("InodeId")
+                    .HasDatabaseName("ix_inode_attribute_inode");
+
+                b.HasIndex("InodeId", "AttributeId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_inode_attribute_ref");
+
+                b.ToTable("inode_attribute");
             });
 
         modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.InodeEntity", b =>
@@ -2767,6 +2829,15 @@ partial class TreeGraphDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict);
 
                 b.Navigation("Binding");
+            });
+
+        modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.InodeAttribute", b =>
+            {
+                b.HasOne("TreeGraph.Persistence.NodeEavSky.Entities.AttributeDefinition", null)
+                    .WithMany()
+                    .HasForeignKey("AttributeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("TreeGraph.Persistence.NodeEavSky.Entities.OptionItem", b =>

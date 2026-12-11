@@ -79,12 +79,15 @@
                                       Variant="Variant.Outlined"
                                       ReadOnly="true"/>
 
-                        <MudTextField T="string"
-                                      Value="@NodeTemplate.Node.Value!.Description"
-                                      Label="描述"
-                                      Variant="Variant.Outlined"
-                                      ReadOnly="true"
-                                      Lines="3"/>
+                        @if (!string.IsNullOrWhiteSpace(NodeTemplate.Node.Value!.Description))
+                        {
+                            <MudTextField T="string"
+                                          Value="@NodeTemplate.Node.Value!.Description"
+                                          Label="描述"
+                                          Variant="Variant.Outlined"
+                                          ReadOnly="true"
+                                          Lines="3"/>
+                        }
 
                         @* 根节点不可修改：不展示「是否允许添加子节点」（根节点恒为允许） *@
                         @if (!IsBoot)

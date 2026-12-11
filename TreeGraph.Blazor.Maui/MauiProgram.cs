@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.Storage;
+using MudBlazor;
 using MudBlazor.Services;
 #if ANDROID
 using Microsoft.AspNetCore.Components.WebView.Maui;
@@ -56,7 +57,11 @@ public static class MauiProgram
         });
 #endif
 
-        builder.Services.AddMudServices();
+        builder.Services.AddMudServices(config =>
+        {
+            // 信息提示统一显示在左上角
+            config.SnackbarConfiguration.PositionClass = Defaults.Classes.Position.TopLeft;
+        });
 
         // 用 MAUI 实现覆盖 Web 平台检测（TryAdd 语义）
         builder.Services.AddSingleton<IPlatformContext, MauiPlatformContext>();

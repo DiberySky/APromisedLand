@@ -65,28 +65,19 @@
                     <MudTh>名称</MudTh>
                     <MudTh>描述</MudTh>
                     <MudTh>创建时间</MudTh>
-                    <MudTh Style="width: 1%; white-space: nowrap; text-align: right;">操作</MudTh>
+                    <MudTh Style="width: 1%; white-space: nowrap; text-align: right;">详情</MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd>@context.Name</MudTd>
                     <MudTd>@context.Description</MudTd>
                     <MudTd>@context.CreatedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</MudTd>
                     <MudTd Style="white-space: nowrap; text-align: right;">
-                        <MudIconButton Icon="@Icons.Material.Outlined.Info"
-                                       Color="Color.Info"
+                        @* 删除 / 设置修改已在「节点内容」内提供入口 *@
+                        <MudIconButton Icon="@Icons.Material.Outlined.MoreHoriz"
+                                       Color="Color.Warning"
                                        Size="Size.Small"
                                        OnClick="@(async () => await OpenDetailAsync(context))"
                                        title="节点内容" />
-                        <MudIconButton Icon="@Icons.Material.Outlined.Edit"
-                                       Color="Color.Primary"
-                                       Size="Size.Small"
-                                       OnClick="@(async () => await OpenEditAsync(context))"
-                                       title="设置修改" />
-                        <MudIconButton Icon="@Icons.Material.Outlined.Delete"
-                                       Color="Color.Error"
-                                       Size="Size.Small"
-                                       OnClick="@(async () => await OpenDeleteAsync(context))"
-                                       title="删除" />
                     </MudTd>
                 </RowTemplate>
             </MudTable>

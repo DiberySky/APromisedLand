@@ -944,6 +944,124 @@ public class EavApiClient
     }
 
     // ============================================================
+    // ★ iNode 变量引用（属性级引用）CRUD
+    // ============================================================
+
+    /// <summary>新建变量：一次完成「建定义 + 建引用 + 写初值」。</summary>
+    public async Task<(string? BindingId, string? Error)> CreateInodeAttributeAsync(
+        string inodeId, string name, string dataType, string? initialValue,
+        CancellationToken ct = default)
+    {
+        var url = $"api/inode/{Uri.EscapeDataString(inodeId)}/attributes";
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = JsonContent.Create(
+                    new CreateAttributeBindingRequest
+                    {
+                        Name = name,
+                        DataType = dataType,
+                        InitialValue = initialValue
+                    },
+                    options: JsonOptions)
+            };
+
+            var resp = await _http.SendAsync(req, ct);
+            if (!resp.IsSuccessStatusCode)
+            {
+                var msg = await ExtractErrorAsync(resp, ct);
+                _logger.LogWarning("POST {Url} → {Status}: {Error}",
+                    url, resp.StatusCode, msg);
+                return (null, msg);
+            }
+
+            var envelope = await resp.Content
+                .ReadFromJsonAsync<ApiResponse<JsonElement>>(JsonOptions, ct);
+            if (envelope?.Data.ValueKind == JsonValueKind.Object
+                && envelope.Data.TryGetProperty("bindingId", out var b)
+                && b.ValueKind == JsonValueKind.String)
+            {
+                return (b.GetString(), null);
+            }
+
+            return (null, "服务端未返回 bindingId");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "POST {Url} 失败", url);
+            return (null, ex.Message);
+        }
+    }
+
+    public Task<InodeBindingDetailDto?> GetInodeAttributeAsync(
+        string inodeId, string bindingId,
+        CancellationToken ct = default)
+        => GetAsync<InodeBindingDetailDto>(
+            InodeAttributeUrl(inodeId, bindingId), ct);
+
+    public Task<(bool Ok, string? Error, DateTimeOffset? CurrentUpdatedAt)>
+        PatchInodeAttributeAsync(
+        string inodeId, string bindingId,
+        Dictionary<string, object?> values,
+        DateTimeOffset? expectedUpdatedAt = null,
+        CancellationToken ct = default)
+        => PatchWithConflictAsync(
+            InodeAttributeUrl(inodeId, bindingId),
+            values, expectedUpdatedAt, ct);
+
+    public Task<(bool Ok, string? Error)> DeleteInodeAttributeAsync(
+        string inodeId, string bindingId,
+        CancellationToken ct = default)
+        => DeleteWithErrorAsync(InodeAttributeUrl(inodeId, bindingId), ct);
+
+    /// <summary>重命名变量（仅改显示名覆盖）。</summary>
+    public Task<(bool Ok, string? Error)> RenameInodeAttributeAsync(
+        string inodeId, string bindingId, string name,
+        CancellationToken ct = default)
+        => PatchJsonAsync(
+            InodeAttributeUrl(inodeId, bindingId) + "/name",
+            new RenameBindingRequest { Name = name }, ct);
+
+    /// <summary>更新变量显示顺序。</summary>
+    public Task<(bool Ok, string? Error)> ReorderInodeAttributeAsync(
+        string inodeId, string bindingId, int displayOrder,
+        CancellationToken ct = default)
+        => PatchJsonAsync(
+            InodeAttributeUrl(inodeId, bindingId) + "/order",
+            new ReorderBindingRequest { DisplayOrder = displayOrder }, ct);
+
+    private static string InodeAttributeUrl(string inodeId, string bindingId)
+        => $"api/inode/{Uri.EscapeDataString(inodeId)}/attributes/" +
+           $"{Uri.EscapeDataString(bindingId)}";
+
+    /// <summary>PATCH JSON 请求体并返回错误文本（无乐观锁场景）。</summary>
+    private async Task<(bool Ok, string? Error)> PatchJsonAsync(
+        string url, object body, CancellationToken ct)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Patch, url)
+            {
+                Content = JsonContent.Create(body, body.GetType(), options: JsonOptions)
+            };
+
+            var resp = await _http.SendAsync(req, ct);
+            if (resp.IsSuccessStatusCode) return (true, null);
+
+            var msg = await ExtractErrorAsync(resp, ct);
+            _logger.LogWarning("PATCH {Url} → {Status}: {Error}",
+                url, resp.StatusCode, msg);
+            return (false, msg);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "PATCH {Url} 失败", url);
+            return (false, ex.Message);
+        }
+    }
+
+    // ============================================================
     // ★ 表格行（表实例 entity_id 定位）
     // ============================================================
 

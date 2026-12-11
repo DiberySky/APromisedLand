@@ -17,6 +17,12 @@ public class AttributeDefinition
 
     /// <summary>是否在列表表格默认展示该列（管理级配置，全局生效、不分设备与人员）。</summary>
     public bool IsListVisible { get; set; } = true;
+
+    /// <summary>
+    /// 是否独立属性（变量）：不归属业务实体类型，仅供宿主通过 inode_attribute 直接引用。
+    /// 独立属性的 EntityType 固定为 <c>__standalone__</c>。
+    /// </summary>
+    public bool IsStandalone { get; set; }
     public int Version { get; set; } = 1;
     public int DisplayOrder { get; set; }
 

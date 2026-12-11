@@ -24,6 +24,7 @@ public class AttributeDefinitionConfiguration : IEntityTypeConfiguration<Attribu
         e.Property(x => x.IsSearchable).HasColumnName("is_searchable");
         e.Property(x => x.IsSortable).HasColumnName("is_sortable");
         e.Property(x => x.IsListVisible).HasColumnName("is_list_visible").HasDefaultValue(true);
+        e.Property(x => x.IsStandalone).HasColumnName("is_standalone").HasDefaultValue(false);
         e.Property(x => x.Version).HasColumnName("version");
         e.Property(x => x.DisplayOrder).HasColumnName("display_order");
         e.Property(x => x.DefaultValue).HasColumnName("default_value").HasMaxLength(500);

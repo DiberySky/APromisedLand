@@ -159,7 +159,8 @@ public class NodeController : ControllerBase
 
             // 先清空自身数据才允许删本项：该节点仍有挂载实体数据时拒绝（不采用级联删除）
             var hasEntities = await _db.InodeEntities
-                .AnyAsync(m => m.InodeId == id, ct);
+                .AnyAsync(m => m.InodeId == id, ct)
+                || await _db.InodeAttributes.AnyAsync(m => m.InodeId == id, ct);
             if (hasEntities)
                 return Conflict(new { error = "该节点仍有挂载的实体数据，无法删除。请先清空其全部实体数据。" });
 

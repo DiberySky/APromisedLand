@@ -152,6 +152,7 @@ builder.Services
 
 builder.Services.AddHostedService<OrphanedFileCleanupService>();
 builder.Services.AddScoped<IInodeEntityService, InodeEntityService>();
+builder.Services.AddScoped<IInodeAttributeService, InodeAttributeService>();
 builder.Services.AddScoped<ITableRowService, TableRowService>();
 builder.Services.AddScoped<BindingPayloadService>();
 builder.Services.AddScoped<InodeEavFacade>();
