@@ -1,0 +1,79 @@
+@* InfoTreeOverviewPage.razor — 信息树只读列表路由页：/info-trees-overview
+   仅展示根节点的名称与描述，不提供新建/编辑/删除；仅保留「进入树」入口。 *@
+@page "/info-trees-overview"
+@namespace TreeGraph.Blazor.Shared.TreeEavSky.Trees.Info
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
+@using TreeGraph.Shared.TreeEavSky.Entities
+@inject TreeApiClient<InfoTree> TreeApi
+@inject ISnackbar Snackbar
+@inject NavigationManager Nav
+
+<PageTitle>信息树</PageTitle>
+
+<DialogShell Title="信息树"
+             Presentation="DialogPresentation.Route"
+             BackPage="/"
+             SubmitButtonVisible="false"
+             CancelButtonVisible="false">
+    <DialogContent>
+        <MudTable Items="_roots" Hover="true" Bordered="true" Dense="true"
+                  Loading="@_loading" LoadingProgressColor="Color.Primary" Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>名称</MudTh>
+                <MudTh>描述</MudTh>
+                <MudTh Style="width: 1%; white-space: nowrap; text-align: center;" />
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.Text</MudTd>
+                <MudTd>@context.Value?.Description</MudTd>
+                <MudTd Style="white-space: nowrap; text-align: center;">
+                    <MudIconButton Icon="@Icons.Material.Outlined.AccountTree"
+                                   Color="Color.Warning"
+                                   Size="Size.Small"
+                                   OnClick="@(() => OpenTree(context))"
+                                   title="进入树" />
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <EmptyStateSky Icon="@Icons.Material.Outlined.AccountTree"
+                               Title="暂无信息树">
+                    <Description>
+                        <text>可在「设置维护 → 信息树注册」中创建</text>
+                    </Description>
+                </EmptyStateSky>
+            </NoRecordsContent>
+        </MudTable>
+    </DialogContent>
+</DialogShell>
+
+@code {
+    private IReadOnlyList<TreeNodeDto<InfoTree>>? _roots;
+    private bool _loading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private void OpenTree(TreeNodeDto<InfoTree> root)
+        => Nav.NavigateTo($"/info-trees/{root.Id}?back=/info-trees-overview");
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            // rootId = null：返回 ParentId == null 的全部根节点
+            _roots = await TreeApi.GetRootNodesAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"加载失败：{ex.Message}", Severity.Error);
+            _roots = [];
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

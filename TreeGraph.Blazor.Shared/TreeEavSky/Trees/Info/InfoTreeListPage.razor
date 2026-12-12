@@ -10,9 +10,9 @@
 @inject IDialogService DialogService
 @inject NavigationManager Nav
 
-<PageTitle>信息树</PageTitle>
+<PageTitle>信息树注册</PageTitle>
 
-<DialogShell Title="信息树"
+<DialogShell Title="信息树注册"
              Presentation="DialogPresentation.Route"
              BackPage="/"
              SubmitButtonVisible="false"
@@ -51,11 +51,6 @@
                 <MudTd>@context.Text</MudTd>
                 <MudTd>@context.Value?.Description</MudTd>
                 <MudTd Style="white-space: nowrap; text-align: center;">
-                    <MudIconButton Icon="@Icons.Material.Outlined.AccountTree"
-                                   Color="Color.Primary"
-                                   Size="Size.Small"
-                                   OnClick="@(() => OpenTree(context))"
-                                   title="进入树" />
                     <MudIconButton Icon="@Icons.Material.Outlined.Edit"
                                    Color="Color.Primary"
                                    Size="Size.Small"
@@ -66,6 +61,11 @@
                                    Size="Size.Small"
                                    OnClick="@(async () => await OpenDeleteAsync(context))"
                                    title="删除信息树" />
+                    <MudIconButton Icon="@Icons.Material.Outlined.AccountTree"
+                                   Color="Color.Warning"
+                                   Size="Size.Small"
+                                   OnClick="@(() => OpenTree(context))"
+                                   title="进入树" />
                 </MudTd>
             </RowTemplate>
             <NoRecordsContent>
