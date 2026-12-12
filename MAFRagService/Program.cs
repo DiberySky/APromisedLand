@@ -44,7 +44,7 @@ Console.WriteLine(
 // ============================================================
 builder.AddOllamaApiClient("chat-model").AddChatClient();
 
-builder.AddAIAgent(
+builder.AddChatClientAgent(
     name: "RagTestAgent",
     instructions: "你是测试 Agent，仅用于验证 MAF 包已正确引入。");
 

@@ -8,10 +8,10 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="WolverineFx.RabbitMQ" Version="7.0.0-beta.1" />
-        <PackageReference Include="WolverineFx.EntityFrameworkCore" Version="7.0.0-beta.1" />
-        <PackageReference Include="WolverineFx.Postgresql" Version="7.0.0-beta.1" />
-        <PackageReference Include="WolverineFx.RuntimeCompilation" Version="7.0.0-beta.1" />
+        <PackageReference Include="WolverineFx.RabbitMQ" Version="7.0.1" />
+        <PackageReference Include="WolverineFx.EntityFrameworkCore" Version="7.0.1" />
+        <PackageReference Include="WolverineFx.Postgresql" Version="7.0.1" />
+        <PackageReference Include="WolverineFx.RuntimeCompilation" Version="7.0.1" />
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
         <PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" Version="17.0.1" />

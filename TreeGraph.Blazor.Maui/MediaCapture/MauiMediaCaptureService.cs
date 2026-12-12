@@ -44,7 +44,9 @@ public sealed class MauiMediaCaptureService : IMediaCaptureService
     {
         EnsureSupported(IsPhotoPickSupported, "上传照片");
 
-        var result = await MediaPicker.Default.PickPhotoAsync();
+        // 新 API 为多选返回列表，本服务保持单选语义，取第一项
+        var results = await MediaPicker.Default.PickPhotosAsync();
+        var result = results.FirstOrDefault();
         return result is null ? null : await ToCapturedMediaAsync(result, MediaSourceNames.Photo, ct);
     }
 
@@ -53,7 +55,8 @@ public sealed class MauiMediaCaptureService : IMediaCaptureService
     {
         EnsureSupported(IsVideoPickSupported, "上传视频");
 
-        var result = await MediaPicker.Default.PickVideoAsync();
+        var results = await MediaPicker.Default.PickVideosAsync();
+        var result = results.FirstOrDefault();
         return result is null ? null : await ToCapturedMediaAsync(result, MediaSourceNames.Video, ct);
     }
 

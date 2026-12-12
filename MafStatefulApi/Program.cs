@@ -36,7 +36,7 @@ builder.Services.ConfigureHttpClientDefaults(httpBuilder =>
 
 builder.AddOllamaApiClient("chat-model").AddChatClient();
 
-builder.AddAIAgent(
+builder.AddChatClientAgent(
     name: "AssistantAgent",
     instructions: @"你是一个友好且乐于助人的人工智能助手。
         指导方针：

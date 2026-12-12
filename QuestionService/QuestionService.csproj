@@ -21,8 +21,8 @@
         </PackageReference>
         <PackageReference Include="OllamaSharp" Version="5.5.2" />
         <PackageReference Include="Typesense" Version="9.2.0" />
-        <PackageReference Include="WolverineFx.RabbitMQ" Version="6.68.0" />
-        <PackageReference Include="WolverineFx.RuntimeCompilation" Version="6.68.0" />
+        <PackageReference Include="WolverineFx.RabbitMQ" Version="7.0.1" />
+        <PackageReference Include="WolverineFx.RuntimeCompilation" Version="7.0.1" />
         <!-- 统一 Roslyn 组件版本：传递依赖混用 5.0.0/5.9.0 会触发 NU1608 -->
         <PackageReference Include="Microsoft.CodeAnalysis" Version="5.12.0" />
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="5.12.0" />

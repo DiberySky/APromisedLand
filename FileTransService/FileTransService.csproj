@@ -15,7 +15,7 @@
           <PrivateAssets>all</PrivateAssets>
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Zafiro.FileSystem.SeaweedFS" Version="47.1.3" />
+        <PackageReference Include="Zafiro.FileSystem.SeaweedFS" Version="48.0.1" />
     </ItemGroup>
 
     <ItemGroup>
