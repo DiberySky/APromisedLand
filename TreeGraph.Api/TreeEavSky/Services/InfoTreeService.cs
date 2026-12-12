@@ -1,7 +1,4 @@
 using TreeGraph.Persistence.Data;
-using TreeGraph.GraphSync;
-using TreeGraph.Api.MessagingSky;
-using TreeGraph.Contracts.Messaging;
 using TreeGraph.Shared.NodeSky.Entities;
 using TreeGraph.Shared.TreeEavSky;
 using TreeGraph.Shared.TreeEavSky.Entities;
@@ -12,23 +9,25 @@ using Npgsql;
 namespace TreeGraph.Api.TreeEavSky.Services;
 
 /// <summary>
-/// 写操作（创建/更新/删除/移动）成功后发布 InodeChangedEvent，
-/// 供语义搜索向量同步与图同步消费（at-least-once，消费端幂等）。
+/// 信息树服务（克隆自 SpaceTreeService，表 info_trees）。
+///
+/// 多根独立树：根节点列表由用户维护（GetRootNodesAsync(null) 返回全部根）。
+/// 与空间无关：不入图数据库、不写 parent_of 边、删除守卫不查边；
+/// 不发布 InodeChangedEvent（与部门树/规格型号树一致，不入语义搜索）。
 /// </summary>
-public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publishEndpoint) : ITreeService<UnitTree>
+public class InfoTreeService(
+    TreeGraphDbContext dbContext) : ITreeService<InfoTree>
 {
-    /// <summary>显示文本：名称（来自 nodes）+ 可选简称。</summary>
-    private static string BuildText(UnitTree c)
-        => string.IsNullOrEmpty(c.Abbreviation) ? c.Name ?? string.Empty : $"{c.Name} 【{c.Abbreviation}】";
+    private static string BuildText(InfoTree c) => c.Name ?? string.Empty;
 
-    public async Task<IReadOnlyList<TreeNodeDto<UnitTree>>> GetRootNodesAsync(string? rootId = null,
+    public async Task<IReadOnlyList<TreeNodeDto<InfoTree>>> GetRootNodesAsync(string? rootId = null,
         CancellationToken cancellationToken = default)
     {
-        List<TreeNodeDto<UnitTree>> roots = [];
+        List<TreeNodeDto<InfoTree>> roots = [];
 
         if (rootId != null)
         {
-            var rootItem = await dbContext.UnitTrees
+            var rootItem = await dbContext.InfoTrees
                 .Include(c => c.Node)
                 .FirstAsync(c => c.Id == rootId, cancellationToken);
 
@@ -36,7 +35,7 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
         }
         else
         {
-            var items = await dbContext.UnitTrees
+            var items = await dbContext.InfoTrees
                 .Include(c => c.Node)
                 .Where(c => c.ParentId == null)
                 .OrderBy(c => c.SortOrder)
@@ -67,10 +66,10 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
         return roots;
     }
 
-    public async Task<IReadOnlyList<TreeNodeDto<UnitTree>>> GetChildrenAsync(string parentId,
+    public async Task<IReadOnlyList<TreeNodeDto<InfoTree>>> GetChildrenAsync(string parentId,
         CancellationToken cancellationToken = default)
     {
-        var childrenItems = await dbContext.UnitTrees
+        var childrenItems = await dbContext.InfoTrees
             .Include(c => c.Node)
             .Where(c => c.ParentId == parentId)
             .OrderBy(c => c.SortOrder)
@@ -79,14 +78,14 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
 
         foreach (var child in children)
         {
-            var parent = await dbContext.UnitTrees
+            var parent = await dbContext.InfoTrees
                 .Include(c => c.Node)
                 .FirstAsync(c => c.Id == parentId, cancellationToken);
 
             child.Parent = parent;
             child.Value!.Parent = parent;
 
-            var grandsonItems = await dbContext.UnitTrees
+            var grandsonItems = await dbContext.InfoTrees
                 .Include(c => c.Node)
                 .Where(c => c.ParentId == child.Id)
                 .OrderBy(c => c.SortOrder)
@@ -103,21 +102,21 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
     /// 按 Id 读取单个节点（含父节点值，供宿主操作对话框展示父名/移动确认）。
     /// 节点不存在返回 null；Children 不填充（删除守卫用 HasChildren 标志，排序走懒加载）。
     /// </summary>
-    public async Task<TreeNodeDto<UnitTree>?> GetNodeByIdAsync(string id,
+    public async Task<TreeNodeDto<InfoTree>?> GetNodeByIdAsync(string id,
         CancellationToken cancellationToken = default)
     {
-        var entity = await dbContext.UnitTrees
+        var entity = await dbContext.InfoTrees
             .Include(c => c.Node)
             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (entity == null) return null;
 
         var dto = entity.ToNodeDto(BuildText(entity));
-        dto.HasChildren = await dbContext.UnitTrees
+        dto.HasChildren = await dbContext.InfoTrees
             .AnyAsync(c => c.ParentId == id, cancellationToken);
 
         if (!string.IsNullOrEmpty(entity.ParentId))
         {
-            var parent = await dbContext.UnitTrees
+            var parent = await dbContext.InfoTrees
                 .Include(c => c.Node)
                 .FirstOrDefaultAsync(c => c.Id == entity.ParentId, cancellationToken);
             dto.Parent = parent;
@@ -127,10 +126,10 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
         return dto;
     }
 
-    public async Task<IReadOnlyList<TreeNodeDto<UnitTree>>> QueryNodesAsync(TreeQueryParams queryParams,
+    public async Task<IReadOnlyList<TreeNodeDto<InfoTree>>> QueryNodesAsync(TreeQueryParams queryParams,
         CancellationToken cancellationToken = default)
     {
-        var query = dbContext.UnitTrees.Include(c => c.Node).AsQueryable();
+        var query = dbContext.InfoTrees.Include(c => c.Node).AsQueryable();
 
         if (!string.IsNullOrEmpty(queryParams.ParentId))
             query = query.Where(c => c.ParentId == queryParams.ParentId);
@@ -151,62 +150,31 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
         return items.Select(c => c.ToNodeDto(BuildText(c))).ToList();
     }
 
-    public async Task<TreeNodeDto<UnitTree>?> GetFullTreeAsync(string? rootId = null,
+    public async Task<TreeNodeDto<InfoTree>?> GetFullTreeAsync(string? rootId = null,
         CancellationToken cancellationToken = default)
     {
-        // 1. 加载所有节点到内存
-        var allNodes = await dbContext.UnitTrees
-            .Include(c => c.Node)
-            .OrderBy(c => c.SortOrder)
-            .ToListAsync(cancellationToken);
-        if (allNodes.Count == 0)
+        var query = dbContext.InfoTrees.Include(c => c.Node).AsQueryable();
+
+        var rootEntity = string.IsNullOrEmpty(rootId)
+            ? await query.OrderBy(c => c.SortOrder).FirstOrDefaultAsync(c => c.ParentId == null, cancellationToken)
+            : await query.FirstOrDefaultAsync(c => c.Id == rootId, cancellationToken);
+        if (rootEntity == null)
             return null;
 
-        // 2. 确定起始根节点
-        UnitTree? rootEntity;
-        if (string.IsNullOrEmpty(rootId))
-        {
-            rootEntity = allNodes.FirstOrDefault(n => n.ParentId == null);
-            if (rootEntity == null)
-                return null; // 没有根节点，返回 null
-        }
-        else
-        {
-            rootEntity = allNodes.FirstOrDefault(n => n.Id == rootId);
-            if (rootEntity == null)
-                return null;
-        }
-
-        // 3. 建立 ID 字典，并组装父子关系（内存中填充 Children 集合）
-        var dict = allNodes.ToDictionary(n => n.Id);
-        foreach (var node in allNodes)
-        {
-            if (node.ParentId != null && dict.TryGetValue(node.ParentId, out var parent))
-            {
-            }
-        }
-
-        // 4. 递归构建 DTO 树
-        TreeNodeDto<UnitTree> BuildDto(UnitTree entity)
-        {
-            var dto = entity.ToNodeDto(BuildText(entity));
-            return dto;
-        }
-
-        var rootDto = BuildDto(rootEntity);
-        return rootDto;
+        return rootEntity.ToNodeDto(BuildText(rootEntity));
     }
 
-    public async Task<TreeNodeDto<UnitTree>> CreateNodeAsync(TreeNodeDto<UnitTree> nodeDto,
+    public async Task<TreeNodeDto<InfoTree>> CreateNodeAsync(TreeNodeDto<InfoTree> nodeDto,
         CancellationToken cancellationToken = default)
     {
         var id = string.IsNullOrEmpty(nodeDto.Id) ? Guid.NewGuid().ToString() : nodeDto.Id;
         var name = nodeDto.Text ?? string.Empty;
 
-        var entity = new UnitTree
+        var entity = new InfoTree
         {
             Id = id,
             ParentId = nodeDto.ParentId,
+            Description = nodeDto.Value?.Description,
             SortOrder = nodeDto.SortOrder,
             CanHaveChildren = nodeDto.CanHaveChildren,
             HasChildren = false
@@ -214,10 +182,9 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
 
         if (!string.IsNullOrEmpty(entity.ParentId))
         {
-            var parent = await dbContext.UnitTrees
+            var parent = await dbContext.InfoTrees
                 .Include(c => c.Node)
                 .FirstOrDefaultAsync(c => c.Id == entity.ParentId, cancellationToken);
-            // ★ 硬校验：父节点声明为叶子（CanHaveChildren=false）时拒绝创建子节点
             if (parent is not null && !parent.CanHaveChildren)
                 throw new InvalidOperationException($"父节点「{parent.Name}」不允许包含子节点");
             if (parent != null && !parent.HasChildren)
@@ -227,26 +194,22 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
             }
         }
 
-        // 名称唯一真源：nodes 注册表（同事务，先注册表后宿主）
         dbContext.Nodes.Add(new Node
         {
             Id = id,
-            HostType = "UnitTree",
+            HostType = "InfoTree",
             Name = name,
         });
-        await dbContext.UnitTrees.AddAsync(entity, cancellationToken);
+        await dbContext.InfoTrees.AddAsync(entity, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
-
-
-        await PublishAsync(entity.Id, InodeChangeKind.Saved, pathAffected: false, cancellationToken);
 
         return entity.ToNodeDto(name);
     }
 
-    public async Task<TreeNodeDto<UnitTree>> UpdateNodeAsync(TreeNodeDto<UnitTree> nodeDto,
+    public async Task<TreeNodeDto<InfoTree>> UpdateNodeAsync(TreeNodeDto<InfoTree> nodeDto,
         CancellationToken cancellationToken = default)
     {
-        var entity = await dbContext.UnitTrees
+        var entity = await dbContext.InfoTrees
             .Include(c => c.Node)
             .FirstOrDefaultAsync(c => c.Id == nodeDto.Id, cancellationToken);
         if (entity == null)
@@ -254,26 +217,23 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
 
         if (entity.Node != null)
             entity.Node.Name = nodeDto.Text ?? entity.Node.Name;
+        entity.Description = nodeDto.Value?.Description;
         entity.SortOrder = nodeDto.SortOrder;
         entity.CanHaveChildren = nodeDto.CanHaveChildren;
 
-        // 不在此修改 ParentId，请使用 MoveNodeAsync
         entity.ParentId = nodeDto.ParentId;
 
         dbContext.Update(entity);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-
-        await PublishAsync(entity.Id, InodeChangeKind.Saved, pathAffected: true, cancellationToken);
-
         return entity.ToNodeDto(BuildText(entity));
     }
 
-    public async Task<TreeNodeDto<UnitTree>> UpdateChildrenAsync(TreeNodeDto<UnitTree> nodeDto,
+    public async Task<TreeNodeDto<InfoTree>> UpdateChildrenAsync(TreeNodeDto<InfoTree> nodeDto,
         CancellationToken cancellationToken = default)
     {
         var entityChildren =
-            await dbContext.UnitTrees.Where(x => x.ParentId == nodeDto.Id).ToListAsync(cancellationToken);
+            await dbContext.InfoTrees.Where(x => x.ParentId == nodeDto.Id).ToListAsync(cancellationToken);
 
         foreach (var entity in entityChildren)
         {
@@ -289,41 +249,29 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
 
     public async Task<bool> DeleteNodeAsync(string nodeId, CancellationToken cancellationToken = default)
     {
-        // 1. 查找节点
-        var node = await dbContext.UnitTrees
+        var node = await dbContext.InfoTrees
             .FirstOrDefaultAsync(c => c.Id == nodeId, cancellationToken);
 
         if (node == null)
             return false;
 
-        // 子项为空方可删除本项：仍有子节点时拒绝（不采用级联删除）
-        var hasChildren = await dbContext.UnitTrees
+        var hasChildren = await dbContext.InfoTrees
             .AnyAsync(c => c.ParentId == nodeId, cancellationToken);
         if (hasChildren)
             throw new InvalidOperationException("该节点仍有子节点，无法删除。请先删除全部子节点。");
 
-        // 引用为空方可删除本项：仍有边（edges）引用该节点时拒绝（不采用级联删除）。
-        // 按方案 A，结构派生边 parent_of 同样计为引用，需先删除边再删节点。
-        var hasEdges = await dbContext.Edges
-            .AnyAsync(e => e.SrcVid == nodeId || e.DstVid == nodeId, cancellationToken);
-        if (hasEdges)
-            throw new InvalidOperationException("该节点仍被边引用，无法删除。请先删除引用该节点的边。");
-
-        // 先清空自身数据才允许删本项：该节点仍有挂载实体数据时拒绝（不采用级联删除）
+        // 信息树不维护边，删除守卫不含边引用检查（与 SpaceTree 的差异点）。
         var hasEntities = await dbContext.InodeEntities
             .AnyAsync(m => m.InodeId == nodeId, cancellationToken);
         if (hasEntities)
             throw new InvalidOperationException("该节点仍有挂载的实体数据，无法删除。请先清空其全部实体数据。");
 
-        dbContext.UnitTrees.Remove(node);
+        dbContext.InfoTrees.Remove(node);
 
-        // 同步注销 nodes 注册表行（先宿主后注册表）
         var nodeRow = await dbContext.Nodes.FindAsync([nodeId], cancellationToken);
         if (nodeRow != null) dbContext.Nodes.Remove(nodeRow);
 
         await dbContext.SaveChangesAsync(cancellationToken);
-
-        await PublishAsync(nodeId, InodeChangeKind.Deleted, pathAffected: false, cancellationToken);
 
         return true;
     }
@@ -331,11 +279,10 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
     public async Task<bool> MoveNodeAsync(string nodeId, string? newParentId,
         CancellationToken cancellationToken = default)
     {
-        var node = await dbContext.UnitTrees.FindAsync(new object[] { nodeId }, cancellationToken);
+        var node = await dbContext.InfoTrees.FindAsync(new object[] { nodeId }, cancellationToken);
         if (node == null)
             throw new KeyNotFoundException($"节点 '{nodeId}' 不存在");
 
-        // 循环检测：禁止移动到自身子节点下
         if (await IsDescendantAsync(nodeId, newParentId, cancellationToken))
             return false;
 
@@ -343,16 +290,15 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
         node.ParentId = newParentId;
         dbContext.Update(node);
 
-        // 更新旧父节点 HasChildren
         if (!string.IsNullOrEmpty(oldParentId))
         {
-            var oldParentChildrenCount = await dbContext.UnitTrees
+            var oldParentChildrenCount = await dbContext.InfoTrees
                 .Where(c => c.ParentId == oldParentId)
                 .CountAsync(cancellationToken);
             if (oldParentChildrenCount == 0)
             {
                 var oldParent =
-                    await dbContext.UnitTrees.FindAsync(new object[] { oldParentId }, cancellationToken);
+                    await dbContext.InfoTrees.FindAsync(new object[] { oldParentId }, cancellationToken);
                 if (oldParent != null)
                 {
                     oldParent.HasChildren = false;
@@ -361,13 +307,11 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
             }
         }
 
-        // 更新新父节点 HasChildren
         if (!string.IsNullOrEmpty(newParentId))
         {
-            var newParent = await dbContext.UnitTrees
+            var newParent = await dbContext.InfoTrees
                 .Include(c => c.Node)
                 .FirstOrDefaultAsync(c => c.Id == newParentId, cancellationToken);
-            // ★ 硬校验：目标父节点声明为叶子时拒绝移入
             if (newParent is not null && !newParent.CanHaveChildren)
                 throw new InvalidOperationException($"目标父节点「{newParent.Name}」不允许包含子节点");
             if (newParent != null)
@@ -379,22 +323,7 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-
-        await PublishAsync(nodeId, InodeChangeKind.Saved, pathAffected: true, cancellationToken);
-
         return true;
-    }
-
-    /// <summary>发布 iNode 变更事件（向量同步 + 图同步；at-least-once，消费端幂等）。
-    /// pathAffected：名称/层级位置变更（改名/移动）→ 消费端级联刷新全部后代的路径型文本。</summary>
-    private async Task PublishAsync(string inodeId, InodeChangeKind kind, bool pathAffected, CancellationToken ct)
-    {
-        await publishEndpoint.Publish(new InodeChangedEvent
-        {
-            InodeId = inodeId,
-            Kind = kind,
-            PathAffected = pathAffected
-        }, ct);
     }
 
     private async Task<bool> IsDescendantAsync(string ancestorId, string? nodeId, CancellationToken cancellationToken)
@@ -404,9 +333,9 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
 
         var sql = @"
             WITH RECURSIVE descendants AS (
-                SELECT id FROM ""unit_trees"" WHERE id = @ancestorId
+                SELECT id FROM ""info_trees"" WHERE id = @ancestorId
                 UNION ALL
-                SELECT c.id FROM ""unit_trees"" c
+                SELECT c.id FROM ""info_trees"" c
                 INNER JOIN descendants d ON c.""parent_id"" = d.id
             )
             SELECT EXISTS (SELECT 1 FROM descendants WHERE id = @nodeId) AS ""Value""";
@@ -427,7 +356,7 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
 
         while (!string.IsNullOrEmpty(currentId))
         {
-            var node = await dbContext.UnitTrees
+            var node = await dbContext.InfoTrees
                 .Where(c => c.Id == currentId)
                 .Select(c => new { c.Id, c.ParentId })
                 .FirstOrDefaultAsync(cancellationToken);
@@ -449,7 +378,7 @@ public class UnitTreeService(TreeGraphDbContext dbContext, IEventPublisher publi
 
         while (!string.IsNullOrEmpty(currentId))
         {
-            var node = await dbContext.UnitTrees
+            var node = await dbContext.InfoTrees
                 .Where(c => c.Id == currentId)
                 .Select(c => new { c.Id, c.ParentId })
                 .FirstOrDefaultAsync(cancellationToken);

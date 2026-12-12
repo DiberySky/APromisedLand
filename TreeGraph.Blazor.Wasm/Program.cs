@@ -61,13 +61,12 @@ builder.Services.AddResponsive();
 builder.Services.AddTreeEavSky(
     configureClient: client => client.BaseAddress = WasmRuntimeConfig.ApiBaseAddress(runtimeConfig.Apis.TreeGraphApi),
     configureClientBuilder: http => http.AddHttpMessageHandler<BearerAuthenticationHandler>());
-builder.Services.AddScoped<ITreeClientService<UnitTree>, UnitTreeClientService>();
 builder.Services.AddScoped<ITreeClientService<CategoryTree>, CategoryTreeClientService>();
-builder.Services.AddScoped<ITreeClientService<KnowledgeTree>, KnowledgeTreeClientService>();
 builder.Services.AddScoped<ITreeClientService<SpaceTree>, SpaceTreeClientService>();
 builder.Services.AddScoped<ITreeClientService<EavTree>, EavTreeClientService>();
 builder.Services.AddScoped<ITreeClientService<DeptTree>, DeptTreeClientService>();
 builder.Services.AddScoped<ITreeClientService<SpecModelTree>, SpecModelTreeClientService>();
+builder.Services.AddScoped<ITreeClientService<InfoTree>, InfoTreeClientService>();
 // 系统初始化（企业/项目名称）：超级用户维护页专用客户端
 builder.Services.AddHttpClient<OrganizationApiClient>(client =>
         client.BaseAddress = WasmRuntimeConfig.ApiBaseAddress(runtimeConfig.Apis.TreeGraphApi))

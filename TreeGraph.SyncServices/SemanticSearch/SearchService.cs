@@ -92,7 +92,7 @@ public sealed class SearchService
         {
             foreach (var descendantId in await LoadDescendantIdsAsync(nodeHitInodeIds, ct))
                 nodeHitInodeIds.Add(descendantId);
-            // 单位/分类/知识树宿主：在同树内展开后代（线路节点无父子结构）
+            // 分类宿主：在同树内展开后代（线路节点无父子结构）
             foreach (var descendantId in await LoadTreeDescendantIdsAsync(nodeHitInodeIds, ct))
                 nodeHitInodeIds.Add(descendantId);
         }
@@ -106,9 +106,9 @@ public sealed class SearchService
         var nodes = await LoadSpaceNodesWithAncestorsAsync(inodeIds, ct);
         // 批量反查 EAV 树节点（含全部祖先）
         var eavNodes = await LoadEavNodesWithAncestorsAsync(inodeIds, ct);
-        // 非空间树宿主（单位/分类/知识树/线路节点）的名称反查
+        // 非空间树宿主（分类树/线路节点）的名称反查
         var hostNames = await LoadHostNamesAsync(inodeIds, ct);
-        // PG 兜底路径（payload path 缺失时回填，覆盖单位/分类/知识树/线路节点）
+        // PG 兜底路径（payload path 缺失时回填，覆盖分类/线路节点）
         var pgPaths = await BuildPgPathsAsync(inodeIds, ct);
 
         return filtered
@@ -240,7 +240,7 @@ public sealed class SearchService
     /// <summary>词法兜底覆盖的宿主类型（均有前端定位入口）。</summary>
     private static readonly string[] NodeSearchHostTypes =
     [
-        "SpaceTree", "EavTree", "UnitTree", "CategoryTree", "KnowledgeTree",
+        "SpaceTree", "EavTree", "CategoryTree",
         "SpaceNode", "LineNode"
     ];
 
@@ -255,7 +255,7 @@ public sealed class SearchService
         => value.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 
     /// <summary>
-    /// 批量反查非空间树宿主的节点名称（单位树/分类树/知识树/线路节点）。
+    /// 批量反查非空间树宿主的节点名称（分类树/线路节点）。
     /// 返回 inodeId → (名称, 前端契约 HostType)。
     /// </summary>
     private async Task<Dictionary<string, (string Name, string HostType)>> LoadHostNamesAsync(
@@ -264,7 +264,7 @@ public sealed class SearchService
         var result = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
 
         // 统一走 nodes 注册表：树节点 Name 为 [NotMapped] 读穿 Node.Name（EF.Property/直选会在 Npgsql 翻译失败或取到 null），
-        // host_type 即前端契约标签 UnitTree/CategoryTree/KnowledgeTree/SpaceTree/LineNode
+        // host_type 即前端契约标签 CategoryTree/SpaceTree/LineNode
         foreach (var n in await _db.Nodes.AsNoTracking()
             .Where(n => inodeIds.Contains(n.Id))
             .Select(n => new { n.Id, n.Name, n.HostType }).ToListAsync(ct))
@@ -274,7 +274,7 @@ public sealed class SearchService
     }
 
     /// <summary>
-    /// PG 兜底路径解析（单位/分类/知识树 + 线路节点 + 空间节点 + 线路；SpaceTree 走 BuildPath）：
+    /// PG 兜底路径解析（分类 + 线路节点 + 空间节点 + 线路；SpaceTree 走 BuildPath）：
     /// payload path 缺失时回填 Path/RootId/ParentName。
     /// 整表加载后内存上溯，返回 inodeId → (Path 含自身, RootId, ParentName)。
     /// </summary>
@@ -326,9 +326,7 @@ public sealed class SearchService
             }
         }
 
-        await LoadTree(_db.UnitTrees);
         await LoadTree(_db.CategoryTrees);
-        await LoadTree(_db.KnowledgeTrees);
         await LoadTree(_db.EavTrees);
 
         // 线路节点：扁平结构，路径 = 所属线路名 / 节点名，根为所属线路（与 payload pathIds[0]=LineId 对齐）
@@ -433,15 +431,13 @@ public sealed class SearchService
     }
 
     /// <summary>
-    /// 单位/分类/知识/EAV 树内的后代展开（实体抑制用；线路节点无父子结构，不展开）。
+    /// 分类/EAV 树内的后代展开（实体抑制用；线路节点无父子结构，不展开）。
     /// </summary>
     private async Task<List<string>> LoadTreeDescendantIdsAsync(
         IReadOnlyCollection<string> rootIds, CancellationToken ct)
     {
         var result = new List<string>();
-        result.AddRange(await ExpandTreeDescendantsAsync(rootIds, _db.UnitTrees, ct));
         result.AddRange(await ExpandTreeDescendantsAsync(rootIds, _db.CategoryTrees, ct));
-        result.AddRange(await ExpandTreeDescendantsAsync(rootIds, _db.KnowledgeTrees, ct));
         result.AddRange(await ExpandTreeDescendantsAsync(rootIds, _db.EavTrees, ct));
         return result;
     }
@@ -621,9 +617,7 @@ public sealed class SearchService
     {
         "space_tree" => "SpaceTree",
         "eav_tree" => "EavTree",
-        "unit_tree" => "UnitTree",
         "category_tree" => "CategoryTree",
-        "knowledge_tree" => "KnowledgeTree",
         "space_node" => "SpaceNode",
         "line_node" => "LineNode",
         "line" => "Line",

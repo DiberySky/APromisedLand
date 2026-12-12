@@ -573,7 +573,7 @@ public sealed class GraphTools
 
     private async Task<List<NodeMeta>> LoadNodesAsync(CancellationToken ct)
     {
-        // 所有节点 tag（space_tree/unit_tree/category_tree/knowledge_tree/line_node/line）
+        // 所有节点 tag（space_tree/category_tree/line_node/line）
         // 均有 name 属性，且每顶点单 tag，可直接 n.name 取值
         const string ngql = """
             MATCH (n)

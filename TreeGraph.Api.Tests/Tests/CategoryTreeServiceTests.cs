@@ -17,7 +17,7 @@ namespace TreeGraph.Api.Tests.Tests;
 /// CategoryTreeService 单元测试：EF Core InMemory 提供器，无需 Docker。
 /// 每个用例使用独立数据库名（Guid），互不干扰；种子数据来自本文件 Fixture()。
 ///
-/// 与 UnitTree 的差异：
+/// 与 SpaceTree 的差异：
 /// - HasChildren / Parent 均为 [NotMapped]，不落库；
 ///   QueryNodesAsync 的 OnlyWithChildren 因引用未映射属性无法转译，用例固化为抛错。
 /// - MoveNodeAsync 移动到非空父节点路径依赖 Npgsql 原生递归 SQL

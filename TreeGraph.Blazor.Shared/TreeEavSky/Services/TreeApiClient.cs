@@ -20,7 +20,7 @@ public class TreeApiClient<T>(HttpClient httpClient)
     /// 未标注则回退到 typeof(T).Name（与后端 [Route("[controller]")] 约定一致）。
     /// 同时作为 EAV 属性定义名。
     /// </summary>
-    // 例如标注 [TreeRoute("UnitTree")] 或未标注时回退 "UnitTree"
+    // 例如标注 [TreeRoute("CategoryTree")] 或未标注时回退 "CategoryTree"
     private readonly string _basePath =
         typeof(T).GetCustomAttribute<TreeRouteAttribute>()?.Route
         ?? typeof(T).Name;

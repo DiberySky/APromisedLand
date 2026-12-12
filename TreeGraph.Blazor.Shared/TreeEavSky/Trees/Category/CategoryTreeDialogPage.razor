@@ -12,8 +12,7 @@
              Presentation="DialogPresentation.Route"
              BackPage="@(TreeRoutes.SafeBack(BackUrl) ?? "/spaces")"
              ArrowBackVisible="true"
-             CancelButtonVisible="true"
-             CancelButtonText="关闭">
+             CancelButtonVisible="false">
     <DialogContent>
         <MudContainer MaxWidth="MaxWidth.Small">
             <TreeEavSky TItem="CategoryTree"

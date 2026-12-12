@@ -128,13 +128,12 @@ public static class MauiProgram
 
         // ★ 泛型树组件读操作适配器（ITreeClientService<T>）：包装 TreeApiClient<T>，
         //   添加排序逻辑与 UI 属性，供 TreeEavSky.razor / TreeDialogPageSky.razor / TreeNodePickDialog.razor 注入。
-        builder.Services.AddScoped<ITreeClientService<UnitTree>, UnitTreeClientService>();
         builder.Services.AddScoped<ITreeClientService<CategoryTree>, CategoryTreeClientService>();
-        builder.Services.AddScoped<ITreeClientService<KnowledgeTree>, KnowledgeTreeClientService>();
         builder.Services.AddScoped<ITreeClientService<SpaceTree>, SpaceTreeClientService>();
         builder.Services.AddScoped<ITreeClientService<EavTree>, EavTreeClientService>();
         builder.Services.AddScoped<ITreeClientService<DeptTree>, DeptTreeClientService>();
         builder.Services.AddScoped<ITreeClientService<SpecModelTree>, SpecModelTreeClientService>();
+        builder.Services.AddScoped<ITreeClientService<InfoTree>, InfoTreeClientService>();
 
         // ★ NodeEav 业务页面依赖
         //   通过 Aspire 服务发现访问 treegrapheavapi：

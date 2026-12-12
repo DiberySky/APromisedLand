@@ -440,9 +440,7 @@ else if (!_loading && _space is not null)
             var space = await Api.GetNodeSpaceAsync(peerId);
             var path = space?.NodeHostType switch
             {
-                "UnitTree" => await DescribeTreePathAsync<UnitTree>(peerId),
                 "CategoryTree" => await DescribeTreePathAsync<CategoryTree>(peerId),
-                "KnowledgeTree" => await DescribeTreePathAsync<KnowledgeTree>(peerId),
                 "SpaceTree" => await DescribeTreePathAsync<SpaceTree>(peerId),
                 "LineNode" => await DescribeLineNodePathAsync(peerId),
                 "Line" => (await LineApi.GetByIdAsync(peerId))?.Name,

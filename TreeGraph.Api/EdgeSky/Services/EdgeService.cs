@@ -253,7 +253,6 @@ public sealed class EdgeService
 
     /// <summary>
     /// 解析节点所属图空间（节点关系维护入口）：按宿主类型路由 ——
-    /// 单位树→「单位」空间、分类树→「类型」空间、知识树→「知识库」空间、
     /// 空间树→沿 ParentId 上溯的根（根 Id 即 Space.Id）、线路/线路节点→lines.space_id。
     /// 自由 Node 等无归属节点返回 null。
     /// </summary>
@@ -369,7 +368,7 @@ public sealed class EdgeService
 
         return row.HostType switch
         {
-            // 单位树/分类树/知识树不再归属空间：返回 null。
+            // 分类树不再归属空间：返回 null。
             "SpaceTree" => await ResolveSpaceTreeRootAsync(nodeId, ct),
             "Line" => await _db.Lines.AsNoTracking()
                 .Where(l => l.Id == nodeId)

@@ -496,7 +496,7 @@ public class EdgeApiTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task UnitTree_ParentChild_DoesNotWriteParentOfEdge()
+    public async Task CategoryTree_ParentChild_DoesNotWriteParentOfEdge()
     {
         var parentId = $"P_{Guid.NewGuid():N}";
         var newParentId = $"N_{Guid.NewGuid():N}";
@@ -505,7 +505,7 @@ public class EdgeApiTests : IntegrationTestBase
 
         async Task CreateNodeAsync(string id, string? parentId)
         {
-            var resp = await Client.PostAsJsonAsync("/UnitTree", new
+            var resp = await Client.PostAsJsonAsync("/CategoryTree", new
             {
                 id, text = "节点", parentId, sortOrder = 0, canHaveChildren = true
             });
@@ -527,16 +527,16 @@ public class EdgeApiTests : IntegrationTestBase
 
         await CreateNodeAsync(newParentId, null);
         var move = await Client.PostAsync(
-            $"/UnitTree/move?nodeId={childId}&newParentId={newParentId}", null);
+            $"/CategoryTree/move?nodeId={childId}&newParentId={newParentId}", null);
         Assert.True(move.IsSuccessStatusCode, await move.Content.ReadAsStringAsync());
         await AssertNoParentOfEdgesAsync();
 
-        // 无结构派生边时，无子节点的单位树节点可直接删除。
-        Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync($"/UnitTree/{childId}")).StatusCode);
+        // 无结构派生边时，无子节点的分类树节点可直接删除。
+        Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync($"/CategoryTree/{childId}")).StatusCode);
         await AssertNoParentOfEdgesAsync();
 
-        await Client.DeleteAsync($"/UnitTree/{newParentId}");
-        await Client.DeleteAsync($"/UnitTree/{parentId}");
+        await Client.DeleteAsync($"/CategoryTree/{newParentId}");
+        await Client.DeleteAsync($"/CategoryTree/{parentId}");
     }
 
     // ============================================================

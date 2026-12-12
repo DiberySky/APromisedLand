@@ -24,8 +24,7 @@ public sealed record GraphRebuildResult(
 /// <summary>
 /// 图同步器：统一 consumer / 全量重建端点的同步逻辑。
 /// PG 空间 ↔ Nebula 空间 1:1（<see cref="GraphNaming.ToNebulaSpace"/> 映射）；
-/// 顶点按宿主路由到归属空间（单位树→「单位」空间、分类树→「类型」、知识树→「知识库」、
-/// 空间树→根节点对应动态空间、线路/线路节点→线路所属空间），自由 Node 同步到全部空间；
+/// 顶点按宿主路由到归属空间（空间树→根节点对应动态空间、线路/线路节点→线路所属空间），自由 Node 同步到全部空间；
 /// 边按 evt.SpaceId / edges.space_id 路由。消息只带 Id，状态从 PostgreSQL 现取，同步幂等。
 /// </summary>
 public sealed class GraphSynchronizer
@@ -201,10 +200,8 @@ public sealed class GraphSynchronizer
                 return new GraphNodeInfo(inodeId, row.Name ?? string.Empty, GraphNaming.SpaceTreeTag,
                     "SpaceTree", false, parentId, null, rootSpaceId);
             }
-            // 单位树/分类树/知识树不再同步到图：直接返回 null，不解析、不入 Nebula。
-            case "UnitTree":
+            // 分类树不再同步到图：直接返回 null，不解析、不入 Nebula。
             case "CategoryTree":
-            case "KnowledgeTree":
                 return null;
             case "EavTree":
             {
@@ -549,9 +546,7 @@ public sealed class GraphSynchronizer
     private sealed record GraphContext(
         IReadOnlyDictionary<string, string?> NodeNames,
         List<SpaceTreeRow> SpaceTrees,
-        List<TreeRow> UnitTrees,
         List<TreeRow> CategoryTrees,
-        List<TreeRow> KnowledgeTrees,
         List<TreeRow> EavTrees,
         List<(string Id, string? Name)> FreeNodes,
         List<SpaceNodeRow> SpaceNodes,
@@ -582,13 +577,7 @@ public sealed class GraphSynchronizer
             return cur;
         }
 
-        var unitTrees = await _db.UnitTrees.AsNoTracking()
-            .Select(n => new TreeRow(n.Id, n.ParentId, false))
-            .ToListAsync(ct);
         var categoryTrees = await _db.CategoryTrees.AsNoTracking()
-            .Select(n => new TreeRow(n.Id, n.ParentId, n.IsArchived))
-            .ToListAsync(ct);
-        var knowledgeTrees = await _db.KnowledgeTrees.AsNoTracking()
             .Select(n => new TreeRow(n.Id, n.ParentId, n.IsArchived))
             .ToListAsync(ct);
         var eavTrees = await _db.EavTrees.AsNoTracking()
@@ -644,7 +633,7 @@ public sealed class GraphSynchronizer
             .ToListAsync(ct);
 
         return new GraphContext(
-            nodeNames, spaceTrees, unitTrees, categoryTrees, knowledgeTrees, eavTrees,
+            nodeNames, spaceTrees, categoryTrees, eavTrees,
             freeNodes, spaceNodes, lines, lineNodes, connectsTo, semanticEdges);
     }
 
@@ -655,7 +644,7 @@ public sealed class GraphSynchronizer
 
     /// <summary>
     /// 按路由规则构建单空间批次：
-    /// 空间树→根对应该空间的节点；单位/分类/知识树→对应种子空间；自由 Node→全部空间；
+    /// 空间树→根对应该空间的节点；自由 Node→全部空间；
     /// 线路/线路节点/connects_to→线路所属空间；语义边→edges.space_id 本空间。
     /// </summary>
     private SpaceBatch BuildSpaceBatch(
@@ -691,7 +680,7 @@ public sealed class GraphSynchronizer
 
         if (includeTrees)
         {
-            // 单位树/分类树/知识树不再同步到图：已从按空间同步段移除。
+            // 分类树不再同步到图：已从按空间同步段移除。
             // EAV 树不归属空间：每个空间都写入（与自由 Node 同口径）
             AddTree(ctx.EavTrees, GraphNaming.EavTreeTag, "EavTree");
         }

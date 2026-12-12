@@ -79,16 +79,16 @@ public class InodeOwnerGuardRegistryTests
     {
         var registry = new InodeOwnerGuardRegistry([]);
 
-        Assert.Null(registry.Resolve("UnitTree"));
+        Assert.Null(registry.Resolve("CategoryTree"));
     }
 
     [Fact]
     public void Resolve_IsCaseSensitive()
     {
-        var registry = new InodeOwnerGuardRegistry([new StubGuard("UnitTree", true)]);
+        var registry = new InodeOwnerGuardRegistry([new StubGuard("CategoryTree", true)]);
 
-        Assert.Null(registry.Resolve("unittestree"));
-        Assert.NotNull(registry.Resolve("UnitTree"));
+        Assert.Null(registry.Resolve("categorytree"));
+        Assert.NotNull(registry.Resolve("CategoryTree"));
     }
 
     // ============================================================
@@ -118,7 +118,7 @@ public class InodeOwnerGuardRegistryTests
         [
             new NamedStubGuard("SpaceTree",
                 new Dictionary<string, string> { ["n-1"] = "武汉供电段" }),
-            new NamedStubGuard("UnitTree",
+            new NamedStubGuard("CategoryTree",
                 new Dictionary<string, string> { ["n-2"] = "检修班 【JX】" })
         ]);
 

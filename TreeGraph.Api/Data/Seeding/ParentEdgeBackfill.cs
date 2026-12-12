@@ -52,7 +52,7 @@ public static class ParentEdgeBackfill
             }
         }
 
-        // 单位树/分类树/知识树不再同步到图：不收集其 parent_of 边。
+        // 分类树不再同步到图：不收集其 parent_of 边。
 
         // 空间树：归属空间 = 根祖先（根节点 Id 即 Space.Id）
         var spaceRows = await db.SpaceTrees.AsNoTracking()

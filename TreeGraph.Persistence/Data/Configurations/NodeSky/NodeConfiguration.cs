@@ -35,9 +35,7 @@ public class NodeConfiguration : IEntityTypeConfiguration<Node>
 
         // R2 Name 收编：宿主树种子对应的 nodes 注册表行（名称唯一真源）
         e.HasData(
-            UnitTree.SeedNodes()
-                .Concat(CategoryTree.SeedNodes())
-                .Concat(KnowledgeTree.SeedNodes())
+            CategoryTree.SeedNodes()
                 .ToList());
     }
 }

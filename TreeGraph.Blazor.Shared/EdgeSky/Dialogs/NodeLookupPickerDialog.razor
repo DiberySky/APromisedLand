@@ -65,7 +65,7 @@
     /// <summary>目标图空间显示名（仅工具栏展示）。</summary>
     [Parameter] public string? SpaceName { get; set; }
 
-    /// <summary>限定宿主类型（如 UnitTree / CategoryTree）；为空不限。</summary>
+    /// <summary>限定宿主类型（如 CategoryTree / SpaceTree）；为空不限。</summary>
     [Parameter] public string? HostType { get; set; }
 
     private MudTable<NodeLookupDto>? _table;

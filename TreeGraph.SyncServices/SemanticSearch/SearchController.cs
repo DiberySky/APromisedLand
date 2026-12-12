@@ -65,7 +65,7 @@ public sealed class SearchController : ControllerBase
     /// <summary>
     /// 手动触发向量对账（立即执行，无需等待后台周期）。
     /// 用于修复：PG 有、Qdrant 无（补算向量）或 Qdrant 有、PG 无（删除孤儿）。
-    /// 范围四选一：category（space=空间树；tree=单位/分类/知识树；line=线路；边无向量不支持）
+    /// 范围四选一：category（space=空间树；tree=分类；line=线路；边无向量不支持）
     /// > spaceId（该空间对应树范围）> lineId（该线路自身+其线路节点）> 全量（三者皆空）。
     /// </summary>
     [HttpPost("reconcile")]
@@ -123,7 +123,7 @@ public sealed class SearchController : ControllerBase
     ///        {"stage":"purge",...,"detail":...} 清理孤儿；
     ///        {"stage":"error",...,"detail":真实原因} 单项失败（不中断）或致命失败（无后续 summary）；
     ///        {"stage":"summary",...七个计数字段} 结束统计。
-    /// 范围四选一：category（space=空间树；tree=单位/分类/知识树；line=线路）> spaceId > lineId > 全量。
+    /// 范围四选一：category（space=空间树；tree=分类；line=线路）> spaceId > lineId > 全量。
     /// 校验失败仍走普通 400 信封；成功时直接写响应体并返回 EmptyResult，不经信封包装。
     /// </summary>
     [HttpPost("reconcile/stream")]

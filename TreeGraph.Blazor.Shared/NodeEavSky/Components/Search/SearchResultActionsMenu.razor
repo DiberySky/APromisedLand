@@ -36,7 +36,7 @@
     private bool HasLocate =>
         Item.MatchKind != "Entity"
         && !string.IsNullOrEmpty(Item.RootId)
-        && Item.HostType is "UnitTree" or "CategoryTree" or "KnowledgeTree" or "SpaceTree" or "SpaceNode" or "LineNode" or "Line";
+        && Item.HostType is "CategoryTree" or "SpaceTree" or "SpaceNode" or "LineNode" or "Line";
 
     /// <summary>定位/打开图标：树宿主→账户树，空间节点→枢纽，线路节点→提交点，线路→线路。</summary>
     private string LocateIcon => Item.HostType switch

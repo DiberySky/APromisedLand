@@ -30,16 +30,16 @@ public class TreeGraphDbContext : DbContext
     /// <summary>文件 / 定位等单值专用实体的绑定数据。</summary>
     public DbSet<BindingPayload> BindingPayloads => Set<BindingPayload>();
 
-    // TreeEavSky：计量单位树 / 分类树 / 知识树 / 空间树 / EAV 树 / 部门树
-    public DbSet<UnitTree> UnitTrees => Set<UnitTree>();
+    // TreeEavSky：分类树 / 空间树 / EAV 树 / 部门树
     public DbSet<CategoryTree> CategoryTrees => Set<CategoryTree>();
-    public DbSet<KnowledgeTree> KnowledgeTrees => Set<KnowledgeTree>();
     public DbSet<SpaceTree> SpaceTrees => Set<SpaceTree>();
     public DbSet<EavTree> EavTrees => Set<EavTree>();
     /// <summary>部门树（独立固定树，与空间无关，不入图/不入语义搜索）。</summary>
     public DbSet<DeptTree> DeptTrees => Set<DeptTree>();
     /// <summary>规格型号树（独立固定树，与空间无关，不入图/不入语义搜索）。</summary>
     public DbSet<SpecModelTree> SpecModelTrees => Set<SpecModelTree>();
+    /// <summary>信息树（多根独立树，与空间无关，不入图/不维护边；根节点列表由用户维护）。</summary>
+    public DbSet<InfoTree> InfoTrees => Set<InfoTree>();
 
     // NodeEavSky：property_tree 映射表（(EAV 实体, 属性) → 专属 eav_trees rootNode）
     public DbSet<EavTreeRoot> EavTreeRoots => Set<EavTreeRoot>();

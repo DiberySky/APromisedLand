@@ -1,0 +1,92 @@
+@* InfoTreeDialogPage.razor — 信息树工作区路由页：/info-trees/{RootId}?back=...
+   根节点由列表页创建，本页只按 RootId 进入对应树；直链与刷新均可用。 *@
+@page "/info-trees/{RootId}"
+@namespace TreeGraph.Blazor.Shared.TreeEavSky.Trees.Info
+@using TreeGraph.Shared.TreeEavSky.Entities
+@inject TreeApiClient<InfoTree> TreeApi
+
+<PageTitle>信息树</PageTitle>
+
+<DialogShell Title="@TitleText"
+             Presentation="DialogPresentation.Route"
+             BackPage="@(SafeBackUrl ?? "/info-trees")"
+             ArrowBackVisible="true"
+             SubmitButtonVisible="false"
+             CancelButtonVisible="false">
+    <DialogContent>
+        @if (_loading)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        }
+        else if (_error is not null)
+        {
+            <MudText Typo="Typo.body2" Color="Color.Error">@_error</MudText>
+        }
+        else
+        {
+            <MudContainer MaxWidth="MaxWidth.Small">
+                <TreeEavSky TItem="InfoTree"
+                            PromptCreateRootWhenEmpty="false"
+                            RootId="@RootId"
+                            EditTemplate="@TreeEditTemplates.InfoEdit" />
+            </MudContainer>
+        }
+    </DialogContent>
+</DialogShell>
+
+@code {
+    /// <summary>路由参数：信息树根节点 Id。</summary>
+    [Parameter] public string? RootId { get; set; }
+
+    /// <summary>返回地址（仅接受站内相对路径）。</summary>
+    [Parameter, SupplyParameterFromQuery(Name = "back")] public string? BackUrl { get; set; }
+
+    private string? SafeBackUrl => TreeRoutes.SafeBack(BackUrl);
+
+    private string? _loadedId;
+    private string? _rootName;
+    private string? _error;
+    private bool _loading = true;
+
+    private string TitleText => string.IsNullOrEmpty(_rootName) ? "信息树" : $"信息树 · {_rootName}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // 同一路由替换参数（A 树 → B 树）时组件实例会被复用，需要重新加载。
+        if (RootId == _loadedId)
+        {
+            return;
+        }
+
+        _loadedId = RootId;
+        _loading = true;
+        _error = null;
+        _rootName = null;
+
+        try
+        {
+            if (string.IsNullOrWhiteSpace(RootId))
+            {
+                _error = "缺少信息树标识";
+                return;
+            }
+
+            var root = await TreeApi.GetNodeByIdAsync(RootId);
+            if (root is null)
+            {
+                _error = "信息树不存在或已被删除";
+                return;
+            }
+
+            _rootName = root.Text;
+        }
+        catch (Exception ex)
+        {
+            _error = $"信息树加载失败：{ex.Message}";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

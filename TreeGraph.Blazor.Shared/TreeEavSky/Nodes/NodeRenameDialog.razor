@@ -51,7 +51,7 @@
         try
         {
             // 服务端 Update 是宽容写：仅 Text/SortOrder/CanHaveChildren/ParentId 生效；
-            // 但 ParentId=null 会静默把节点变成根（见 UnitTreeService.UpdateNodeAsync），
+            // 但 ParentId=null 会静默把节点变成根（见 SpaceTreeService.UpdateNodeAsync），
             // 而搜索结果不带父级 Id，故必须先读回真实 ParentId 再带上。
             var parentId = await Api.GetParentIdAsync(NodeId);
             if (parentId is null)

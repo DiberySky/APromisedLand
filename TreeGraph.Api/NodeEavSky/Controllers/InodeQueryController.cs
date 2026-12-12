@@ -37,7 +37,7 @@ public class InodeQueryController : ControllerBase
     /// 请求体：
     /// {
     ///   "inodeId": "可选",
-    ///   "entityType": "UnitTree",     // 类型名
+    ///   "entityType": "CategoryTree",     // 类型名
     ///   "filters": [...],
     ///   "orderByAttribute": "可选",
     ///   "orderDescending": false,

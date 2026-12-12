@@ -1,0 +1,96 @@
+@* InfoTreeRootEditDialog.razor — 信息树根节点新建/编辑对话框（名称/描述/允许包含子节点）。
+   Root 为 null 时新建根（ParentId = null）；否则更新该根节点基础字段。 *@
+@namespace TreeGraph.Blazor.Shared.TreeEavSky.Trees.Info
+@using TreeGraph.Shared.TreeEavSky.Entities
+@inject TreeApiClient<InfoTree> TreeApi
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudForm @ref="_form" Model="@_model">
+            <InfoTreeEditFields Model="@_model" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Outlined.SaveAs"
+                   Size="Size.Small"
+                   Disabled="@_saving"
+                   OnClick="@SubmitAsync">
+            提交
+        </MudButton>
+        <MudButton Variant="Variant.Text"
+                   Color="Color.Default"
+                   StartIcon="@Icons.Material.Outlined.Close"
+                   Size="Size.Small"
+                   OnClick="@Close">
+            取消
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] public IMudDialogInstance? MudDialog { get; set; }
+
+    /// <summary>编辑目标根节点；null 表示新建。</summary>
+    [Parameter] public TreeNodeDto<InfoTree>? Root { get; set; }
+
+    private MudForm _form = null!;
+    private InfoTree _model = new() { CanHaveChildren = true };
+    private bool _saving;
+
+    protected override void OnInitialized()
+    {
+        if (Root?.Value is { } value)
+        {
+            _model = new InfoTree
+            {
+                Id = value.Id,
+                ParentId = value.ParentId,
+                Name = Root.Text,
+                Description = value.Description,
+                CanHaveChildren = value.CanHaveChildren,
+                SortOrder = value.SortOrder
+            };
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid || _saving) return;
+
+        _saving = true;
+        try
+        {
+            var dto = new TreeNodeDto<InfoTree>
+            {
+                Id = _model.Id,
+                Text = _model.Name,
+                ParentId = Root?.ParentId,
+                SortOrder = _model.SortOrder,
+                CanHaveChildren = _model.CanHaveChildren,
+                Value = _model
+            };
+
+            if (Root is null)
+                await TreeApi.CreateNodeAsync(dto);
+            else
+                await TreeApi.UpdateNodeAsync(Root.Id, dto);
+
+            Snackbar.Add(Root is null ? "已创建信息树" : "已保存根节点", Severity.Success);
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"保存失败：{ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Close() => MudDialog?.Close(DialogResult.Cancel());
+}

@@ -12,6 +12,8 @@
 
     <MudNavLink Href="/spaces" Icon="@Icons.Material.Outlined.Workspaces" Match="NavLinkMatch.All">空间</MudNavLink>
 
+    <MudNavLink Href="/info-trees" Icon="@Icons.Material.Outlined.AccountTree" Match="NavLinkMatch.All">信息树</MudNavLink>
+
     <MudNavGroup Title="专用树" Icon="@Icons.Material.Outlined.Dns">
         <AuthorizeView Policy="@IdentityConstants.SuperuserOnlyPolicy">
             <Authorized>
@@ -24,7 +26,6 @@
                 <MudDivider Class="my-1" />
             </Authorized>
         </AuthorizeView>
-        <MudNavLink Href="/knowledge-tree" Icon="@Icons.Material.Outlined.MenuBook" Match="NavLinkMatch.All">知识</MudNavLink>
         <MudNavLink Href="/dept-tree" Icon="@Icons.Material.Outlined.Groups" Match="NavLinkMatch.All">部门</MudNavLink>
         <MudNavLink Href="/spec-model-tree" Icon="@Icons.Material.Outlined.Build" Match="NavLinkMatch.All">规格型号</MudNavLink>
         <MudNavLink Href="/category-tree" Icon="@Icons.Material.Outlined.Category" Match="NavLinkMatch.All">分类</MudNavLink>
@@ -55,7 +56,7 @@
 
     <AuthorizeView>
         <Authorized>
-            <MudNavGroup Title="设置" Icon="@Icons.Material.Outlined.Settings">
+            <MudNavGroup Title="设置维护" Icon="@Icons.Material.Outlined.Settings">
                 <MudNavLink Href="/settings/change-password" Icon="@Icons.Material.Outlined.Key" Match="NavLinkMatch.Prefix">修改密码</MudNavLink>
                 <AuthorizeView Policy="@IdentityConstants.AdminOnlyPolicy">
                     <Authorized Context="adminCtx">

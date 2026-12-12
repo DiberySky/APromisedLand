@@ -37,25 +37,10 @@ public sealed class NodesRegistryGuard(TreeGraphDbContext dbContext) : INodesReg
 
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        // ① 有名字的行：直接取 nodes.name；单位树附加简称，与服务层投影 "Name 【简称】" 一致
+        // ① 有名字的行：直接取 nodes.name（名称唯一真源）
         var named = rows.Where(r => r.Name is not null).ToList();
-        if (named.Count > 0)
-        {
-            var namedIds = named.Select(r => r.Id).ToList();
-            var abbreviations = await dbContext.UnitTrees
-                .AsNoTracking()
-                .Where(u => namedIds.Contains(u.Id))
-                .Select(u => new { u.Id, u.Abbreviation })
-                .ToDictionaryAsync(u => u.Id, u => u.Abbreviation, StringComparer.Ordinal, ct);
-
-            foreach (var row in named)
-            {
-                var abbreviation = abbreviations.GetValueOrDefault(row.Id);
-                result[row.Id] = string.IsNullOrEmpty(abbreviation)
-                    ? row.Name!
-                    : $"{row.Name} 【{abbreviation}】";
-            }
-        }
+        foreach (var row in named)
+            result[row.Id] = row.Name!;
 
         // ② 关系边不再注册为节点（R6），无额外名称投影
 

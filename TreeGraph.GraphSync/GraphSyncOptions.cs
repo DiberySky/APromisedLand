@@ -41,9 +41,7 @@ public static class GraphNaming
     public static string ToNebulaSpace(string spaceId) => $"tg_{spaceId.Replace("-", "")}";
 
     public const string SpaceTreeTag = "space_tree";
-    public const string UnitTreeTag = "unit_tree";
     public const string CategoryTreeTag = "category_tree";
-    public const string KnowledgeTreeTag = "knowledge_tree";
     public const string EavTreeTag = "eav_tree";
     public const string LineNodeTag = "line_node";
 
@@ -58,7 +56,7 @@ public static class GraphNaming
 
     public static readonly string[] AllNodeTags =
     [
-        SpaceTreeTag, UnitTreeTag, CategoryTreeTag, KnowledgeTreeTag, EavTreeTag,
+        SpaceTreeTag, CategoryTreeTag, EavTreeTag,
         LineNodeTag, NodeTag, LineTag, SpaceNodeTag
     ];
 
@@ -67,9 +65,7 @@ public static class GraphNaming
         new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             [SpaceTreeTag] = ["name", "node_type", "is_archived"],
-            [UnitTreeTag] = ["name", "node_type", "is_archived"],
             [CategoryTreeTag] = ["name", "node_type", "is_archived"],
-            [KnowledgeTreeTag] = ["name", "node_type", "is_archived"],
             [EavTreeTag] = ["name", "node_type", "is_archived"],
             [LineNodeTag] =
             [

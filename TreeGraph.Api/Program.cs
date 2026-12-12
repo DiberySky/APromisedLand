@@ -199,17 +199,11 @@ builder.Services.AddScoped<IInodeOwnerGuard, TreeGraph.Api.LineSky.Services.Line
 builder.Services.AddSingleton<ILineTemplate, RailwayFeedingTemplate>();
 builder.Services.AddScoped<LineTemplateRegistry>();
 
-// ★ TreeEavSky：计量单位树 / 分类树 / 空间树 / EAV 树（表 unit_trees、category_trees、space_trees、eav_trees，
+// ★ TreeEavSky：分类树 / 空间树 / EAV 树（表 category_trees、space_trees、eav_trees，
 //   前两棵随迁移 HasData 播种；自 DiberyTreeService clone，响应信封由 ApiEnvelopeFilter 统一包装）
-builder.Services.AddScoped<TreeGraph.Api.TreeEavSky.Services.ITreeService<
-    TreeGraph.Shared.TreeEavSky.Entities.UnitTree>,
-    TreeGraph.Api.TreeEavSky.Services.UnitTreeService>();
 builder.Services.AddScoped<TreeGraph.Api.TreeEavSky.Services.ITreeService<
     TreeGraph.Shared.TreeEavSky.Entities.CategoryTree>,
     TreeGraph.Api.TreeEavSky.Services.CategoryTreeService>();
-builder.Services.AddScoped<TreeGraph.Api.TreeEavSky.Services.ITreeService<
-    TreeGraph.Shared.TreeEavSky.Entities.KnowledgeTree>,
-    TreeGraph.Api.TreeEavSky.Services.KnowledgeTreeService>();
 builder.Services.AddScoped<TreeGraph.Api.TreeEavSky.Services.ITreeService<
     TreeGraph.Shared.TreeEavSky.Entities.SpaceTree>,
     TreeGraph.Api.TreeEavSky.Services.SpaceTreeService>();
@@ -222,6 +216,9 @@ builder.Services.AddScoped<TreeGraph.Api.TreeEavSky.Services.ITreeService<
 builder.Services.AddScoped<TreeGraph.Api.TreeEavSky.Services.ITreeService<
     TreeGraph.Shared.TreeEavSky.Entities.SpecModelTree>,
     TreeGraph.Api.TreeEavSky.Services.SpecModelTreeService>();
+builder.Services.AddScoped<TreeGraph.Api.TreeEavSky.Services.ITreeService<
+    TreeGraph.Shared.TreeEavSky.Entities.InfoTree>,
+    TreeGraph.Api.TreeEavSky.Services.InfoTreeService>();
 
 var app = builder.Build();
 

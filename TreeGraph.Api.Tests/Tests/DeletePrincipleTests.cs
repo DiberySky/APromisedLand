@@ -82,7 +82,6 @@ public class DeletePrincipleTests : IntegrationTestBase
     // ============================================================
 
     [Theory]
-    [InlineData("/UnitTree")]
     [InlineData("/CategoryTree")]
     [InlineData("/SpaceTree")]
     [InlineData("/EavTree")]
@@ -139,7 +138,7 @@ public class DeletePrincipleTests : IntegrationTestBase
     {
         await TestData.EnsureSchemaAsync(Client);
         await TestData.EnsureEntityTypeAsync(TestData.EntityType, "测试商品");
-        var nodeId = await CreateNodeAsync("/UnitTree");
+        var nodeId = await CreateNodeAsync("/CategoryTree");
 
         // 在节点上挂载实体（创建命名绑定 + 写入属性值）
         var binding = await CreateInodeBindingAsync(nodeId, TestData.EntityType, "挂载");
@@ -148,14 +147,14 @@ public class DeletePrincipleTests : IntegrationTestBase
         Assert.True(put.IsSuccessStatusCode, await put.Content.ReadAsStringAsync());
 
         // 节点自身数据非空 → 409
-        var resp = await Client.DeleteAsync($"/UnitTree/{nodeId}");
+        var resp = await Client.DeleteAsync($"/CategoryTree/{nodeId}");
         Assert.Equal(HttpStatusCode.Conflict, resp.StatusCode);
         Assert.Contains("实体数据", await resp.Content.ReadAsStringAsync());
 
         // 先清空节点自身数据 → 即可删除本项
         Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync(
             InodeBindingUrl(nodeId, binding.BindingId))).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync($"/UnitTree/{nodeId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync($"/CategoryTree/{nodeId}")).StatusCode);
     }
 
     // ============================================================
@@ -166,9 +165,9 @@ public class DeletePrincipleTests : IntegrationTestBase
     public async Task TreeNodeDelete_WithoutBindings_Succeeds()
     {
         await TestData.EnsureSchemaAsync(Client);
-        var nodeId = await CreateNodeAsync("/UnitTree");
+        var nodeId = await CreateNodeAsync("/CategoryTree");
 
-        Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync($"/UnitTree/{nodeId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Client.DeleteAsync($"/CategoryTree/{nodeId}")).StatusCode);
 
         var bindings = await Client.GetEavAsync<List<InodeBindingDto>>(
             $"/api/inode/{nodeId}/bindings");

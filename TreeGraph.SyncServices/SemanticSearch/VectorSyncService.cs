@@ -134,14 +134,14 @@ public sealed class VectorSynchronizer
 
     /// <summary>
     /// 按空间对账：仅在该空间对应树范围内比对。
-    /// 动态空间 = 空间树中以该空间为根的子树；单位空间 = 单位树全体；类型空间 = 分类树全体。
+    /// 动态空间 = 空间树中以该空间为根的子树；类型空间 = 分类树全体。
     /// </summary>
     public Task<ReconcileResult> ReconcileSpaceAsync(string spaceId, CancellationToken ct)
         => ReconcileAsync(spaceId, null, null, onProgress: null, ct);
 
     /// <summary>
     /// 按数据类别对账（同步刷新对话框用）：仅在该类别数据源范围内比对。
-    /// space = 空间树节点；tree = 单位/分类/知识树节点；line = 线路节点。
+    /// space = 空间树节点；tree = 分类树节点；line = 线路节点。
     /// edge 在向量库无对应数据，不应传入。
     /// </summary>
     public Task<ReconcileResult> ReconcileCategoryAsync(SyncCategory category, CancellationToken ct)
@@ -180,7 +180,7 @@ public sealed class VectorSynchronizer
         }
 
         // PG 侧期望：节点键 + 实体键。
-        // 节点 = 4 棵宿主树（空间/单位/分类/知识）+ 线路/线路节点 + 空间节点；
+        // 节点 = 3 棵宿主树（空间/分类/EAV）+ 线路/线路节点 + 空间节点；
         // space 节点（Id 存在于 spaces 空间实体列表内）不创建向量，不计入期望集合。
         var mounts = await _db.InodeEntities
             .AsNoTracking()
@@ -196,11 +196,7 @@ public sealed class VectorSynchronizer
             .Where(n => !spaceEntityIds.Contains(n.Id))
             .Select(n => n.Id)
             .ToListAsync(ct);
-        hostNodeIds.AddRange(await _db.UnitTrees.AsNoTracking()
-            .Select(n => n.Id).ToListAsync(ct));
         hostNodeIds.AddRange(await _db.CategoryTrees.AsNoTracking()
-            .Select(n => n.Id).ToListAsync(ct));
-        hostNodeIds.AddRange(await _db.KnowledgeTrees.AsNoTracking()
             .Select(n => n.Id).ToListAsync(ct));
         hostNodeIds.AddRange(await _db.EavTrees.AsNoTracking()
             .Select(n => n.Id).ToListAsync(ct));
@@ -478,9 +474,7 @@ public sealed class VectorSynchronizer
     {
         var result = new List<string>();
         result.AddRange(await ExpandDescendantsAsync([inodeId], _db.SpaceTrees, ct));
-        result.AddRange(await ExpandDescendantsAsync([inodeId], _db.UnitTrees, ct));
         result.AddRange(await ExpandDescendantsAsync([inodeId], _db.CategoryTrees, ct));
-        result.AddRange(await ExpandDescendantsAsync([inodeId], _db.KnowledgeTrees, ct));
         result.AddRange(await ExpandDescendantsAsync([inodeId], _db.EavTrees, ct));
         // 线路改名 → 其下全部线路节点的「所属线路」行失效，按 LineId 级联
         result.AddRange(await _db.Nodes.AsNoTracking()
@@ -534,7 +528,7 @@ public sealed class VectorSynchronizer
     /// <summary>
     /// 解析同步类别的 inode 范围（与图装载分组一致）：
     /// space = 空间树节点（排除 Id 存在于 spaces 空间实体列表内的 space 节点）；
-    /// tree = 单位/分类/知识树节点；line = 线路节点；edge 无向量，返回空集合。
+    /// tree = 分类树节点；line = 线路节点；edge 无向量，返回空集合。
     /// </summary>
     private async Task<HashSet<string>> ResolveCategoryScopeAsync(
         SyncCategory category, CancellationToken ct)
@@ -555,12 +549,8 @@ public sealed class VectorSynchronizer
                 return spaceScope;
 
             case SyncCategory.Tree:
-                var ids = await _db.UnitTrees.AsNoTracking()
+                var ids = await _db.CategoryTrees.AsNoTracking()
                     .Select(n => n.Id).ToListAsync(ct);
-                ids.AddRange(await _db.CategoryTrees.AsNoTracking()
-                    .Select(n => n.Id).ToListAsync(ct));
-                ids.AddRange(await _db.KnowledgeTrees.AsNoTracking()
-                    .Select(n => n.Id).ToListAsync(ct));
                 ids.AddRange(await _db.EavTrees.AsNoTracking()
                     .Select(n => n.Id).ToListAsync(ct));
                 return ids.ToHashSet(StringComparer.Ordinal);
@@ -583,12 +573,12 @@ public sealed class VectorSynchronizer
     /// 解析某空间对应的 inode 范围：
     /// 现存空间（均为动态空间）→ 空间树中以空间 Id 为根的子树（含根，根作为 space 节点后续被排除）；
     /// 另含归属该空间的线路及其下线路节点（与向量 payload space_id 同口径）。
-    /// 空间不存在（含已移除的类型/单位/知识库全局树锚点空间）时返回空集合。
+    /// 空间不存在（含已移除的全局树锚点空间）时返回空集合。
     /// 三棵树节点的向量同步由全量对账覆盖，归属 default（见 SourceTextBuilder）。
     /// </summary>
     private async Task<HashSet<string>> ResolveScopeAsync(string spaceId, CancellationToken ct)
     {
-        // 空间不存在（含已移除的类型/单位/知识库全局树锚点空间）→ 空范围。
+        // 空间不存在（含已移除的全局树锚点空间）→ 空范围。
         var spaceExists = await _db.Spaces.AsNoTracking()
             .AnyAsync(s => s.Id == spaceId, ct);
         if (!spaceExists)

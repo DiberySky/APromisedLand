@@ -6,7 +6,7 @@ namespace TreeGraph.Shared.NodeEavSky.Dtos;
 /// iNode 下的类型卡片（UI 展示用）。
 /// </summary>
 public record InodeTypeCardDto(
-    string EntityType,                    // 类型名，如 "UnitTree"
+    string EntityType,                    // 类型名，如 "CategoryTree"
     string DisplayName,                   // 中文显示名
     string? EntityTypeId,                 // 对应 entity_type_catalog 的 ID（可空）
     string? Description,
@@ -91,7 +91,7 @@ public class CreateAttributeBindingRequest
 /// </summary>
 public class CreateBindingRequest
 {
-    /// <summary>必填：实体类型名（如 "UnitTree"）。</summary>
+    /// <summary>必填：实体类型名（如 "CategoryTree"）。</summary>
     public string EntityType { get; set; } = "";
 
     /// <summary>
@@ -125,7 +125,7 @@ public class InodeQueryRequest
     /// <summary>可选：限定 iNode。null = 跨所有 iNode 查询。</summary>
     public string? InodeId { get; set; }
 
-    /// <summary>必填：实体类型名（如 "UnitTree"）。查询变量时填 <c>__standalone__</c>。</summary>
+    /// <summary>必填：实体类型名（如 "CategoryTree"）。查询变量时填 <c>__standalone__</c>。</summary>
     public string EntityType { get; set; } = "";
 
     /// <summary>

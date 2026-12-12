@@ -1,0 +1,182 @@
+@* InfoTreeListPage.razor — 信息树根列表路由页：/info-trees
+   多根独立树：根节点列表由用户维护（新建/编辑/删除根、进入每棵树）。
+   不入图数据库、不维护边；删除守卫由后端执行（子节点/挂载实体），异常以 Snackbar 展示。 *@
+@page "/info-trees"
+@namespace TreeGraph.Blazor.Shared.TreeEavSky.Trees.Info
+@using TreeGraph.Blazor.Shared.NodeEavSky.Components.Shared
+@using TreeGraph.Shared.TreeEavSky.Entities
+@inject TreeApiClient<InfoTree> TreeApi
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject NavigationManager Nav
+
+<PageTitle>信息树</PageTitle>
+
+<DialogShell Title="信息树"
+             Presentation="DialogPresentation.Route"
+             BackPage="/"
+             SubmitButtonVisible="false"
+             CancelButtonVisible="false">
+    <HeaderToolBarContent>
+        @* 紧贴顶栏的全宽工具栏：名称模糊搜索（客户端过滤），margin-left:auto 靠右 *@
+        <MudToolBar Dense>
+            <MudTextField T="string"
+                          @bind-Value="_query"
+                          Placeholder="搜索根节点名称"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Outlined.Search"
+                          Style="width: 260px; margin-left: auto;"
+                          Immediate="true" />
+        </MudToolBar>
+    </HeaderToolBarContent>
+    <DialogContent>
+        @* 表格始终渲染：空态走 NoRecordsContent（EmptyStateSky），
+           表头操作列的新建 + 按钮在空态时同样可用 *@
+        <MudTable Items="FilteredRoots" Hover="true" Bordered="true" Dense="true"
+                  Loading="@_loading" LoadingProgressColor="Color.Primary" Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh>名称</MudTh>
+                <MudTh>描述</MudTh>
+                <MudTh Style="width: 1%; white-space: nowrap; text-align: center;">
+                    <MudIconButton Icon="@Icons.Material.Outlined.Add"
+                                   Color="Color.Success"
+                                   Size="Size.Small"
+                                   OnClick="OpenCreateAsync"
+                                   title="新建信息树" />
+                </MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@context.Text</MudTd>
+                <MudTd>@context.Value?.Description</MudTd>
+                <MudTd Style="white-space: nowrap; text-align: center;">
+                    <MudIconButton Icon="@Icons.Material.Outlined.AccountTree"
+                                   Color="Color.Primary"
+                                   Size="Size.Small"
+                                   OnClick="@(() => OpenTree(context))"
+                                   title="进入树" />
+                    <MudIconButton Icon="@Icons.Material.Outlined.Edit"
+                                   Color="Color.Primary"
+                                   Size="Size.Small"
+                                   OnClick="@(async () => await OpenEditAsync(context))"
+                                   title="编辑根节点" />
+                    <MudIconButton Icon="@Icons.Material.Outlined.Delete"
+                                   Color="Color.Error"
+                                   Size="Size.Small"
+                                   OnClick="@(async () => await OpenDeleteAsync(context))"
+                                   title="删除信息树" />
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <EmptyStateSky Icon="@Icons.Material.Outlined.AccountTree"
+                               Title="暂无信息树">
+                    <Description>
+                        <text>点击右上角 + 创建第一棵</text>
+                    </Description>
+                </EmptyStateSky>
+            </NoRecordsContent>
+        </MudTable>
+    </DialogContent>
+</DialogShell>
+
+@code {
+    private IReadOnlyList<TreeNodeDto<InfoTree>>? _roots;
+    private bool _loading;
+
+    /// <summary>搜索关键字（按根节点名称模糊匹配，客户端过滤）。</summary>
+    private string? _query;
+
+    /// <summary>按名称模糊过滤后的根节点列表。</summary>
+    private IReadOnlyList<TreeNodeDto<InfoTree>> FilteredRoots =>
+        _roots is null ? [] :
+        string.IsNullOrWhiteSpace(_query) ? _roots :
+        _roots.Where(n => !string.IsNullOrEmpty(n.Text)
+                          && n.Text.Contains(_query, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    /// <summary>CRUD 子对话框选项（与 SpaceNodesDialog 一致：小宽度全宽）。</summary>
+    private static readonly DialogOptions DialogOptions = new()
+    {
+        MaxWidth = MaxWidth.Small,
+        FullWidth = true
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            // rootId = null：返回 ParentId == null 的全部根节点
+            _roots = await TreeApi.GetRootNodesAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"加载失败：{ex.Message}", Severity.Error);
+            _roots = [];
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OpenTree(TreeNodeDto<InfoTree> root)
+        => Nav.NavigateTo($"/info-trees/{root.Id}?back=/info-trees");
+
+    private async Task OpenCreateAsync()
+    {
+        var dialog = await DialogService.ShowAsync<InfoTreeRootEditDialog>(
+            "新建信息树", DialogOptions);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+            await LoadAsync();
+    }
+
+    private async Task OpenEditAsync(TreeNodeDto<InfoTree> root)
+    {
+        var parameters = new DialogParameters<InfoTreeRootEditDialog>
+        {
+            { x => x.Root, root }
+        };
+        var dialog = await DialogService.ShowAsync<InfoTreeRootEditDialog>(
+            "编辑根节点", parameters, DialogOptions);
+        var result = await dialog.Result;
+
+        if (result is { Canceled: false })
+            await LoadAsync();
+    }
+
+    private async Task OpenDeleteAsync(TreeNodeDto<InfoTree> root)
+    {
+        var parameters = new DialogParameters<MudMessageBox>
+        {
+            { x => x.Title, "删除信息树" },
+            { x => x.Message, $"确认删除信息树「{root.Text}」吗？仍需先清空其子节点与挂载实体。" },
+            { x => x.YesText, "删除" },
+            { x => x.CancelText, "取消" }
+        };
+        var dialog = await DialogService.ShowAsync<MudMessageBox>(null, parameters, DialogOptions);
+        var result = await dialog.Result;
+
+        if (result is not { Canceled: false })
+            return;
+
+        try
+        {
+            await TreeApi.DeleteNodeAsync(root.Id);
+            Snackbar.Add($"已删除信息树「{root.Text}」", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            // 后端删除守卫（仍有子节点/挂载实体）拒绝时展示真实原因
+            Snackbar.Add($"删除失败：{ex.Message}", Severity.Error);
+        }
+    }
+}

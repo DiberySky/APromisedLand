@@ -10,7 +10,7 @@ namespace TreeGraph.Api.Tests.Tests;
 /// <summary>
 /// 树 /move 集成测试（真实 PostgreSQL via testcontainers）。
 /// 覆盖「移动到非空父节点」路径 —— IsDescendantAsync 的 Npgsql 递归 CTE
-/// （InMemory 无法执行原生 SQL，UnitTreeServiceTests/CategoryTreeServiceTests 只覆盖移到根）。
+/// （InMemory 无法执行原生 SQL，CategoryTreeServiceTests 只覆盖移到根）。
 /// 递归 CTE 结果列须带 AS "Value" 别名且无尾部分号（SqlQueryRaw&lt;bool&gt; 会被
 /// EF Core 包装为 SELECT s."Value" FROM (...) AS s）。
 /// </summary>
@@ -42,7 +42,6 @@ public class TreeMoveIntegrationTests : IntegrationTestBase
     }
 
     [Theory]
-    [InlineData("/UnitTree")]
     [InlineData("/CategoryTree")]
     [InlineData("/SpaceTree")]
     [InlineData("/EavTree")]
@@ -65,7 +64,6 @@ public class TreeMoveIntegrationTests : IntegrationTestBase
     }
 
     [Theory]
-    [InlineData("/UnitTree")]
     [InlineData("/CategoryTree")]
     [InlineData("/SpaceTree")]
     [InlineData("/EavTree")]
@@ -80,7 +78,6 @@ public class TreeMoveIntegrationTests : IntegrationTestBase
     }
 
     [Theory]
-    [InlineData("/UnitTree")]
     [InlineData("/CategoryTree")]
     [InlineData("/SpaceTree")]
     [InlineData("/EavTree")]
@@ -98,7 +95,6 @@ public class TreeMoveIntegrationTests : IntegrationTestBase
 
     /// <summary>硬校验（HTTP 层）：向叶子节点创建子节点 → 400。</summary>
     [Theory]
-    [InlineData("/UnitTree")]
     [InlineData("/CategoryTree")]
     [InlineData("/SpaceTree")]
     [InlineData("/EavTree")]
@@ -121,7 +117,6 @@ public class TreeMoveIntegrationTests : IntegrationTestBase
 
     /// <summary>硬校验（HTTP 层）：移动到叶子节点下 → 400。</summary>
     [Theory]
-    [InlineData("/UnitTree")]
     [InlineData("/CategoryTree")]
     [InlineData("/SpaceTree")]
     [InlineData("/EavTree")]

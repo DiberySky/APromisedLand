@@ -49,7 +49,7 @@ public sealed class GraphSyncController : ControllerBase
     /// <summary>
     /// 按类别幂等推送（不 DROP SPACE）：把 PG 中该类别现状批量覆盖写入 NebulaGraph。
     /// 用于同步刷新对话框分步展示；图内残留清理仍靠事件同步 / 全量重建。
-    /// category：space=空间树；tree=单位/分类/知识树；line=线路；edge=语义边。
+    /// category：space=空间树；tree=分类；line=线路；edge=语义边。
     /// </summary>
     [HttpPost("category/{category}")]
     public async Task<IActionResult> SyncCategory(string category, CancellationToken ct)

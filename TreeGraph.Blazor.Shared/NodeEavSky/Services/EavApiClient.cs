@@ -379,8 +379,8 @@ public class EavApiClient
 
     /// <summary>
     /// 手动触发向量对账（补缺 + 删孤）。
-    /// spaceId 非空时仅对该空间对应树范围对账（动态=空间树子树；单位=单位树；类型=分类树）；
-    /// category 非空时按数据类别对账（space=空间树；tree=单位/分类/知识树；line=线路）；
+    /// spaceId 非空时仅对该空间对应树范围对账（动态=空间树子树；类型=分类树）；
+    /// category 非空时按数据类别对账（space=空间树；tree=分类树；line=线路）；
     /// lineId 非空时仅对该线路自身+其线路节点对账；三者互斥，皆空则全量对账。失败返回 null。
     /// </summary>
     public Task<VectorReconcileResultDto?> ReconcileVectorsAsync(
@@ -477,7 +477,7 @@ public class EavApiClient
 
     /// <summary>
     /// 图按类别幂等推送（不 DROP）：把 PostgreSQL 该类别现状批量覆盖写入 NebulaGraph。
-    /// category：space=空间树；tree=单位/分类/知识树；line=线路；edge=语义边。
+    /// category：space=空间树；tree=分类树；line=线路；edge=语义边。
     /// </summary>
     public Task<GraphCategorySyncResultDto?> SyncGraphCategoryAsync(
         string category, CancellationToken ct = default)

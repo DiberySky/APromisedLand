@@ -60,6 +60,6 @@ public class NodeLookupDto
     public string Id { get; set; } = string.Empty;
     public string? Name { get; set; }
 
-    /// <summary>宿主类型（UnitTree/CategoryTree/KnowledgeTree/SpaceTree/Line/LineNode 等），UI 按空间类型过滤候选。</summary>
+    /// <summary>宿主类型（CategoryTree/SpaceTree/Line/LineNode 等），UI 按空间类型过滤候选。</summary>
     public string? HostType { get; set; }
 }

@@ -12,7 +12,7 @@ using Npgsql;
 namespace TreeGraph.Api.TreeEavSky.Services;
 
 /// <summary>
-/// 空间树服务（克隆自 UnitTreeService，表 space_trees）。
+/// 空间树服务（表 space_trees）。
 ///
 /// 写操作（创建/更新/删除/移动）成功后发布 InodeChangedEvent，
 /// 由语义搜索管道的消费者即时刷新该节点的向量（消费端幂等）。

@@ -11,9 +11,7 @@ public static class TreeRoutes
     /// <summary>类型对应的树工作区路由（不含查询参数）。</summary>
     public static string Of(Type itemType) => itemType switch
     {
-        var t when t == typeof(UnitTree) => "/trees/unit",
         var t when t == typeof(CategoryTree) => "/trees/category",
-        var t when t == typeof(KnowledgeTree) => "/trees/knowledge",
         var t when t == typeof(EavTree) => "/trees/eav",
         var t when t == typeof(SpaceTree) => "/trees/space",
         _ => throw new ArgumentOutOfRangeException(nameof(itemType), itemType, "未知树类型")

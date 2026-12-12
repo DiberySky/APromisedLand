@@ -210,7 +210,7 @@
 
     /// <summary>
     /// 当前属性定义可用的数据类型下拉项。
-    /// 树节点宿主（SpaceTree/UnitTree/CategoryTree/KnowledgeTree/EavTree）过滤掉 property_tree，
+    /// 树节点宿主（SpaceTree/CategoryTree/EavTree）过滤掉 property_tree，
     /// 避免「树节点的属性又是一棵树」套娃（与后端 EavMetadataController 拦截一致）。
     /// </summary>
     private IReadOnlyList<(string Value, string Label)> DataTypeOptions =>

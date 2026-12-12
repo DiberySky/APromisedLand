@@ -2,7 +2,7 @@ namespace TreeGraph.GraphSync;
 
 /// <summary>
 /// 同步刷新数据类别（同步刷新对话框按类别分步调度）。
-/// space = 空间树；tree = 单位/分类/知识树；line = 线路 LineNode；edge = 语义边。
+/// space = 空间树；tree = 分类树；line = 线路 LineNode；edge = 语义边。
 /// </summary>
 public enum SyncCategory
 {

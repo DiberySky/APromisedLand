@@ -46,9 +46,7 @@ public sealed class SubtreeService
         var raw = hostType switch
         {
             "SpaceTree" => await LoadRawSpaceTreeAsync(rootId, maxDepth, maxNodes, ct),
-            "UnitTree" => await LoadRawUnitTreeAsync(rootId, maxDepth, maxNodes, ct),
             "CategoryTree" => await LoadRawCategoryTreeAsync(rootId, maxDepth, maxNodes, ct),
-            "KnowledgeTree" => await LoadRawKnowledgeTreeAsync(rootId, maxDepth, maxNodes, ct),
             "EavTree" => await LoadRawEavTreeAsync(rootId, maxDepth, maxNodes, ct),
             // 平面宿主兜底：Line / LineNode / SpaceNode 无树形父子关系，只加载节点自身
             "Line" => await LoadRawFlatNodeAsync(rootId, "Line", ct),
@@ -227,24 +225,6 @@ public sealed class SubtreeService
             """, rootId, maxDepth, maxNodes)
             .ToListAsync(ct);
 
-    private Task<List<RawNode>> LoadRawUnitTreeAsync(
-        string rootId, int maxDepth, int maxNodes, CancellationToken ct)
-        => _db.Database.SqlQueryRaw<RawNode>("""
-            WITH RECURSIVE subtree AS (
-                SELECT t.id, t.parent_id, 0 AS depth
-                FROM unit_trees t WHERE t.id = {0}
-                UNION ALL
-                SELECT c.id, c.parent_id, s.depth + 1
-                FROM unit_trees c
-                JOIN subtree s ON c.parent_id = s.id
-                WHERE s.depth < {1}
-            )
-            SELECT s.id AS "Id", COALESCE(n.name, '') AS "Name", s.parent_id AS "ParentId", s.depth AS "Depth"
-            FROM subtree s LEFT JOIN nodes n ON n.id = s.id
-            ORDER BY s.depth, n.name LIMIT {2}
-            """, rootId, maxDepth, maxNodes)
-            .ToListAsync(ct);
-
     private Task<List<RawNode>> LoadRawCategoryTreeAsync(
         string rootId, int maxDepth, int maxNodes, CancellationToken ct)
         => _db.Database.SqlQueryRaw<RawNode>("""
@@ -254,24 +234,6 @@ public sealed class SubtreeService
                 UNION ALL
                 SELECT c.id, c.parent_id, s.depth + 1
                 FROM category_trees c
-                JOIN subtree s ON c.parent_id = s.id
-                WHERE s.depth < {1}
-            )
-            SELECT s.id AS "Id", COALESCE(n.name, '') AS "Name", s.parent_id AS "ParentId", s.depth AS "Depth"
-            FROM subtree s LEFT JOIN nodes n ON n.id = s.id
-            ORDER BY s.depth, n.name LIMIT {2}
-            """, rootId, maxDepth, maxNodes)
-            .ToListAsync(ct);
-
-    private Task<List<RawNode>> LoadRawKnowledgeTreeAsync(
-        string rootId, int maxDepth, int maxNodes, CancellationToken ct)
-        => _db.Database.SqlQueryRaw<RawNode>("""
-            WITH RECURSIVE subtree AS (
-                SELECT t.id, t.parent_id, 0 AS depth
-                FROM knowledge_trees t WHERE t.id = {0}
-                UNION ALL
-                SELECT c.id, c.parent_id, s.depth + 1
-                FROM knowledge_trees c
                 JOIN subtree s ON c.parent_id = s.id
                 WHERE s.depth < {1}
             )
@@ -563,21 +525,11 @@ public sealed class SubtreeService
                         .Include(x => x.Node)
                         .FirstOrDefaultAsync(x => x.Id == current, ct);
                     name = st?.Name; parentId = st?.ParentId; break;
-                case "UnitTree":
-                    var ut = await _db.UnitTrees.AsNoTracking()
-                        .Include(x => x.Node)
-                        .FirstOrDefaultAsync(x => x.Id == current, ct);
-                    name = ut?.Name; parentId = ut?.ParentId; break;
                 case "CategoryTree":
                     var ct2 = await _db.CategoryTrees.AsNoTracking()
                         .Include(x => x.Node)
                         .FirstOrDefaultAsync(x => x.Id == current, ct);
                     name = ct2?.Name; parentId = ct2?.ParentId; break;
-                case "KnowledgeTree":
-                    var kt = await _db.KnowledgeTrees.AsNoTracking()
-                        .Include(x => x.Node)
-                        .FirstOrDefaultAsync(x => x.Id == current, ct);
-                    name = kt?.Name; parentId = kt?.ParentId; break;
                 case "EavTree":
                     var et = await _db.EavTrees.AsNoTracking()
                         .Include(x => x.Node)

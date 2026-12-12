@@ -6,7 +6,7 @@ using TreeGraph.Shared.TreeEavSky.Abstractions;
 namespace TreeGraph.Shared.TreeEavSky.Entities;
 
 /// <summary>
-/// 空间树节点（克隆自 UnitTree，不播种，表 space_trees 初始为空）。
+/// 空间树节点（不播种，表 space_trees 初始为空）。
 /// </summary>
 public class SpaceTree : ITreeNodeBase<SpaceTree>
 {

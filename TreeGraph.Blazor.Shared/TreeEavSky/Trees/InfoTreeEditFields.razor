@@ -1,4 +1,4 @@
-@* KnowledgeTreeEditFields.razor — 知识树节点编辑字段区（抽取自 KnowledgeTreeDialogPage 内联模板）。 *@
+@* InfoTreeEditFields.razor — 信息树节点编辑字段区（名称/描述/允许包含子节点）。 *@
 @namespace TreeGraph.Blazor.Shared.TreeEavSky.Trees
 @using TreeGraph.Shared.TreeEavSky.Entities
 
@@ -11,7 +11,8 @@
                   RequiredError="名称不能为空"
                   MaxLength="100"
                   Counter="100"
-                  Immediate="true" />
+                  Immediate="true"
+                  Class="pt-1" />
 
     <MudTextField T="string"
                   @bind-Value="Model.Description"
@@ -24,11 +25,8 @@
 
     <BoolFieldSky Label="允许包含子节点"
                   @bind-Value="Model.CanHaveChildren" />
-
-    <BoolFieldSky Label="已归档"
-                  @bind-Value="Model.IsArchived" />
 </MudStack>
 
 @code {
-    [Parameter, EditorRequired] public KnowledgeTree Model { get; set; } = default!;
+    [Parameter, EditorRequired] public InfoTree Model { get; set; } = default!;
 }
